@@ -76,7 +76,7 @@ s32 checkVSHParam(SceKernelLoadExecVSHParam *opt);
 s32 loadExecVSH(s32 apiType, char *file, SceKernelLoadExecVSHParam *opt, u32 flags);
 s32 loadExecVSHWithArgs(s32 apiType, s32 args, void *argp, SceKernelLoadExecVSHParam *opt, u32 flags);
 s32 loadExecKernel(s32 apiType, SceKernelLoadExecVSHParam *opt);
-s32 rebootKernel(SceKernelLoadExecVSHParam *arg);
+s32 rebootKernel(void *arg);
 s32 runExecFromThread(u32 args, RunExecParams *opt);
 void copyVSHParam(SceKernelLoadExecVSHParam *dstOpt, u32 flags, SceKernelLoadExecVSHParam *srcOpt);
 s32 runReboot(RunExecParams *opt);
