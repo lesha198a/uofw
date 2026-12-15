@@ -90,7 +90,7 @@ void sceNpInstall_driver_7AE4C8BC(void)
 s32 sub_0016C(int a0, int size, int a2, int a3);
 s32 installActivationDat(int addr, int crypt, int addr2);
 s32 storeAccountID(int addr);
-u32 removeAct(void);
+s32 removeAct(SceSize args, void *argp);
 s32 registerNpDeactivationThread(void);
 
 /*
@@ -401,7 +401,7 @@ s32 storeAccountID(int addr) {
  * 
  * Removes act.dat from flash2 and sets appropriate global flag
  */
-u32 removeAct(void) {
+s32 removeAct(SceSize args __attribute__((unused)), void *argp __attribute__((unused))) {
 	int fd = sceIoRemove("flash2:/act.dat");
 	g_fd = fd;
 	return 0;
@@ -418,7 +418,7 @@ s32 registerNpDeactivationThread(void) {
 	SceUID thid;
 
 	thid = sceKernelCreateThread("SceNpDeactivation",
-			(SceKernelThreadEntry) removeAct, 0x20, 0x4000, 0, NULL);
+			removeAct, 0x20, 0x4000, 0, NULL);
 	//0x600
 	if (thid >= 0) {
 		g_fd = 0;
