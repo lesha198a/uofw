@@ -54,6 +54,8 @@ typedef struct {
     u8 data[SCE_AAC_DATA_SIZE]; // 200
 } SceAacId; // size 1024 * 100
 
+_Static_assert(sizeof(SceAacId) == SCE_AAC_MEM_SIZE, "SceAacId size");
+
 static s32 g_poolId = -1; // 1740
 static SceAacId *g_pool; // 1750
 static s32 g_nbr; // 1754
@@ -76,7 +78,7 @@ void sub_00000000(s32 id)
         return;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return;
@@ -116,7 +118,7 @@ void sub_000000F8(s32 id) {
         return;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return;
@@ -157,7 +159,7 @@ s32 sceAacEndEntry(SceSize argc __attribute__((unused)), void *argp __attribute_
             break;
         }
 
-        if (g_pool + p == NULL) {
+        if ((SceAacId *)((u8 *)g_pool + p) == NULL) {
             continue;
         }
 
@@ -250,7 +252,7 @@ s32 sceAacTermResource(void)
 
         if (g_pool != NULL && g_nbr != 0) {
             if (i>=0 && i<g_nbr) {
-                p = g_pool + offset;
+                p = (SceAacId *)((u8 *)g_pool + offset);
             }
         }
 
@@ -331,7 +333,7 @@ s32 sceAacInit(SceAacInitArg *arg)
 
         if (g_pool != NULL && g_nbr != 0) {
             if (i>=0 && i<g_nbr) {
-                p = g_pool + offset;
+                p = (SceAacId *)((u8 *)g_pool + offset);
             }
         }
 
@@ -406,7 +408,7 @@ s32 sceAac_E955E83A(s32 *sampleRate)
 
         if (g_pool != NULL && g_nbr != 0) {
             if (i>=0 && i<g_nbr) {
-                p = g_pool + offset;
+                p = (SceAacId *)((u8 *)g_pool + offset);
             }
         }
 
@@ -464,7 +466,7 @@ s32 sceAacExit(s32 id)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -504,7 +506,7 @@ s32 sceAacDecode(s32 id, void** src)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -574,7 +576,7 @@ s32 sceAac_FA01FCB6(s32 id, void *arg1, s32 *arg2, void *arg3, s32 *arg4)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -617,7 +619,7 @@ s32 sceAacCheckStreamDataNeeded(s32 id)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -649,7 +651,7 @@ s32 sceAacGetInfoToAddStreamData(s32 id, s32 **arg1, s32 *arg2, s32 *arg3)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -706,7 +708,7 @@ s32 sceAacNotifyAddStreamData(s32 id, s32 size)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -754,7 +756,7 @@ s32 sceAacResetPlayPosition(s32 id)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (g_pool == NULL) {
         return 0x80691503;
@@ -796,7 +798,7 @@ s32 sceAacSetLoopNum(s32 id, s32 loopNum)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -833,7 +835,7 @@ s32 sceAacGetMaxOutputSample(s32 id)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -867,7 +869,7 @@ s32 sceAacGetSumDecodedSample(s32 id)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -899,7 +901,7 @@ s32 sceAacGetLoopNum(s32 id)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -937,7 +939,7 @@ s32 sub_000012B8(s32 id)
         return 0x80691503;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return 0x80691503;
@@ -981,7 +983,7 @@ void sub_000013B4(s32 id)
         return;
     }
 
-    p = g_pool + id * SCE_AAC_MEM_SIZE;
+    p = &g_pool[id];
 
     if (p == NULL) {
         return;
