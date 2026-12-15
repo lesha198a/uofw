@@ -1321,7 +1321,7 @@ s32 loadExecKernel(s32 apiType, SceKernelLoadExecVSHParam *opt)
 }
 
 // 0x2844
-s32 rebootKernel(SceKernelLoadExecVSHParam *arg)
+s32 rebootKernel(void *arg)
 {
     return loadExecKernel(SCE_EXEC_FILE_APITYPE_KERNEL_REBOOT, arg);
 }
