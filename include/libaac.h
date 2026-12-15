@@ -20,7 +20,7 @@ typedef struct {
     s32 zero; // 36
 } SceAacInitArg;
 
-s32 sceAacEndEntry(void);
+s32 sceAacEndEntry(SceSize argc, void *argp);
 s32 sceAacInitResource(s32 nbr);
 s32 sceAacTermResource(void);
 s32 sceAacInit(SceAacInitArg *arg);

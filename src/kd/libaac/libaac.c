@@ -39,7 +39,7 @@ typedef struct {
     s32 unk32;
     void *unk36;
     s32 unk40; // bytes to decode
-    s32 streamRemaining;
+    s32 streamRemaining; // 44
     void *decBuf; // 48
     s32 decSize; // 52
     s32 curChannel; // 56
@@ -136,7 +136,8 @@ void sub_000000F8(s32 id) {
 
 // module_stop
 // sceAac_61AA43C9
-s32 sceAacEndEntry(void) {
+s32 sceAacEndEntry(SceSize argc __attribute__((unused)), void *argp __attribute__((unused)))
+{
     dbg_printf("sceAacEndEntry()\n");
 
     s32 i;
@@ -354,7 +355,7 @@ s32 sceAacInit(SceAacInitArg *arg)
     p->info.streamEnd = arg->streamEnd;
     p->info.unk32 = 1;
     p->info.unk28 = (arg->encSize - 1600 + ((arg->encSize - 1600) < 0)) >> 1; // wtf?
-    p->streamRemaining = arg->streamEnd - arg->streamStart;
+    p->info.streamRemaining = arg->streamEnd - arg->streamStart;
     p->info.unk40 = 0;
     p->info.curChannel = 0;
     p->info.unk36 = arg->encBuf + 1600;
@@ -429,9 +430,9 @@ s32 sceAac_E955E83A(s32 *sampleRate)
     p->codec.edramAddr = &p->data;
     p->codec.neededMem = SCE_AAC_DATA_SIZE;
     p->codec.unk20 = 1;
-    p->codec.sampleRate = *sampleRate;
-    p->codec.unk45 = 0;
-    p->codec.unk44 = 0;
+    p->codec.unk40.v32 = *sampleRate;
+    p->codec.unk44.v8.u45 = 0;
+    p->codec.unk44.v8.u44 = 0;
 
     // sceAudiocodec_5B37EB1D
     ret = sceAudiocodecInit(&p->codec, 0x1003);
@@ -527,7 +528,7 @@ s32 sceAacDecode(s32 id, void** src)
         return 0;
     }
 
-    if ((p->info.streamCur == p->info.streamEnd && p->streamRemaining > 0) ||
+    if ((p->info.streamCur == p->info.streamEnd && p->info.streamRemaining > 0) ||
         (p->info.unk40 >= 1536)) {
         // sceAudiocodec_70A703F8
         if (sceAudiocodecDecode(&p->codec, 0x1003) < 0) {
@@ -538,7 +539,7 @@ s32 sceAacDecode(s32 id, void** src)
 
         p->info.unk40 -= p->codec.readSample;
         p->codec.inBuf += p->codec.readSample;
-        p->streamRemaining -= p->codec.readSample;
+        p->info.streamRemaining -= p->codec.readSample;
 
         p->codec.outBuf = p->info.decBuf + p->info.decSize * !p->info.curChannel;
         p->info.sumDecodedSample += p->codec.decodedSample;
@@ -769,7 +770,7 @@ s32 sceAacResetPlayPosition(s32 id)
     }
 
     p->codec.inBuf = p->info.unk24 + 1600;
-    p->streamRemaining = p->info.streamEnd - p->info.streamStart;
+    p->info.streamRemaining = p->info.streamEnd - p->info.streamStart;
     p->info.unk36 = p->info.unk24 + 1600;
     p->info.reset = 0;
     p->info.streamCur = p->info.streamStart;
@@ -945,9 +946,9 @@ s32 sub_000012B8(s32 id)
     p->codec.neededMem = SCE_AAC_DATA_SIZE;
     p->codec.unk20 = 1;
     p->codec.edramAddr = p->data;
-    p->codec.sampleRate = p->info.sampleRate;
-    p->codec.unk45 = 0;
-    p->codec.unk44 = 0;
+    p->codec.unk40.v32 = p->info.sampleRate;
+    p->codec.unk44.v8.u45 = 0;
+    p->codec.unk44.v8.u44 = 0;
 
     ret = sceAudiocodecInit(&p->codec, 0x1003);
     if (ret < 0) {
@@ -986,7 +987,7 @@ void sub_000013B4(s32 id)
         return;
     }
 
-    if (p->info.streamCur == p->info.streamEnd && p->streamRemaining <= 0) {
+    if (p->info.streamCur == p->info.streamEnd && p->info.streamRemaining <= 0) {
         if (p->info.loopNum > 0) {
             p->info.reset = 1;
         }
