@@ -117,7 +117,7 @@ typedef struct
 
 InterruptInfo intInfo; // 0x5840
 
-s32 IntrManInit()
+s32 IntrManInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     dbg_init(1, FB_NONE, FAT_HARDWARE);
     dbg_printf("Called %s\n", __FUNCTION__);

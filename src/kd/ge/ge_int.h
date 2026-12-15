@@ -31,7 +31,7 @@ int _sceGeSetRegRadr2(int arg0);
 int _sceGeSetInternalReg(int type, int arg1, int arg2, int arg3);
 int _sceGeInterrupt(int arg0, int arg1, int arg2);
 s32 _sceGeSysEventHandler(s32 ev_id, char *ev_name, void *param, s32 *result);
-int _sceGeModuleStart();
+int _sceGeModuleStart(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)));
 int _sceGeModuleRebootPhase(s32 arg0 __attribute__((unused)), void *arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)));
 int _sceGeModuleRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)));
 int _sceGeSetBaseRadr(int arg0, int arg1, int arg2);

@@ -1298,7 +1298,7 @@ s32 _sceGeSysEventHandler(s32 ev_id, char *ev_name __attribute__((unused)), void
 /*
  * The GE module entry point
  */
-int _sceGeModuleStart()
+int _sceGeModuleStart(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     sceGeInit();
     return 0;
