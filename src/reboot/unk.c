@@ -3290,7 +3290,7 @@ int sub_B274(int arg0, int arg1, int arg2, int arg3)
         *(int*)(arg0 + 28) = t1;
         *(int*)(arg0 + 20) = 0;
         v0 = strlen(arg3);
-        s6 = ((v0 + 12) * 0x4EC4EC4F) >> 34 + 1;
+        s6 = (v0 + 12) / 13 + 1; // one directory entry per 13 name characters, plus the short entry
         // B32C
         for (;;)
         {
