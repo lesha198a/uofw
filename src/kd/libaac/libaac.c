@@ -212,16 +212,12 @@ s32 sceAacInitResource(s32 nbr)
         return 0x80691501; // SCE_ERROR_AAC_NOT_INITIALIZED
     }
 
-    if (size <= 0) {
-        g_nbr = nbr;
-
-        return SCE_ERROR_OK;
-    }
-
     // memset
     for (i=0; i<size; i++) {
         ((u8*)g_pool)[i] = 0;
     }
+
+    g_nbr = nbr;
 
     return SCE_ERROR_OK;
 }
