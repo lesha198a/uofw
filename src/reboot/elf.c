@@ -671,7 +671,7 @@ int sub_6014(int arg)
     int header = *(int*)(bufAddr + 0);
     if (header == 0x4543537E) // ~SCE
         return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
-    if (bufAddr & 0x3F != 0)
+    if ((bufAddr & 0x3F) != 0)
         return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
     if (header != 0x5053507E) // ~PSP
         return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
@@ -683,9 +683,9 @@ int sub_6014(int arg)
     short unk = *(unsigned short*)(bufAddr + 6);
     if (unk != 0)
     {   
-        if (unk & 0xE != 0)
+        if ((unk & 0xE) != 0)
             return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
-        if (unk & 0xF0FE != 0)
+        if ((unk & 0xF0FE) != 0)
             return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
         unk &= 0xF00;
         if (unk == 0)
@@ -707,7 +707,7 @@ int sub_6014(int arg)
 int sub_60FC(int arg0, int arg1)
 {   
     char *file;
-    if (*(int*)(arg0 + 72) & 1 == 0)
+    if ((*(int*)(arg0 + 72) & 1) == 0)
         return 0;
     if (*(int*)(arg0 + 8) != 0)
         return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
@@ -867,17 +867,17 @@ int sub_6428(int arg)
 
     if (*(int*)(arg + 36))
         return -1;
-    if (*(int*)(arg + 72) & 1 == 0) {
+    if ((*(int*)(arg + 72) & 1) == 0) {
         *(arg + 84) = 0;
         return 0;
     }
     
     var = *(unsigned short*)(arg + 90);
-    if (var & 0x200 == 0) {
+    if ((var & 0x200) == 0) {
         *(int*)(arg + 84) = 0;
         return 0;
     }
-    if (var & 0xF00 != 0x200)
+    if ((var & 0xF00) != 0x200)
         return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
 
     // 6484
@@ -942,9 +942,9 @@ void sub_653C(int arg)
     *(int*)(arg + 112) = t9;
     *(int*)(arg + 120) = t8;
     *(short*)(arg + 88) = a3;
-    if (*(int*)(arg + 72) & 1 == 0)
+    if ((*(int*)(arg + 72) & 1) == 0)
         return 0;
-    if (a3 & 0x1E00 != 0x1000)
+    if ((a3 & 0x1E00) != 0x1000)
         return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
     return 0;
 }

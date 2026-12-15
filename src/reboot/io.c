@@ -128,7 +128,7 @@ int putstringToUart4(char *s, int n)
     for (i = 0; i < n; i++)
     {
         // 4BE0
-        while (*(int*)(0xBE4C0018) & 0x20 != 0) // Wait UART4 to be ready
+        while ((*(int*)(0xBE4C0018) & 0x20) != 0) // Wait UART4 to be ready
             ;
         *(int*)(0xBE4C0000) = *(s++);
     }
@@ -144,7 +144,7 @@ int getStringFromUart4(char *s, int n)
         char c;
         do
         {
-            while (*(int*)(0xBE4C0018) & 0x10 != 0)
+            while ((*(int*)(0xBE4C0018) & 0x10) != 0)
                 ;
         } while ((c = *(int*)(0xBE4C0000) & 0xFF) < 0);
         *(s++) = c;

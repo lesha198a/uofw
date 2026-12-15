@@ -730,7 +730,7 @@ u64 sub_7470(int arg0, int arg1, int arg2, int arg3, int arg4)
         return 0;
     t4 = 0;
     // 74A0
-    while (t0 & 1 == 0)
+    while ((t0 & 1) == 0)
     {
         a1 = t1 << 31;
         v0 = t0 >> 1;
@@ -905,7 +905,7 @@ int sub_76A0(int arg0, int arg1, int arg2, int arg3)
         return 0;
     a0 = 0;
     // 76C8
-    while (a2 & 1 == 0)
+    while ((a2 & 1) == 0)
     {
         t0 = a3 << 31;
         v0 = a2 >> 1;
@@ -1215,7 +1215,7 @@ int sub_78AC(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg
                 break;
             }
         } while (v1 == 229
-              || *(char*)(sp + 11) & 8 != 0
+              || (*(char*)(sp + 11) & 8) != 0
               || sub_8B08(sp, s2) == 0);
         if (goto7C64)
         {
@@ -1305,7 +1305,7 @@ int sub_7CE0()
     {
         int addr = unkFatAddr + offset;
         offset += 628;
-        if (*(int*)addr & 1 != 0)
+        if ((*(int*)addr & 1) != 0)
         {
             // 7D64
             sub_8434(addr);
@@ -1327,7 +1327,7 @@ FlashOpt fatOpt; // 0x88638DA8
 int sub_8124(int flashNum, int arg1, int arg2)
 {
     char lflash[16], flash[16];
-    if (unkFatMask & 2 != 0)
+    if ((unkFatMask & 2) != 0)
         return -1;
     v0 = sub_9A84(arg1, arg2); // init FAT options
     if (v0 != 0)
@@ -1355,9 +1355,9 @@ int sub_8124(int flashNum, int arg1, int arg2)
 int sub_822C(char *name)
 {
     a2 = unkFatMask;
-    if (a2 & 2 == 0)
+    if ((a2 & 2) == 0)
         return -1;
-    if (a2 & 4 != 0)
+    if ((a2 & 4) != 0)
         return -1;
     fatOpt.u0 = 1;
     fatOpt.u4 = 0;
@@ -1383,7 +1383,7 @@ int sub_82C8(int arg0, int arg1)
 
 int sub_82E4()
 {
-    if (unkFatMask & 2 == 0)
+    if ((unkFatMask & 2) == 0)
         return -1;
     v0 = sub_99B8(&flashOpt, /*0*/);
     if (v0 != 0)
@@ -1394,7 +1394,7 @@ int sub_82E4()
 
 int sub_8344()
 {
-    if (unkFatMask & 4 == 0)
+    if ((unkFatMask & 4) == 0)
         return -1;
     v0 = sub_93AC(&fatOpt);
     if (v0 != 0)
@@ -1405,14 +1405,14 @@ int sub_8344()
 
 int sub_83A0(int arg0, int arg1)
 {
-    if (unkFatMask & 4 == 0)
+    if ((unkFatMask & 4) == 0)
         return -1;
     return sub_8B74(fatOpt.u4, arg0, arg1, 0);
 }
 
 int sub_83E0(int arg0, int arg1, int arg2)
 {
-    if (unkFatMask & 4 == 0)
+    if ((unkFatMask & 4) == 0)
         return (0xFFFFFFFF << 32) | 0xFFFFFFFF;
     v0 = sub_9450(&fatOpt, arg0, arg2);
     return ((v0 >> 31) << 32) | v0;
@@ -1421,12 +1421,12 @@ int sub_83E0(int arg0, int arg1, int arg2)
 int sub_8434(int arg)
 {
     a2 = *(int*)(arg + 0); // Options?
-    if (a2 & 4 == 0)
+    if ((a2 & 4) == 0)
         return 0;
     t0 = *(int*)(arg + 100);
     if (t0 >= 0)
     {
-        if (a2 & 8 == 0)
+        if ((a2 & 8) == 0)
         {
             // 84FC
             v0 = sub_9C6C(arg, (t0 + *(int*)(s1 + 52) * *(int*)(s1 + 80)) << (*(int*)(s1 + 36) & 0x1F), s1 + 104, 512);
@@ -1467,7 +1467,7 @@ int sub_8534(int arg0, int arg1)
         v0 = sub_A004(a0, *(int*)(a0 + 44), arg1 + (s0 >> 1), sp, 2);
         if (v0 < 0)
             return v0;
-        if (arg1 & 1 != 0)
+        if ((arg1 & 1) != 0)
         {
             // 860C
             return ((*(char*)(sp + 1) << 4) | (*(char*)(sp + 0) >> 4)) & *(int*)(arg0 + 40);
@@ -1521,7 +1521,7 @@ int sub_861C(int arg0, int arg1, int arg2, int arg3)
     for (a0 = 0; *(char*)a2 ^ 0x2F != 0 && *(char*)a2 != 0; a0++) // Count number of chars before '/' ?
         a2++;
     // 86A8 // . directory
-    if (a0 == 1 && a1 & 0xFF == '.') { // 8AF0
+    if (a0 == 1 && (a1 & 0xFF) == '.') { // 8AF0
         *(char*)s3 = v1;
         return (s4 < 2);
     }
@@ -2008,7 +2008,7 @@ int sub_8EBC(int arg0, int arg1)
             {
                 int (*func)(int, int) = *(int*)(arg0 + 620);
                 v0 = func(v1, v1 & 0xFF00);
-                if (v0 & 0xFF00 != 0)
+                if ((v0 & 0xFF00) != 0)
                 {
                     *(char*)s0 = v0 >> 8;
                     s0++;
@@ -2032,7 +2032,7 @@ int sub_8F9C(int arg0, int arg1, int arg2, int arg3)
     a3 = a2 & 0x3F;
     if ((a3 == 0) || (a3 >= 10))
         return -1;
-    if (a2 & 0x40 == 0 && arg3 != *(char*)(arg2 + 13)) // 90B8
+    if ((a2 & 0x40) == 0 && arg3 != *(char*)(arg2 + 13)) // 90B8
         return -1;
     else
         arg3 = *(char*)(arg2 + 13);
@@ -2101,7 +2101,7 @@ int sub_9158(int arg0, char *name, int arg2, int arg3)
         return SCE_ERROR_ERRNO_TOO_MANY_OPEN_SYSTEM_FILES;
     // 91D0
     a2 = unkFatAddr + t0 * 628;
-    if (*(int*)a2 & 1 == 0)
+    if ((*(int*)a2 & 1) == 0)
         return SCE_ERROR_KERNEL_NO_SUCH_DEVICE;
     // 9200
     s5 = a2;
@@ -2111,7 +2111,7 @@ int sub_9158(int arg0, char *name, int arg2, int arg3)
         // 9368
         if (v0 != SCE_ERROR_ERRNO_FILE_NOT_FOUND)
             return v0;
-        if (arg2 & 0x200 == 0)
+        if ((arg2 & 0x200) == 0)
             return v0;
         t1 = ptr3;
         if (t1 < 0)
@@ -2119,21 +2119,21 @@ int sub_9158(int arg0, char *name, int arg2, int arg3)
         return sub_A558(arg0, name, arg2, arg3, s5, t1);
     }
     v1 = *(char*)(ptr2 + 47);
-    if (v1 & 0x10 != 0)
+    if ((v1 & 0x10) != 0)
     {
         // 9358
         sub_8E54(ptr2);
         return SCE_ERROR_ERRNO_IS_DIRECTORY;
     }
-    if (arg2 & 2 != 0)
+    if ((arg2 & 2) != 0)
     {
-        if (v1 & 1 != 0)
+        if ((v1 & 1) != 0)
         {
             // 9348
             sub_8E54(ptr2);
             return SCE_ERROR_KERNEL_ILLEGAL_ACCESS_CODE;
         }
-        if (*(int*)s5 & 2 != 0)
+        if ((*(int*)s5 & 2) != 0)
         {
             // 9338
             sub_8E54(ptr2);
@@ -2151,7 +2151,7 @@ int sub_9158(int arg0, char *name, int arg2, int arg3)
                 return v0;
         }
         // 925C
-        if (arg2 & 0x100 != 0)
+        if ((arg2 & 0x100) != 0)
         {
             *(int*)(ptr2 + 28) = -1;
             *(int*)(ptr2 + 20) = *(int*)(ptr2 + 16);
@@ -2174,7 +2174,7 @@ int sub_9158(int arg0, char *name, int arg2, int arg3)
         // 9294
     }
     // 9298
-    if (arg2 & 0x800 != 0)
+    if ((arg2 & 0x800) != 0)
     {
         // 92AC
         sub_8E54(ptr2);
@@ -2264,7 +2264,7 @@ int sub_99B8(int arg)
         return SCE_ERROR_ERRNO_TOO_MANY_OPEN_SYSTEM_FILES;
     // 9A04
     s0 = unkFatAddr + a0 * 628;
-    if (*(int*)s0 & 1 == 0)
+    if ((*(int*)s0 & 1) == 0)
         return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
     if (*(int*)(s0 + 8) > 0)
         return SCE_ERROR_ERRNO_TOO_MANY_OPEN_SYSTEM_FILES;
@@ -2294,7 +2294,7 @@ int sub_9B34(int arg)
     *(int*)(arg0 + 20) = sp[6];
     *(int*)(arg0 + 24) = sp[7];
     *(int*)(arg0 + 28) = sp[8];
-    if (sp[8] & 1 != 0)
+    if ((sp[8] & 1) != 0)
         *(int*)(arg0 + 0) &= 2;
     return 0;
 }
@@ -2560,7 +2560,7 @@ int sub_A240(int arg0, int arg1, int arg2, int arg3)
     {
         v1 = *(short*)arg2; // unaligned reading
         t2 += 2;
-        if (*(int*)(arg0 + 616) == 2 && v1 & 0xFF00 != 0) // A2B0
+        if (*(int*)(arg0 + 616) == 2 && (v1 & 0xFF00) != 0) // A2B0
             return -1;
         // A27C
         *(char*)(arg1 + 0) = v1;
@@ -2648,7 +2648,7 @@ int sub_A2C0(int arg0, int arg1, int arg2, char *name, int arg4)
         return 0;
     }
     memcpy(s0 + 36, sp, 32);
-    if (*(char*)(sp + 11) & 0x10 == 0)
+    if ((*(char*)(sp + 11) & 0x10) == 0)
     {
         // A498
         *(int*)(s0 + 16) = *(int*)(sp + 28); // unaligned reading
@@ -2690,7 +2690,7 @@ int sub_A558(int arg0, char *name, int arg2, int arg3, int arg4, int arg5)
         t1 = name;
     else
         t1 = v0 + 1;
-    if (arg3 & 0x80 == 0)
+    if ((arg3 & 0x80) == 0)
         str[11] = '!';
     else
         str[11] = ' ';
@@ -2872,7 +2872,7 @@ int sub_A9B4(int arg0, int arg1, int arg2, int arg3)
                 a1 = 0 < s5;
             else
             {
-                if (*(int*)(s0 + 12) & 1 != 0)
+                if ((*(int*)(s0 + 12) & 1) != 0)
                     return SCE_ERROR_ERRNO_RESOURCE_UNAVAILABLE;
                 // AB30
                 do
@@ -2954,7 +2954,7 @@ int sub_A9B4(int arg0, int arg1, int arg2, int arg3)
         return SCE_ERROR_ERRNO_IO_ERROR;
     }
     v1 = *(int*)(s0 + 12);
-    if (v1 & 1 != 0)
+    if ((v1 & 1) != 0)
         return SCE_ERROR_ERRNO_RESOURCE_UNAVAILABLE;
     *(int*)(s0 + 16) = -1;
     *(int*)(s0 + 12) = v1 | 1;
@@ -3185,7 +3185,7 @@ int sub_B0E4(int arg0, int arg1, int arg2)
         v0 = sub_A004(arg0, *(int*)(arg0 + 44), arg1 + (arg1 >> 1), sp, 2);
         if (v0 < 0)
             return v0;
-        if (arg1 & 1 != 0)
+        if ((arg1 & 1) != 0)
         {
             // B258
             sp[1] = (arg2 >> 4) & 0xFF;
@@ -3207,7 +3207,7 @@ int sub_B0E4(int arg0, int arg1, int arg2)
         sp[0] = a2 & 0xFF;
     }
     // B130
-    if (*(int*)(arg0 + 0) & 8 == 0)
+    if ((*(int*)(arg0 + 0) & 8) == 0)
     {
         // B1C8
         v0 = sub_B60C(arg0, *(int*)(arg0 + 44) + *(int*)(arg0 + 52) * *(int*)(arg0 + 80), arg1, sp, 2);
@@ -3278,7 +3278,7 @@ int sub_B274(int arg0, int arg1, int arg2, int arg3)
                         return v0;
                     if (v0 < 32 || *(char*)sp == 0)
                         break;
-                } while (v0 == 229 || *(char*)(sp + 11) & 8 != 0 || sub_8B08(sp, arg2) == 0);
+                } while (v0 == 229 || (*(char*)(sp + 11) & 8) != 0 || sub_8B08(sp, arg2) == 0);
                 s2++;
             }
         }
@@ -3796,7 +3796,7 @@ int sub_C318(int arg)
     if (*(int*)(a0 + 0) == 0)
         return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
     v1 = lflashOpt.u0;
-    if (v1 & 1 == 0)
+    if ((v1 & 1) == 0)
         return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
     // C380
     a3 = lflashOpt.u608 - 1;
@@ -3983,7 +3983,7 @@ int sub_CBDC(int arg0, int arg1)
 
 int sub_CC10()
 {
-    if (unkNandFlags & 2 == 0)
+    if ((unkNandFlags & 2) == 0)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     v0 = sub_C318(&nandOpt);
     if (v0 != 0)
@@ -3994,7 +3994,7 @@ int sub_CC10()
 
 int sub_CC70(int arg)
 {
-    if (unkNandFlags & 2 == 0)
+    if ((unkNandFlags & 2) == 0)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     return sub_C7A0(&nandOpt, 0x3D001, 0, 0, arg, 68);
 }
@@ -4009,7 +4009,7 @@ u64 sub_CCC4(int arg0, int arg1, int arg2)
 
 int sub_CD28(int arg0, int arg1)
 {
-    if (unkNandFlags & 2 == 0)
+    if ((unkNandFlags & 2) == 0)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     return sub_C3E4(&nandOpt, arg0, arg1);
 }
@@ -4339,7 +4339,7 @@ int sub_D9A4(int arg0, int arg1, int arg2)
             else
             {
                 v1 = sp[10];
-                if (v1 & 0x80 == 0 || v1 & 0x60 != 0x60)
+                if ((v1 & 0x80) == 0 || (v1 & 0x60) != 0x60)
                     gotoDA28 = 1;
                 else
                 {
@@ -4545,11 +4545,11 @@ int sub_E73C(int arg0, int arg1)
     if (a1 == 0)
         return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
     v1 = lflashOpt.u0;
-    if (v1 & 1 == 0)
+    if ((v1 & 1) == 0)
         return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
-    if (v1 & 2 != 0)
+    if ((v1 & 2) != 0)
         return SCE_ERROR_ERRNO_IO_ERROR;
-    if (v1 & 8 != 0)
+    if ((v1 & 8) != 0)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     t5 = *(int*)(a2 + 32);
     t6 = *(int*)(a0 + 24);
@@ -4759,7 +4759,7 @@ int sub_F28C(int arg0, int arg1, int arg2, int arg3)
         return SCE_ERROR_INVALID_SIZE;
     if (((arg0 & 0x1F) + arg3) >= 33)
         return 0x80230008;
-    if ((arg1 | arg2) & 3 != 0)
+    if (((arg1 | arg2) & 3) != 0)
         return SCE_ERROR_INVALID_POINTER;
     nandOpt2.u8 = arg3;
     nandOpt2.u16 = arg1;
@@ -4783,7 +4783,7 @@ int sub_F28C(int arg0, int arg1, int arg2, int arg3)
     {
         // F310
         nandOpt2.u0 = 2;
-        if (arg3 & 0x10 == 0)
+        if ((arg3 & 0x10) == 0)
             v0 = *(int*)(0xBD101000) | 0x10000; // F3F8
         else
             v0 = *(int*)(0xBD101000) & 0xFFFEFFFF;
@@ -4801,7 +4801,7 @@ int sub_F28C(int arg0, int arg1, int arg2, int arg3)
     while ((nandOpt2.u0 != -1))
     {
         t6 = *(int*)(0xBD101038);
-        if (((t6 >> 8) & t6) & 3 != 0)
+        if ((((t6 >> 8) & t6) & 3) != 0)
         {
             // F3E8
             sub_FC40(/*0, 0, 0*/);
@@ -4811,9 +4811,9 @@ int sub_F28C(int arg0, int arg1, int arg2, int arg3)
 
     // F3A4
     a0 = nandOpt2.u4;
-    if (a0 & 1 != 0)
+    if ((a0 & 1) != 0)
         return 0x80230003;
-    if (a0 & 2 == 0)
+    if ((a0 & 2) == 0)
         return 0x80230009;
     return 0;
 }
@@ -4830,7 +4830,7 @@ int sub_F458(int arg0, int arg1, int arg2, int arg3, int arg4)
         return SCE_ERROR_INVALID_SIZE;
     if ((arg0 & 0x1F) + s0 >= 33)
         return 0x80230008;
-    if (arg2 & 3 != 0)
+    if ((arg2 & 3) != 0)
         return SCE_ERROR_INVALID_POINTER;
     if ((arg1 == 0) && ((arg4 & 0x10) == 0)) // F62C
         return SCE_ERROR_INVALID_MODE;
@@ -4884,7 +4884,7 @@ int sub_F458(int arg0, int arg1, int arg2, int arg3, int arg4)
     while (nandOpt2.u0 != -1)
     {
         v0 = *(int*)(0xBD101038);
-        if (((v0 >> 8) & v0) & 3 != 0) {
+        if ((((v0 >> 8) & v0) & 3) != 0) {
             // F5BC
             sub_FC40(/*0, 0, 0*/);
        }
@@ -4927,7 +4927,7 @@ int sub_F640(int arg)
     if (data < 0)
     {
         // F71C
-        if (v1 & 1 == 0)
+        if ((v1 & 1) == 0)
             return 0;
         else
             return 0x80230004;
@@ -5154,7 +5154,7 @@ int sub_FC40()
         v1 = nandOpt2.u20;
         if (v1 != 0)
         {
-            if (nandOpt2.u24 & 1 == 0)
+            if ((nandOpt2.u24 & 1) == 0)
                 v0 = v1 + 12;
             else
                 v0 = v1 + 16;
@@ -5204,7 +5204,7 @@ int sub_FC40()
         v1 = nandOpt2.u20;
         if (v1 != 0)
         {
-            if (nandOpt2.u24 & 1 == 0)
+            if ((nandOpt2.u24 & 1) == 0)
                 nandOpt2.u20 = v1 + 12; // FE78
             else
                 nandOpt2.u20 = v1 + 16;
@@ -5271,7 +5271,7 @@ int sub_FF60(int arg0, int arg1, int arg2, int arg3)
         cache(0x19, 0x9FF00140);
         cache(0x19, 0x9FF00180);
         cache(0x19, 0x9FF001C0);
-        if ((0xD3 >> (arg2 >> 29)) & 1 != 0)
+        if (((0xD3 >> (arg2 >> 29)) & 1) != 0)
         {
             t0 = arg2 & 0x3F;
             if (t0 == 0)
@@ -5338,14 +5338,14 @@ int sub_FF60(int arg0, int arg1, int arg2, int arg3)
         }
     }
     // 10080
-    if (arg0 & 0x10 == 0 && *(int*)(0xBD101028) != 0)
+    if ((arg0 & 0x10) == 0 && *(int*)(0xBD101028) != 0)
         s2 = 1;
     // 10098
     *(int*)(sp +  0) = *(int*)(0xBFF00800);
     *(int*)(sp +  4) = *(int*)(0xBFF00900);
     *(int*)(sp +  8) = *(int*)(0xBFF00904);
     *(int*)(sp + 12) = *(int*)(0xBFF00908);
-    if (arg0 & 0x20 == 0)
+    if ((arg0 & 0x20) == 0)
     {
         // 10134
         t7 = *(char*)(sp + 13);
@@ -5358,7 +5358,7 @@ int sub_FF60(int arg0, int arg1, int arg2, int arg3)
     // 100D0
     if (arg3 != 0)
     {
-        if (arg0 & 1 == 0)
+        if ((arg0 & 1) == 0)
         {
             // 1011C
             *(int*)(arg3 + 0) = *(int*)(sp +  4);

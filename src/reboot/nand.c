@@ -18,17 +18,17 @@ int sub_9508(int arg0, char *flashName, char *lflashName, int arg3)
         return SCE_ERROR_ERRNO_TOO_MANY_OPEN_SYSTEM_FILES;
     // 956C
     s1 = unkFatAddr2 + a0 * 628;
-    if (*(int*)(s1 + 0) & 1 != 0)
+    if ((*(int*)(s1 + 0) & 1) != 0)
         return SCE_ERROR_ERRNO_DEVICE_BUSY;
     bzero(s1, 628);
-    if (s0 & 1 == 0)
+    if ((s0 & 1) == 0)
         s0 = 0x4000003;
     else
         s0 = 0x4000001;
     *(int*)(s1 + 616) = 2;
     v1 = sub_C988(lflashName, s0, 0);
     *(int*)(s1 + 4) = v1;
-    if (s0 & 2 == 0)
+    if ((s0 & 2) == 0)
         *(int*)s1 |= 2;
     // 95F0
     if (v1 < 0)
@@ -261,7 +261,7 @@ int lflashArg; // 0x88638DD4
 int unkNandFlags; // 0x88638DE4
 int sub_C934(int arg)
 {
-    if (unkNandFlags & 1 == 0)
+    if ((unkNandFlags & 1) == 0)
     {
         lflashArg = arg;
         sub_C28C(/*sp*/); // initialize lflash
@@ -273,7 +273,7 @@ int sub_C934(int arg)
 FlashOpt nandOpt; // 0x88639050: unsure
 int sub_C988(char *path, int arg1, int arg2)
 {
-    if (unkNandFlags & 2 != 0)
+    if ((unkNandFlags & 2) != 0)
         return SCE_ERROR_ERRNO_DEVICE_BUSY;
     v0 = sub_C934(13); // if not already initialized, initialize lflash
     if (v0 != 0)
@@ -367,7 +367,7 @@ int sub_E568(int arg0, int arg1, int arg2, int arg3, int arg4)
         return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
     v1 = lflashOpt.u0;
     a3 = arg2 & 0x800;
-    if (v1 & 1 == 0)
+    if ((v1 & 1) == 0)
     {
         // E6A4
         if (a1 < 0)
@@ -393,7 +393,7 @@ int sub_E568(int arg0, int arg1, int arg2, int arg3, int arg4)
         v0 = *(int*)(a1 + 96);
         if (v0 == 0)
             return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
-        if (arg2 & 0x800 == 0)
+        if ((arg2 & 0x800) == 0)
             lflashOpt.u0 |= 1;
         else
             lflashOpt.u0 |= 0x11;
@@ -403,18 +403,18 @@ int sub_E568(int arg0, int arg1, int arg2, int arg3, int arg4)
     }
     if (a3 != 0)
         return SCE_ERROR_ERRNO_DEVICE_BUSY;
-    if (v1 & 0x10 != 0)
+    if ((v1 & 0x10) != 0)
         return SCE_ERROR_ERRNO_DEVICE_BUSY;
     // E640
     if (a1 < 0)
     {
         // E688
-        if (v1 & 8 == 0)
+        if ((v1 & 8) == 0)
             return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
         ptr2 = 0;
         a1 = 0;
     }
-    else if (v1 & 8 != 0)
+    else if ((v1 & 8) != 0)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     // E654
     t7 = &lflashOpt + (a1 << 5);
@@ -468,7 +468,7 @@ int sub_EAB8(int arg0, int arg1, int arg2)
     if (sub_CFBC(arg0, 0, arg1) >= 0)
     {
         a2 = arg1 + 36;
-        if (*(int*)(arg1 + 510) & 0xFFFF == 0xAA55) // unaligned reading
+        if ((*(int*)(arg1 + 510) & 0xFFFF) == 0xAA55) // unaligned reading
         {
             char gotoEB40 = 0;
             // EB90
@@ -527,7 +527,7 @@ int sub_EAB8(int arg0, int arg1, int arg2)
                                 // EC7C
                                 do
                                 {
-                                    if (*(int*)(arg1 + 510) & 0xFFFF != 0xAA55) // unaligned reading
+                                    if ((*(int*)(arg1 + 510) & 0xFFFF) != 0xAA55) // unaligned reading
                                         break;
                                     t9 = *(int*)(sp + 88);
                                     t1 = *(char*)(t9 + 4);
@@ -714,7 +714,7 @@ int sub_F198(int arg)
         *(char*)arg = a0;
     // F208
     *(int*)(0xBD101014) = 1; // Clear buffer?
-    if (a0 & 1 == 0)
+    if ((a0 & 1) == 0)
         return 0;
     else
         return 0x80230001;
