@@ -17,7 +17,7 @@
 #include <sysmem_suspend_kernel.h>
 #include <threadman_kernel.h>
 #include <usersystemlib_kernel.h>
-#include <modulemgr.h>
+#include <modulemgr_kernel.h>
 
 SCE_MODULE_INFO(
     "sceIdStorage_Service",
@@ -70,7 +70,8 @@ s32 sceIdStorageModuleStart(SceSize args __attribute__((unused)), void *argp __a
 }
 
 //0x00000020
-s32 sceIdStorageModuleRebootBefore(SceSize args __attribute__((unused)), void *argp __attribute__((unused)))
+s32 sceIdStorageModuleRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)),
+    s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)))
 {
     sceIdStorageEnd();
 
