@@ -103,6 +103,7 @@ void dbg_init(int eraseLog, FbMode fbMode, FatMode fatMode)
             sceSysconCtrlMsPower(1);
         }
         pspMsInit();
+        /* fall through */
     case FAT_NOINIT:
         fat_append = ms_append;
         if (eraseLog)
