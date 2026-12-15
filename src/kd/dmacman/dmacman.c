@@ -427,10 +427,10 @@ u32 sceKernelDmaOpSetupLink(sceKernelDmaOperation *op, arg1 command, void *arg2)
 
     if (!op)
         return 0x800202CF;
-    if (op->unk28 & 0x1172 != 0x100) {
+    if ((op->unk28 & 0x1172) != 0x100) {
         if (op->unk28 & 0x1000)
             return 0x800202C3;
-        if (op->unk28 & 0x1172 != 0)
+        if ((op->unk28 & 0x1172) != 0)
             return 0x800202C1;
         if (op->unk28 & 0x2)
             return 0x800202C0; // unreachable?
@@ -574,7 +574,7 @@ s32 sceKernelDmaOpConcatenate(sceKernelDmaOperation *op, void *arg1)
 
     intr = sceKernelCpuSuspendIntr();
 
-    if (op->unk28 & 0x1170 != 0x100) {
+    if ((op->unk28 & 0x1170) != 0x100) {
         if (op->unk28 & 0x1000)
             ret = 0x800202C3;
         else if (!(op->unk28 & 0x100))
