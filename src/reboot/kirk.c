@@ -25,18 +25,18 @@ int sub_0BB8(int arg0, int arg1, int arg2)
     *(int*)(0xBDE00030) = arg0 & 0x1FFFFFFF;;
     *(int*)(0xBDE0000C) = 1;
     // C1C
-    while (*(int*)(0xBDE0001C) & 0x33 == 0)
+    while ((*(int*)(0xBDE0001C) & 0x33) == 0)
         ;
-    if (*(int*)(0xBDE0001C) & 0x22 == 0)
+    if ((*(int*)(0xBDE0001C) & 0x22) == 0)
     {
-        if (*(int*)(0xBDE0001C) & 0x10 != 0)
+        if ((*(int*)(0xBDE0001C) & 0x10) != 0)
         {
             // C7C
             *(int*)(0xBDE0000C) = 2;
             // C84
-            while (*(int*)(0xBDE0001C) & 0x33 == 0)
+            while ((*(int*)(0xBDE0001C) & 0x33) == 0)
                 ;
-            if (*(int*)(0xBDE0001C) & 2 != 0)
+            if ((*(int*)(0xBDE0001C) & 2) != 0)
             {
                 *(int*)(0xBDE00028) = *(int*)(0xBDE0001C);
                 pspSync();
@@ -87,7 +87,7 @@ int sub_0DE4(int arg0, int arg1, int arg2)
     s1 = hwAddr;
     if ((arg0 != 0) && (arg2 != 0)
       && arg1 >= 352
-      && arg0 & 0x3F == 0
+      && (arg0 & 0x3F) == 0
       && ((arg0 >> 27) & 3) ^ 1 == 0)
     {
         if (memcmp(magic, a0 + 208, 4) != 0)
@@ -371,7 +371,7 @@ int sub_15C4(int arg0, int arg1)
         return -2;
     if (arg1 < 352)
         return -2;
-    if (arg0 & 0x3F != 0)
+    if ((arg0 & 0x3F) != 0)
         return -2;
     if (((arg0 >> 27) & 3) ^ 1 != 0)
         return -2;

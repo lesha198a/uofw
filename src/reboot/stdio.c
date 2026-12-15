@@ -54,7 +54,7 @@ int *wmemset(int *dst, int c, int size)
     if (size == 0)
         return ret;
     end = dst + size;
-    if (size & 4 != 0)
+    if ((size & 4) != 0)
     {
         *dst = c;
         dst += 4;
@@ -959,7 +959,7 @@ char *memcpy(char *dst, char *src, int count)
     char *ptr;
     if (dst == NULL)
         return 0;
-    if ((((u32)dst | (u32)src) | count) & 3 == 0) // aligned
+    if (((((u32)dst | (u32)src) | count) & 3) == 0) // aligned
     {
         // 3C78
         return wmemcpy(dst, src, count);
@@ -1268,7 +1268,7 @@ int readFormatFromCallback(int arg0, int arg1, int arg2, int arg3)
                             *(int*)(sp + 64) = t0;
                             v0 = sub_3BCC(a0);
                             t0 = *(int*)(sp + 64);
-                            if (v0 & 4 == 0)
+                            if ((v0 & 4) == 0)
                                 break;
                             fp = s0 << 2;
                             t8 = *(char*)s3;
@@ -1528,7 +1528,7 @@ int readFormatFromCallback(int arg0, int arg1, int arg2, int arg3)
                     break;
                 case 'n':
                     // 4718
-                    if (*(int*)(sp + 44) & 1 != 0 || *(int*)(sp + 44) & 4 == 0) {
+                    if ((*(int*)(sp + 44) & 1) != 0 || (*(int*)(sp + 44) & 4) == 0) {
                         s4 = *(int*)t0;
                         // 474C
                         s7 = *(int*)(sp + 32);

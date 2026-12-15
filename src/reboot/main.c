@@ -914,7 +914,7 @@ int sub_28F4(int arg0, int arg1, int arg2, int arg3)
     mtc0(mfc0("Status") & 0xFFFFFFE0, "Status");
     memset(0x88612B80, 0, 0x886396E1 - 0x88612B80); // Empty undefined global variables (no idea how to do it?!?)
     int var = *(arg0 + 64);
-    if (var & 0x40000000 == 0)
+    if ((var & 0x40000000) == 0)
     {
         // 2B44
         sub_3804(0, 0, 0);
@@ -980,7 +980,7 @@ int sub_28F4(int arg0, int arg1, int arg2, int arg3)
 
     // 2A20
     Opt *addr = unkOpt;
-    if (unkOpt.u32 & 0x10000 == 0) {
+    if ((unkOpt.u32 & 0x10000) == 0) {
         // 2AC0
         *(arg0 + 56) = unkOpt.u28;
     }
@@ -1237,7 +1237,7 @@ int sub_71A8(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg
     for (i = 0; i < *(short*)(s2 + 0); i++)
     {
         a1 = *(int*)(s1 + 8);
-        if ((fp & a1) & 0xFFF != 0)
+        if (((fp & a1) & 0xFFF) != 0)
         {
             // 72D4
             t5 = s6 + *(int*)s1;
@@ -1300,7 +1300,7 @@ int sub_71A8(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg
                     *(int*)(s0 + 16) |= 0x100;
                 }
                 // 736C
-                if (*(int*)(s0 + 8) != 0 || *(int*)(s1 + 8) & 0xFF != 4)
+                if (*(int*)(s0 + 8) != 0 || (*(int*)(s1 + 8) & 0xFF) != 4)
                 {
                     // 7388
                     v0 = sub_5220(s0, s1);
