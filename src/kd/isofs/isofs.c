@@ -268,9 +268,9 @@ typedef struct {
  */
 
 /** module_start function. */
-s32 isofsInit();
+s32 isofsInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)));
 /** module_reboot_before function. */
-s32 isofsRebootBefore();
+s32 isofsRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)));
 
 /** Returns global ISOFS manager. */
 IsofsMgr *isofsGetMgr();
@@ -2630,7 +2630,7 @@ tryInitPaths:
 }
 
 // 000042c8
-s32 isofsInit() {
+s32 isofsInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused))) {
     s32 driveType = sceUmdMan_driver_65E2B3E0();
     if (driveType == 0) {
         g_isofsMgr.driveType = 1;
@@ -2645,7 +2645,7 @@ s32 isofsInit() {
 }
 
 // 00004330
-s32 isofsRebootBefore() {
+s32 isofsRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused))) {
     for (s32 i = 0; i < g_isofsMgr.maxUnits; i++) {
         IsofsUnit *unit = isofsGetUnit(i);
         if (unit != NULL && unit->semaId >= 0) {

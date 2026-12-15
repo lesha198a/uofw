@@ -2071,7 +2071,7 @@ void free_pathbuf(void *ptr)
 
 int StdioInit(int, int);
 
-int IoFileMgrInit()
+int IoFileMgrInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     SceSysmemUidCB *in, *out, *err;
     dbg_init(1, FB_NONE, FAT_HARDWARE);

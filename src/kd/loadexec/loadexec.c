@@ -998,7 +998,7 @@ s32 LoadExecForKernel_A5ECA6E3(void (*arg)())
     return 0;
 }
 
-s32 LoadExecInit()
+s32 LoadExecInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     g_loadExecCb = 0;
     g_loadExecMutex = sceKernelCreateMutex("SceLoadExecMutex", 0x101, 0, NULL);

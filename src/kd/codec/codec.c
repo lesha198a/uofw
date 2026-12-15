@@ -474,7 +474,7 @@ void sceCodec_driver_376399B6(int enable)
         sceSysregAudioClkoutClkEnable();
 }
 
-int sceCodecInitEntry()
+int sceCodecInitEntry(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     sub_0110();
     sub_0150(1);
