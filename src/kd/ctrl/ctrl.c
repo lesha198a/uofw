@@ -904,7 +904,7 @@ s32 sceCtrl_driver_E467BEC8(u8 externalPort, SceCtrlInputDataTransferHandler *tr
     SceUID poolId;
 	SceCtrlData2 *ctrlBuf;
 
-	if (externalPort != SCE_CTRL_PORT_DS3 || externalPort != SCE_CTRL_PORT_UNKNOWN_2)
+	if (externalPort != SCE_CTRL_PORT_DS3 && externalPort != SCE_CTRL_PORT_UNKNOWN_2)
         return SCE_ERROR_INVALID_VALUE;
     
 	if (g_ctrl.transferHandler[externalPort - 1] == NULL) {
