@@ -439,7 +439,7 @@ s32 _sceGeInitCallback3(void *arg0 __attribute__ ((unused)), s32 arg1 __attribut
 }
 
 // Part of the patching stuff for Genso Suikoden I&II : patch the game itself to use sceGeListUpdateStallAddr_lazy
-s32 _sceGeInitCallback4()
+s32 _sceGeInitCallback4(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), void *arg2 __attribute__((unused)))
 {
     SceGameInfo *info = sceKernelGetGameInfo();
     if (info != NULL) {
