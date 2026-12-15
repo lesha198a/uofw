@@ -308,7 +308,7 @@ sceNandSetWriteProtect(int protect)
 
 	if (!protect) {
 		sceNandHwReg->stat = t | 0x00000080;
-		while (sceNandHwReg->stat & 0x00000080 == 0);
+		while ((sceNandHwReg->stat & 0x00000080) == 0);
 		sceNandInfo.write_enabled = 1;
 		sceNandInfo.write_enabled_timestamp =
 				sceKernelGetSystemTimeLow(); //ThreadManForKernel_369ED59D
@@ -801,7 +801,7 @@ sceNandTransferDataFromNandBuf(SceNandEccMode_t mode,
 		}
 	}
 	
-	if (mode & NO_AUTO_USER_ECC == 0 && sceNandHwReg->dma_stat != 0)
+	if ((mode & NO_AUTO_USER_ECC) == 0 && sceNandHwReg->dma_stat != 0)
 		ret = 1;
 
 	eccbuf[0] = _lw(0xBFF00800);
@@ -809,7 +809,7 @@ sceNandTransferDataFromNandBuf(SceNandEccMode_t mode,
 	eccbuf[2] = _lw(0xBFF00904);
 	eccbuf[3] = _lw(0xBFF00908);
 
-	if (mode & NO_AUTO_SPARE_ECC == 0) {
+	if ((mode & NO_AUTO_SPARE_ECC) == 0) {
 		if (sceNandCorrectEcc(&eccbuf[1],
 					((_lb(eccbuf + 0xD) << 8) |
 					 (_lb(eccbuf + 0xC)) & 0xFFF)) == -3) //sceNand_driver_88CC9F72
