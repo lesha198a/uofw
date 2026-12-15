@@ -3295,7 +3295,7 @@ void _sceGeWriteBp(int *list)
             if ((bpCmd->addr & 3) == 0) {
                 // 55C4
                 if (cmd >> 24 != SCE_GE_CMD_END) {
-                    ptr2[0] = GE_MAKE_OP(SCE_GE_CMD_SIGNAL, SCE_GE_SIGNAL_BREAK2 << 24);
+                    ptr2[0] = GE_MAKE_OP(SCE_GE_CMD_SIGNAL, SCE_GE_SIGNAL_BREAK2 << 16);
                 }
                 // 55CC
                 ptr2[1] = GE_MAKE_OP(SCE_GE_CMD_END, 0);
@@ -3323,7 +3323,7 @@ void _sceGeWriteBp(int *list)
         bpCmd->oldCmd2 = ptr[1];
         if (((int)ptr & 0x1FFFFFFC) != ((int)prevList & 0x1FFFFFFC)) {
             // 5528
-            ptr[0] = GE_MAKE_OP(SCE_GE_CMD_SIGNAL, SCE_GE_SIGNAL_BREAK1 << 24);
+            ptr[0] = GE_MAKE_OP(SCE_GE_CMD_SIGNAL, SCE_GE_SIGNAL_BREAK1 << 16);
             ptr[1] = GE_MAKE_OP(SCE_GE_CMD_END, 0);
             pspCache(0x1A, &ptr[0]);
             pspCache(0x1A, &ptr[1]);
