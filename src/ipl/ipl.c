@@ -141,11 +141,11 @@ void cacheStuff1() // at 0x040F0B6C
         pspCache(0x10, t0);
         t2 = pspCop0StateGet(COP0_STATE_TAG_LO);
         t3 = pspCop0StateGet(COP0_STATE_TAG_HI);
-        if ((t2 >> 20) & 1 != 0) {
+        if (((t2 >> 20) & 1) != 0) {
             pspCache(0x1A, (t2 << 13) | t0);
         }
         // 0BA4
-        if ((t3 >> 20) & 1 != 0) {
+        if (((t3 >> 20) & 1) != 0) {
             pspCache(0x1A, (t3 << 13) | t0);
         }
         // 0BB4
