@@ -211,7 +211,7 @@ Kprintf("PRE-IPL Supported MS Pro only!\n");
 	u32 val_b = *((volatile int*)(&sts[4]));
 
 	// STS[02]
-	if ((val_a >> 16) & 0x15 != 0) return -1;
+	if (((val_a >> 16) & 0x15) != 0) return -1;
 #endif
 	return 0;
 }
