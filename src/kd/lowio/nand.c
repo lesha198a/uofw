@@ -1139,7 +1139,7 @@ sceNandIsBadBlock(u32 ppn)
 	i = 0;
 	do {
 		if ((ret = sceNandReadPagesRawAll(ppn, 0, &spare, 1)) >= 0) {
-			if (spare.block_stat = 0xFF)
+			if (spare.block_stat == 0xFF)
 				return 0;
 			else
 				return 1;
