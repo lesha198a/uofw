@@ -1038,9 +1038,9 @@ s32 scePowerIdleTimerDisable(s32 slot);
  * brightest available PSP display backlight level might be less than without WLAN in use.
  *
  * @return If the PSP device is connected to an external power source at the time of this API call, at most
- * ::SCE_POWER_BACKLIGHT_MAXIMUM_POWER_ONLINE is returned.
+ * ::SCE_POWER_BACKLIGHT_LEVEL_MAXIMUM_POWER_ONLINE is returned.
  * @return If the PSP device is not connected to an external power source at the time of this API call, at most
- * ::SCE_POWER_BACKLIGHT_MAXIMUM_POWER_OFFLINE is returned.
+ * ::SCE_POWER_BACKLIGHT_LEVEL_MAXIMUM_POWER_OFFLINE is returned.
  */
 s32 scePowerGetBacklightMaximum(void);
 
