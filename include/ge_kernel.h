@@ -313,7 +313,7 @@ typedef struct SceGeBreakpoint {
 /**
  * Put breakpoints in the display list execution.
  *
- * @param inPtr A list of breakpoints to set.
+ * @param bp A list of breakpoints to set.
  * @param size The number of breakpoints to set.
  *
  * @return Zero on success, otherwise less than zero.
@@ -323,7 +323,7 @@ int sceGePutBreakpoint(SceGeBreakpoint *bp, int size);
 /**
  * Gets a breakpoint.
  *
- * @param outPtr The list of breakpoints (check sceGePutBreakpoint()).
+ * @param bp The list of breakpoints (check sceGePutBreakpoint()).
  * @param size The number of breakpoints to read.
  * @param arg2 A pointer where will be stored the total number of breakpoints.
  *

@@ -854,7 +854,7 @@ s32 scePowerVolatileMemLock(s32 mode, void **ppAddr, SceSize *pSize);
  * @see ::scePowerVolatileMemLock()
  * @see ::scePowerVolatileMemUnlock()
  */
-s32 scePowerVolatileMemTryLock(s32 mode, void **ppAddr, SceSize * Size);
+s32 scePowerVolatileMemTryLock(s32 mode, void **ppAddr, SceSize *pSize);
 
 /**
  * @brief Relinquishes exclusive access to the PSP's RAM area reserved for volatile memory.

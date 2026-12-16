@@ -176,7 +176,8 @@ s32 LoadExecForKernel_47A5A49C(char *file, SceKernelLoadExecVSHParam *opt);
 /**
  * Load an executable from USB or Wlan by VSH.
  *
- * @param file The execution path.
+ * @param args The size of the buffer holding the executable.
+ * @param argp The buffer holding the executable.
  * @param opt Execution parameters.
  *
  * @return 0 on success.
@@ -186,7 +187,8 @@ s32 sceKernelLoadExecBufferVSHUsbWlan(s32 args, void *argp, SceKernelLoadExecVSH
 /**
  * Load an executable from USB or Wlan in debug mode by VSH.
  *
- * @param file The execution path.
+ * @param args The size of the buffer holding the executable.
+ * @param argp The buffer holding the executable.
  * @param opt Execution parameters.
  *
  * @return 0 on success.
@@ -196,7 +198,8 @@ s32 sceKernelLoadExecBufferVSHUsbWlanDebug(s32 args, void *argp, SceKernelLoadEx
 /**
  * Load an executable from ??? by VSH.
  *
- * @param file The execution path.
+ * @param args The size of the buffer holding the executable.
+ * @param argp The buffer holding the executable.
  * @param opt Execution parameters.
  *
  * @return 0 on success.
@@ -206,7 +209,8 @@ s32 LoadExecForKernel_87C3589C(s32 args, void *argp, SceKernelLoadExecVSHParam *
 /**
  * Load an executable from ??? (same as with LoadExecForKernel_87C3589C) in debug mode by VSH.
  *
- * @param file The execution path.
+ * @param args The size of the buffer holding the executable.
+ * @param argp The buffer holding the executable.
  * @param opt Execution parameters.
  *
  * @return 0 on success.

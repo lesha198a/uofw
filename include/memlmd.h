@@ -22,7 +22,7 @@
  * 
  * @param prx PRX buffer.
  * @param size Current size of PRX buffer.
- * @param newsize Size of PRX after decryption.
+ * @param newSize Size of PRX after decryption.
  * 
  * @return 0 on success.
  */
@@ -63,7 +63,7 @@ s32 memlmd_F26A33C3(u32 unk, vs32 *hashAddr);
  * 
  * @param prx PRX buffer.
  * @param size Current size of PRX buffer.
- * @param newsize Size of PRX after decryption.
+ * @param newSize Size of PRX after decryption.
  * 
  * @return 0 on success.
  */
