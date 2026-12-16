@@ -1,0 +1,10 @@
+# Copyright (C) 2026 The uOFW team
+# See the file COPYING for copying permission.
+
+TARGET = irda
+OBJS = irda.o
+
+LIBS = -lsceSysEventForKernel -lIoFileMgrForKernel -lInterruptManagerForKernel -lThreadManForKernel \
+    -lsceSuspendForKernel -lsceSysreg_driver -lsceGpio_driver
+
+include $(ROOT_DIR)/lib/build.mak
