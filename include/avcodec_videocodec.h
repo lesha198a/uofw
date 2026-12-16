@@ -50,6 +50,41 @@ s32 sceVideocodecGetVersion(SceVideocodecCodec *info, u32 type);
 s32 sceVideocodecGetSEI(SceVideocodecCodec *info, u32 type);
 s32 sceVideocodecGetEDRAM(SceVideocodecCodec *info);
 s32 sceVideocodecReleaseEDRAM(SceVideocodecCodec *info);
+/* Only in videocodec_260.prx: avcodec.prx runs it from module_start. */
 s32 sceVideocodecEndEntry(void);
+
+/*
+ * Argument of sceVideocodec_D95C24D5() (avcodec.prx only): a picture of width x height pixels (multiples of 16,
+ * at most 720 x 576) handed to the ME as a whole. The buffer sizes, as the original checks them, are
+ * (w32 = width & ~31, mb = height / 16):
+ *   - unk12, unk16: ((w32 + (width & 16 ? 32 : 0)) / 2) * mb * 8 bytes, written back
+ *   - unk28, unk32: (w32 / 2) * mb * 8 bytes, written back
+ *   - unk20, unk24: half the size of unk12; unk36, unk40: half the size of unk28; written back
+ *   - unk44: width * height bytes, unk48 and unk52: a quarter of it (plus height * 16 and height * 4 when
+ *     (width % 128) == 112), written by the ME
+ * The ME call is sceMeVideo_driver_21521BE5(); what it does is not known.
+ */
+typedef struct {
+    u32 width; // 0
+    u32 height; // 4
+    s32 unk8;
+    void *unk12;
+    void *unk16;
+    void *unk20;
+    void *unk24;
+    void *unk28;
+    void *unk32;
+    void *unk36;
+    void *unk40;
+    void *unk44;
+    void *unk48;
+    void *unk52;
+} SceVideocodecD95C24D5Param;
+
+/* avcodec.prx only: type must be 0. info->unk84 receives the frame crop (0x10 bytes). */
+s32 sceVideocodecGetFrameCrop(SceVideocodecCodec *info, u32 type);
+/* avcodec.prx only: type must be 0. ME video command 7. */
+s32 sceVideocodec_893B32B1(SceVideocodecCodec *info, u32 type);
+s32 sceVideocodec_D95C24D5(SceVideocodecD95C24D5Param *param);
 
 #endif /* AVCODEC_VIDEOCODEC_H */
