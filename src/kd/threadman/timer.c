@@ -127,7 +127,7 @@ void _sceKernelSysTimerInit(void)
     intr = sceKernelCpuSuspendIntr();
 
     /* The overflow timer, which keeps the upper 32 bits of the system time up to date. */
-    sceKernelCreateUID(g_threadman.timerType, "SceThreadmanSysTimerOVF", 0, &uid);
+    sceKernelCreateUID((SceSysmemUidCB *)g_threadman.timerType, "SceThreadmanSysTimerOVF", 0, &uid);
     timer = UID_CB_TO_DATA(uid, ((SceSysmemUidCB *)g_threadman.timerType), SceThreadmanTimer);
     threadmanSysClockSet32(&timer->schedule, SYSTIMER_OVF_PERIOD);
     threadmanSysClockSet32(&g_threadman.sysTimeBase, 0);

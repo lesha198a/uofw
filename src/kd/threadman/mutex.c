@@ -252,7 +252,6 @@ void _sceKernelMutexReleaseOwned(SceThreadmanThread *thread)
 {
     s32 reschedule;
     SceThreadmanListEntry *entry;
-    SceThreadmanListEntry *next;
     SceThreadmanMutex *mutex;
     SceSysmemUidCB *uid;
     SceThreadmanWaitQ *waitQ;

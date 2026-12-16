@@ -673,7 +673,6 @@ SceUID sceKernelCreateThread(const char *name, SceKernelThreadEntry entry, s32 i
     SceThreadmanThreadProfiler *profiler;
     SceSysmemHeapAllocOption *allocOpt;
     SceSysmemPartitionInfo *partInfo;
-    s32 i;
     SceKernelThreadOptParam *optBuf = &g_threadman.statusBuf.createThread.option;
 
     oldK1 = pspShiftK1();
@@ -1007,7 +1006,6 @@ s32 sceKernelStartThread(SceUID thid, SceSize arglen, void *argp)
     s32 prio;
     s32 oldK1;
     s32 intr;
-    s32 i;
     u32 sp;
     SceSysmemUidCB *cb;
     SceThreadmanThread *thread;
@@ -2389,7 +2387,6 @@ s32 sceKernelExtendKernelStack(SceSize size, s32 (*func)(void *), void *arg)
 // Subroutine sub_000155B8 - Address 0x000155B8
 void sub_000155B8(SceThreadmanThread *thread, s32 intr)
 {
-    s32 i;
     SceThreadmanStackExt *ext;
     SceThreadmanK0 *k0;
 
@@ -3662,7 +3659,7 @@ PspDebugProfilerRegs *sceKernelReferThreadProfiler(void)
         case SCE_THREADMAN_PROFILER_MODE_THREAD:
             regs.s.segment = THREADMAN_PROFILER_REGS_SEGMENT;
             if (g_threadman.curThread->profiler != NULL) {
-                regs.s.offset = (u32)THREADMAN_HW_PROFILER_REGS;
+                regs.s.offset = (u32)THREADMAN_HW_PROFILER_REGS & 0x1FFFFFFF;
                 ret = (PspDebugProfilerRegs *)regs.addr;
             }
             return ret;
@@ -4373,7 +4370,6 @@ fpu_saved:
 // Subroutine sub_000183EC - Address 0x000183EC
 void sub_000183EC(SceKernelSystemStatus *status, s32 intr)
 {
-    u32 *p;
     SceThreadmanThread *idleThread;
 
     /* PARITY-Q019: constant-size clear as memset: 3.3's inline store loop is the original's */
