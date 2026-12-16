@@ -67,12 +67,12 @@ extern int sceKernelTerminateThread(SceUID thid);
 extern int sceRtc_driver_CEEF238F(void *data);
 extern int sceRtc_driver_89FA4262(void *, void *, int, int);
 
-extern int sceOpenPSIDGetPSID(PspOpenPSID, int);
+extern int sceOpenPSIDGetPSID(PspOpenPSID *, int);
 
 extern int sceNpDrmDecActivation(void *, void *);
 extern int sceNpDrmVerifyAct(void *data);
 
-extern int scePcactAuth1BB(int, PspOpenPSID, void *, void *, int, int);
+extern int scePcactAuth1BB(int, PspOpenPSID *, void *, void *, int, int);
 extern int scePcactAuth2BB(int, int, void *);
 
 s32 sceNpInstall_driver_5847D8C7(int a0, int a1, int a2, int a3)
@@ -265,12 +265,12 @@ s32 sub_0016C(int a0, int size, int a2, int a3) {
 																				//(*((u32 *) data + 0xD) - temp) - (*((u32 *) data + 0xC) < temp), 0x3E8, 0)
 		*((int *) data + 0xE) = res;
 		*((int *) data + 0xF) = 0x00DCBFFE;
-		res = sceOpenPSIDGetPSID(psid, 1);
+		res = sceOpenPSIDGetPSID(&psid, 1);
 		//0x2EC
 		if (res < 0)
 			return res;
 
-		retStatus = scePcactAuth1BB(s2, psid, &data[0], &data[56], a2, a3);
+		retStatus = scePcactAuth1BB(s2, &psid, &data[0], &data[56], a2, a3);
 		//0x314
 		if (a0 == 1)
 			retStatus = sceRtc_driver_89FA4262(&g_0x9D0[0], &data[48], 30, 0);
