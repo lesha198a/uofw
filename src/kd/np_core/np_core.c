@@ -15,7 +15,7 @@ typedef struct PspOpenPSID {
  */
 
 extern int SysMemForKernel_7FF2F35A(int);
-extern int sceOpenPSIDGetPSID(PspOpenPSID, int);
+extern int sceOpenPSIDGetPSID(PspOpenPSID *, int);
 
 u32 sub_0000045C(int, int, u32);
 void sub_0000055C();
@@ -463,7 +463,7 @@ u32 sub_00000840(void *buf, int len) {
 	u32 res = 0x80550202;
 	//0x868
 	if ((len < 65) == 0) {
-		res = sceOpenPSIDGetPSID(psid, 1);
+		res = sceOpenPSIDGetPSID(&psid, 1);
 		//0x87C
 		if (res) { //since comparison of unsigned expression >= 0 is always true - use if (res) { instead of if (res >= 0) {
 			//0x88C
