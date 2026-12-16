@@ -2271,8 +2271,14 @@ s32 sceKernelExtendThreadStack(SceSize size, s32 (*func)(void *), void *argp)
  * @return The result of the function, < 0 on error.
  */
 // Subroutine sceKernelExtendKernelStack - Address 0x000152C0
-s32 sceKernelExtendKernelStack(SceSize size, s32 (*func)(void *), void *arg)
+s32 sceKernelExtendKernelStack(SceSize size, s32 (*func_)(void *), void *arg_)
 {
+    /*
+     * func and arg must stay in registers: the call runs after pspSetSp() has moved $sp to the new stack, so a
+     * copy spilled to the caller's frame would be reloaded from the wrong stack. The original keeps them in $s4/$s5.
+     */
+    register s32 (*func)(void *) asm("$20") = func_;
+    register void *arg asm("$21") = arg_;
     s32 oldK1;
     s32 intr;
     s32 ret;
