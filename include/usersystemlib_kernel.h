@@ -101,6 +101,14 @@ s32 sceKernelGetThreadId(void);
 s32 sceKernelCheckThreadStack(void);
 
 /**
+ * Checks how much stack space is left for the current thread, from the user-mode thread data when it is
+ * available, otherwise (or when less than 64 bytes are left) through sceKernelCheckThreadStack().
+ *
+ * @return The current thread's stack space available, otherwise <0 on error.
+ */
+s32 _sceKernelCheckThreadStack(void);
+
+/**
  * Gets a tls address.
  *
  * @param uid Unique tls identifier.
