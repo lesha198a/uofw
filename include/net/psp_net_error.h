@@ -114,5 +114,11 @@
 
 #define SCE_NET_WLAN_ERROR_INVALID_ARG              0x80410D13
 
+/* 0x13 pspnet_adhoc_discover (uOFW names) */
+
+#define SCE_NET_ADHOC_DISCOVER_ERROR_BUSY           0x80411301 /* Started already / not completed yet. */
+#define SCE_NET_ADHOC_DISCOVER_ERROR_INVALID_PARAM  0x80411302
+#define SCE_NET_ADHOC_DISCOVER_ERROR_NO_SUSPEND     0x80411303 /* No WOL interrupt to suspend for, or still busy. */
+
 #endif	/* PSP_NET_ERROR_H */
 
