@@ -2,7 +2,7 @@
 # See the file COPYING for copying permission.
 
 TARGET = irda
-OBJS = irda.o
+OBJS = irda_driver.o irda.o
 
 LIBS = -lsceSysEventForKernel -lIoFileMgrForKernel -lInterruptManagerForKernel -lThreadManForKernel \
     -lsceSuspendForKernel -lsceSysreg_driver -lsceGpio_driver
