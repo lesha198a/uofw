@@ -394,7 +394,13 @@ s32 sceDbmanSelectByPolling(u8 *psp, u32 pspSize, u32 *pNewSize); // sceDbman_dr
  */
 s32 sceNwman_driver_9555D68D(u8 *psp, u32 pspSize, u32 *pNewSize); // sceNwman_driver_9555D68D
 
-//TODO reverse sceResmgr_driver_8E6C62C8
+/**
+ * Install a (tag, key) pair for the next call of sceUtilsGetLoadModuleILength() and YLength() only.
+ * The 0x78-byte block is hashed, decrypted with the KIRK key 0x56 and ECDSA-signed by Sony; the tag it holds
+ * chooses which pair of those functions it replaces. Works only once after boot.
+ * @param data The 0x78-byte block.
+ * @return 0 on success, < 0 on error (-302 hash mismatch, -303 bad signature, -102 already used).
+ */
 s32 sceResmgr_driver_8E6C62C8(void *data); // sceResmgr_driver_8E6C62C8
 
 /**
