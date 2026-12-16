@@ -1,0 +1,18 @@
+# Export file automatically generated with prxtool
+PSP_BEGIN_EXPORTS
+
+PSP_EXPORT_START(syslib, 0x0000, 0x8000)
+PSP_EXPORT_VAR_HASH(module_info)
+PSP_EXPORT_VAR_HASH(module_sdk_version)
+PSP_EXPORT_END
+
+PSP_EXPORT_START(sceParseUri, 0x0011, 0x0001)
+PSP_EXPORT_FUNC_HASH(sceUriUnescape)
+PSP_EXPORT_FUNC_HASH(sceUriEscape)
+PSP_EXPORT_FUNC_HASH(sceUriParse)
+PSP_EXPORT_FUNC_HASH(sceUriBuild)
+PSP_EXPORT_FUNC_HASH(sceUriSweepPath)
+PSP_EXPORT_FUNC_HASH(sceUriMerge)
+PSP_EXPORT_END
+
+PSP_END_EXPORTS
