@@ -118,7 +118,9 @@ inline static s32 pspSc(s32 value, s32 *ptr)
 
 inline static u32 pspWsbw(u32 value)
 {
-    asm __volatile__ ("wsbw %0, %0" : "=r" (value) : "r" (value));
-    return value;
+    u32 ret;
+
+    asm ("wsbw %0, %1" : "=r" (ret) : "r" (value));
+    return ret;
 }
 
