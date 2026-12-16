@@ -15,7 +15,7 @@
 #ifndef LIB_MPEG_H
 #define	LIB_MPEG_H
 
-#include "common\errors.h"
+#include "common/errors.h"
 
 /* lib_mpeg specific error codes. */
 
