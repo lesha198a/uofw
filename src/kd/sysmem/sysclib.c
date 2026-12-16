@@ -849,7 +849,7 @@ int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
                     cb(ctx, sign);
                 }
                 // DDB4
-                if (number != 0)
+                if ((flag & 0x40) != 0)
                 {
                     // DEB0
                     cb(ctx, '0');
