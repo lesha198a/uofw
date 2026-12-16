@@ -1,4 +1,5 @@
-# Export file automatically generated with prxtool
+# Copyright (C) 2026 The uOFW team
+# See the file COPYING for copying permission.
 PSP_BEGIN_EXPORTS
 
 PSP_EXPORT_START(syslib, 0x0000, 0x8000)
@@ -54,12 +55,12 @@ PSP_EXPORT_FUNC_NID(sceMpegBaseCscVme, 0xCE8EB837)
 PSP_EXPORT_END
 
 PSP_EXPORT_START(sceMpegbase_driver, 0x0011, 0x0001)
-PSP_EXPORT_FUNC_NID(sceMpegbase_driver_0530BE4E, 0x0530BE4E)
+PSP_EXPORT_FUNC_NID(sceMpegbase_0530BE4E, 0x0530BE4E)
 PSP_EXPORT_FUNC_NID(sceMpegBaseCscAvcRange, 0x304882E1)
 PSP_EXPORT_FUNC_NID(sceMpegBaseCscInit, 0x492B5E4B)
 PSP_EXPORT_FUNC_NID(sceMpegBaseYCrCbCopy, 0x7AC0321A)
 PSP_EXPORT_FUNC_NID(sceMpegBaseCscAvc, 0x91929A21)
-PSP_EXPORT_FUNC_NID(sceMpegbase_driver_AC9E717E, 0xAC9E717E)
+PSP_EXPORT_FUNC_NID(sceMpegbase_AC9E717E, 0xAC9E717E)
 PSP_EXPORT_FUNC_NID(sceMpegBaseYCrCbCopyVme, 0xBE45C284)
 PSP_EXPORT_FUNC_NID(sceMpegBasePESpacketCopy, 0xBEA18F91)
 PSP_EXPORT_FUNC_NID(sceMpegBaseCscVme, 0xCE8EB837)
