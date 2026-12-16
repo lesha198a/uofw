@@ -30,7 +30,7 @@ typedef struct {
     s32 (*CompareSubType)(u32 tag); //84
     u32 (*CompareLatestSubType)(u32 tag); //88
     s32 (*SetMaskFunction)(u32 unk1, vs32 *addr); //92
-    void (*Kprintf)(const char *fmt, ...); //96 -- set by sysmem (from utopia)
+    int (*Kprintf)(const char *fmt, ...); //96 -- set by sysmem (from utopia)
     s32 (*GetLengthFunction)(u8 *file, u32 size, u32 *newSize); //100 -- set in kactivate before booting loadcore (from utopia)
     s32 (*PrepareGetLengthFunction)(u8 *buf, u32 size); //104
     SceResidentLibraryEntryTable *userLibs[3]; //108 

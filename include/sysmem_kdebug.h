@@ -22,7 +22,7 @@ SceKernelDeci2Ops *sceKernelDeci2pReferOperations(void);
 
 void *sceKernelSm1ReferOperations();
 
-void Kprintf(const char *format, ...);
+int Kprintf(const char *format, ...);
 
 // TODO: Add more boot parameters and apply them throughout uofw.
 
