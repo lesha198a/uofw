@@ -34,6 +34,17 @@ inline static s32 pspClz(u32 value)
 #endif
 }
 
+/*
+ * Swap the bytes of each 16-bit half of 'value' (the 'wsbh' instruction).
+ */
+inline static u32 pspWsbh(u32 value)
+{
+    u32 ret;
+
+    asm ("wsbh %0, %1" : "=r" (ret) : "r" (value));
+    return ret;
+}
+
 inline static void pspSync(void)
 {
     asm __volatile__ ("sync");
