@@ -1489,8 +1489,7 @@ static s32 doRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable, u32 is
     SceStubLibrary *nextStubLib = NULL;
     SceStubLibrary **stubLibPtr = NULL;
     SceStubLibrary *curUnlinkedStubLib = NULL;
-    SceStubLibrary *prevUnlinkedStubLib = NULL;
-    SceStubLibrary *nextUnlinkedStubLib = NULL;
+    SceStubLibrary **prevUnlinkedStubLibPtr = NULL;
     s32 status;
     u32 i;
     u32 index;  
@@ -1652,21 +1651,20 @@ static s32 doRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable, u32 is
      * with the resident library to resolve external references.  Integrate
      * an unlinked stub library into the newly created linked list.
      */
-    for (curUnlinkedStubLib = g_loadCore.unLinkedStubLibs; curUnlinkedStubLib; prevUnlinkedStubLib = curUnlinkedStubLib, 
-       curUnlinkedStubLib = nextUnlinkedStubLib) {
+    prevUnlinkedStubLibPtr = &g_loadCore.unLinkedStubLibs;
+    while ((curUnlinkedStubLib = *prevUnlinkedStubLibPtr) != NULL) {
          if (strcmp(curUnlinkedStubLib->libName, nLib->libName) != 0) { //0x00002B40
-             nextUnlinkedStubLib = curUnlinkedStubLib->next;
+             prevUnlinkedStubLibPtr = &curUnlinkedStubLib->next;
              continue;
          }
          if (nLib->isUserLib && !curUnlinkedStubLib->isUserLib) { //0x00002B4C & 0x00002B58
-             nextUnlinkedStubLib = curUnlinkedStubLib->next;
+             prevUnlinkedStubLibPtr = &curUnlinkedStubLib->next;
              continue;
-         }                            
-         prevUnlinkedStubLib->next = curUnlinkedStubLib->next;
-         nextUnlinkedStubLib = prevUnlinkedStubLib->next;         
-         
+         }
+         *prevUnlinkedStubLibPtr = curUnlinkedStubLib->next;
+
          curUnlinkedStubLib->next = updatableStubLib;
-         updatableStubLib = curUnlinkedStubLib;    
+         updatableStubLib = curUnlinkedStubLib;
     }         
         
     nLib->stubLibs = NULL;
