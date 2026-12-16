@@ -14,6 +14,8 @@
 
 #include <common_imp.h>
 
+#include <idstorage.h>
+
 #include "openpsid_ddrdb.h"
 
 SCE_MODULE_INFO("sceMcctrl", 0x5006, 1, 1);
@@ -24,7 +26,7 @@ static int sub_00000BC0(u8 *arg1, u8 *arg2, int size);
 static int sub_00000C40(u8 *arg1, u8 *arg2, int size);
 static int sub_00000D34(u8 *buf, int size, u8 *arg2);
 static int sub_00000E70(u8 *destBuf, int len);
-static int sub_00000EAC(int, int); 
+static void sub_00000EAC(int, int);
 static __inline__ int sub_00000EB4(u8 *prngBuf, int len);
 static int sub_00000F68(u8 *buf);
 static int sub_00000F84(u8 buf0[40], u8 buf1[40], u8 buf2[20]);
@@ -166,7 +168,7 @@ static int sub_00000E70(u8 *destBuf, int len) {
 }
 
 /* Subroutine sub_00000EAC - Address 0x00000EAC */
-void sub_00000EAC(int arg1, int arg2) {
+static void sub_00000EAC(int arg1, int arg2) {
     return;
 }
 
@@ -490,7 +492,7 @@ int sceMcctrl_7CAC25B2(u8 *arg1, u8 *arg2, u8 *arg3, u8 *arg4, u8 *arg5, u8 *arg
                                 status = 0x80530028; //0x00000424 & 0x0000042C
                                 if (val == 0) { //0x00000428
                                     //&g_13E4[56] == 0x0000141C && &g_12C4[16] == 0x000012D4
-                                    retVal == sub_00000F84(g_13E4, &g_13E4[56], &g_12C4[16]); //0x00000444
+                                    retVal = sub_00000F84(g_13E4, &g_13E4[56], &g_12C4[16]); //0x00000444
                                     status = 0x80530011; //0x00000448 & 0x00000450
                                     if (retVal == 0) { //0x0000044C
                                         //0x00000454 - 0x00000480
@@ -702,7 +704,7 @@ int sceMcctrl_61550814(u8 *arg1, u8 *arg2, int size, u8 *arg4, int arg5) {
             status = 0x80530002; //0x00000AA4 & 0x00000AB0
             val5 = val1 + 15; //0x00000A9C
             val5 &= 0xFFFFFFF0; //0x00000AA0
-            if (arg5 >= val5) { /0x00000AAC
+            if (arg5 >= val5) { //0x00000AAC
                 status = sub_00000C40(arg2+4, arg4, size-4); //0x00000ABC
                 if (status == 0) { //0x00000AC4
                     if (status < val1) { //0x00000AD0
@@ -732,7 +734,7 @@ int sceMcctrl_61550814(u8 *arg1, u8 *arg2, int size, u8 *arg4, int arg5) {
     }
     sub_00000EB4(g_12C4, 288); //0x00000B3C
     sub_00000EB4(g_13E4, 632); //0x00000B4C
-    if ((status & 0xFFFFFFF0)== 0x8053) { //0x00000B60
+    if ((status & 0xFFFF0000) == 0x80530000) { //0x00000B60
         status |= 0x80530300; //0x00000BA0
     }
     return status;
@@ -750,6 +752,6 @@ int module_start(SceSize args, void *argp) {
  * Subroutine module_stop - Address 0x00000008
  * Exported in syslib
  */
-int module_reboot_before(SceSize args, void *argp) {
+int module_stop(SceSize args, void *argp) {
     return 0;
 }
