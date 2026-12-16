@@ -256,7 +256,7 @@ s32 sceRtc_C2DDBEB5(u64 *tick)
 // Exported in sceRtc_driver
 s32 sceRtcIsAlarmed(void)
 {
-    u64 *tempTick = NULL;
+    u64 tempTick;
     int oldK1 = pspShiftK1();
     s32 res = SCE_ERROR_OK;
 
@@ -264,13 +264,13 @@ s32 sceRtcIsAlarmed(void)
         res = sceSysconIsAlarmed();
         /* The PSP alarm was triggered */
         if (res == 1) {
-            sceRtcGetCurrentTick(tempTick);
-            if (((u32 *)tempTick)[1] < ctx.lowerUnk) {
+            sceRtcGetCurrentTick(&tempTick);
+            if (((u32 *)&tempTick)[1] < ctx.lowerUnk) {
                 res = SCE_ERROR_OK;
             } else
-             if (ctx.lowerUnk != ((u32 *)tempTick)[1]){
+             if (ctx.lowerUnk != ((u32 *)&tempTick)[1]){
                 res = SCE_ERROR_OK;
-            } else if (((u32 *)tempTick)[0] < ctx.upperUnk) {
+            } else if (((u32 *)&tempTick)[0] < ctx.upperUnk) {
                 res = SCE_ERROR_OK;
             } else {
                 res = SCE_ERROR_OK;
