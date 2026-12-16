@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef GE_KERNEL_H
+#define GE_KERNEL_H
+
 /**
  * @author artart78
  * @version 6.60
@@ -355,3 +358,4 @@ int sceGeGetList(int dlId, SceGeDisplayList *outDl, int *outFlag);
 
 /** @} */
 
+#endif /* GE_KERNEL_H */

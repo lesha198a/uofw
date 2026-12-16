@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef IOFILEMGR_KERNEL_H
+#define IOFILEMGR_KERNEL_H
+
 #include "common_header.h"
 
 /* flags */
@@ -331,3 +334,4 @@ int sceIoTerminateFd(char *drive);
 int sceIoAddHook(SceIoHookType *hook);
 int sceIoGetIobUserLevel(SceIoIob *iob);
 
+#endif /* IOFILEMGR_KERNEL_H */

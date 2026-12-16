@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef IOFILEMGR_STDIO_H
+#define IOFILEMGR_STDIO_H
+
 /**
  * @author artart78
  * @version 6.60
@@ -199,3 +202,4 @@ int sceKernelRegisterStderrPipe(SceUID id);
 
 /** @} */
 
+#endif /* IOFILEMGR_STDIO_H */

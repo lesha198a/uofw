@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef MESGLED_H
+#define MESGLED_H
+
 #include <common_header.h>
 
 /**
@@ -556,3 +559,5 @@ s32 scePauth_driver_F7AA47F6(u8 *psp, u32 pspSize, u32 *pNewSize, const char *se
 /* Same as scePauth_driver_98B83B5D() / scePauth_driver_F7AA47F6() for user mode. */
 s32 scePauth_98B83B5D(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId); // scePauth_98B83B5D
 s32 scePauth_F7AA47F6(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId); // scePauth_F7AA47F6
+
+#endif /* MESGLED_H */

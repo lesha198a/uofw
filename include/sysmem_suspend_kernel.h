@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef SYSMEM_SUSPEND_KERNEL_H
+#define SYSMEM_SUSPEND_KERNEL_H
+
 #include "common_header.h"
 
 s32 sceKernelRegisterResumeHandler(s32 reg, s32 (*handler)(s32 unk, void *param), void *param);
@@ -50,3 +53,4 @@ s32 sceKernelPowerRebootStart(s32);
 int sceSuspendForKernel_67B59042(int arg0);
 int sceSuspendForKernel_B2C9640B(int arg0);
 
+#endif /* SYSMEM_SUSPEND_KERNEL_H */

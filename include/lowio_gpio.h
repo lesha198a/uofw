@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef LOWIO_GPIO_H
+#define LOWIO_GPIO_H
+
 /**
  * GPIO Port masks.
  */
@@ -30,3 +33,4 @@ s32 sceGpioAcquireIntr(s32);
 s32 sceGpioQueryIntr(s32);
 s32 sceGpioPortRead(void);
 
+#endif /* LOWIO_GPIO_H */

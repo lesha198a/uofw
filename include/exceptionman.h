@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef SCE_EXCEPTIONMAN_H
+#define SCE_EXCEPTIONMAN_H
+
 #include "common_header.h"
 
 // interruption
@@ -37,3 +40,4 @@ int sceKernelReleaseExceptionHandler(int exno, void (*func)());
 int sceKernelReleaseDefaultExceptionHandler(void (*func)());
 int sceKernelRegisterExceptionHandler(int exno, void (*func)());
 
+#endif /* SCE_EXCEPTIONMAN_H */

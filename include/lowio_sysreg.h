@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef LOWIO_SYSREG_H
+#define LOWIO_SYSREG_H
+
 #include "common_header.h"
 
 s32 sceSysregTopResetEnable(void);
@@ -128,3 +131,4 @@ float sceSysregPllGetBaseFrequency(void);
 u64 sceSysregGetFuseId(void);
 u32 sceSysregGetFuseConfig(void);
 
+#endif /* LOWIO_SYSREG_H */

@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef SYSMEM_SYSEVENT_H
+#define SYSMEM_SYSEVENT_H
+
 #include "common_header.h"
 #include "power_kernel.h"
 #include "sysmem_kernel.h"
@@ -196,3 +199,4 @@ s32 sceKernelIsRegisterSysEventHandler(SceSysEventHandler *handler);
 s32 sceKernelRegisterSysEventHandler(SceSysEventHandler *handler);
 SceSysEventHandler *sceKernelReferSysEventHandler(void);
 
+#endif /* SYSMEM_SYSEVENT_H */

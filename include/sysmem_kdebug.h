@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef SYSMEM_KDEBUG_H
+#define SYSMEM_KDEBUG_H
+
 #include "common_header.h"
 
 #define SCE_DECI2OP_GE_SETOPS 6
@@ -69,3 +72,4 @@ void sceKernelRegisterDebugPutcharByBootloader(void (*func)(short*, int));
 void sceKernelRegisterAssertHandler(void (*func)(int));
 void sceKernelAssert(int test, int lvl);
 
+#endif /* SYSMEM_KDEBUG_H */

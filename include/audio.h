@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef AUDIO_H
+#define AUDIO_H
+
 /**
  * @author artart78
  * @version 6.60
@@ -359,3 +362,4 @@ int sceAudio_driver_5182B550(int arg);
 
 /** @} */
 
+#endif /* AUDIO_H */

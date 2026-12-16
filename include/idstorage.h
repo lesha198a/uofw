@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef IDSTORAGE_H
+#define IDSTORAGE_H
+
 #include "common_header.h"
 #include "openpsid_kernel.h"
 
@@ -211,3 +214,5 @@ s32 sceIdStorageCreateAtomicLeaves(u16 *ids, s32 size);
 s32 sceIdStorageDeleteLeaf(u16 id);
 s32 sceIdStorageLookup(u16 id, u32 offset, void *buf, u32 len);
 s32 sceIdStorageUpdate(u16 id, u32 offset, void *buf, u32 len);
+
+#endif /* IDSTORAGE_H */
