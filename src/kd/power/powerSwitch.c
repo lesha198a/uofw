@@ -1471,7 +1471,7 @@ static s32 _scePowerSuspendOperation(s32 mode)
 
             /* Write back the saved hardware-reset-vector content. */
 
-            void *volatile resetVector = resetVector;
+            void *volatile resetVector = (void *)HW_RESET_VECTOR;
             if (((u32)&g_Resume.hwResetVector % 4 == 0) && ((u32)HW_RESET_VECTOR % 4 == 0)) // 0x00002574 & 0x0000257C
             {
                 // 0x000025A0 - 0x000025EC
