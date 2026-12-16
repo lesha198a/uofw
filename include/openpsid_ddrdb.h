@@ -122,7 +122,7 @@ extern "C" {
      *
      * @param pPrivKey Pointer to the private key used to generate the signature. \n
      *                 CONFIRM: The key has to be AES encrypted before.
-     * @param pData Pointer to data a signature has to be computed for. Data length: ::KIRK_ECDSA_SRC_DATA_LEN
+     * @param pSrcData Pointer to data a signature has to be computed for. Data length: ::KIRK_ECDSA_SRC_DATA_LEN
      * @param pSig Pointer to a buffer receiving the signature. Signature length: ::KIRK_ECDSA_SIG_LEN
      *
      * @return 0 on success, otherwise < 0.
