@@ -41,7 +41,7 @@ SCE_SDK_VERSION(SDK_VERSION);
 typedef struct {
 	u32 hashSize; // 0;
 	u8 hashData[CHKREG_HASH_DATA_PAYLOAD_SIZE];
-} SceChkregHashData; // Size = 38 bytes
+} SceChkregHashData; // Size = 0x38 bytes
 
 #define CHKREG_UNK9BC_SIZE    (0x14)
 const u8 g_unk9BC[CHKREG_UNK9BC_SIZE] =
