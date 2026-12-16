@@ -80,6 +80,25 @@ s32 memlmd_CF03556B(u8 *prx, u32 size, u32 * newSize);
  */
 s32 memlmd_6192F715(u8 *addr, u32 size);
 
+/**
+ * Unsign a module. Synced (polling) mode.
+ *
+ * @param addr PRX buffer.
+ * @param size Size of the PRX buffer.
+ *
+ * @return 0 on success.
+ */
+s32 memlmd_EA94592C(u8 *addr, u32 size);
+
+/**
+ * Clears the keys set by memlmd_F26A33C3().
+ *
+ * @param unk Must be 0.
+ *
+ * @return 0 on success.
+ */
+s32 memlmd_76B7E315(u32 unk);
+
 /**	
  * Enables the bus of KIRK chip if possibile
  * 
