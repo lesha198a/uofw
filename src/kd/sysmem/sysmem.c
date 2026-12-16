@@ -128,7 +128,7 @@ int SysMemInit(SceSize argSize __attribute__((unused)), const void *argBlock)
     threadConf->kernelLibs[4] = &__library_exports[3]; // 0x11EBC SysclibForKernel
     threadConf->kernelLibs[0] = &__library_exports[1]; // 0x11E94 SysMemForKernel
     threadConf->kernelLibs[1] = &__library_exports[9]; // 0x11F2C KDebugForKernel
-    threadConf->userLibs[3] = &__library_exports[7]; // 0x11F04 UtilsForUser
+    threadConf->userLibs[2] = &__library_exports[7]; // 0x11F04 UtilsForUser
     threadConf->numExportLibs = 9;
     threadConf->AllocPartitionMemory = sceKernelAllocPartitionMemory;
     threadConf->GetBlockHeadAddr = sceKernelGetBlockHeadAddr;
