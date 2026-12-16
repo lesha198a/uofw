@@ -22,7 +22,7 @@ int _sceTtyProxyDevInit(SceIoDeviceEntry *dev);
 int _sceTtyProxyDevExit(SceIoDeviceEntry *dev);
 int _sceTtyProxyDevOpen(SceIoIob *iob, char *file, int flags, SceMode mode);
 int _sceTtyProxyDevClose(SceIoIob *iob);
-SceOff _sceTtyProxyDevLseek();
+SceOff _sceTtyProxyDevLseek(SceIoIob *iob, SceOff ofs, int whence);
 int _sceTtyProxyDevIoctl(SceIoIob *iob, int cmd, void *indata, SceSize inlen, void *outdata, SceSize outlen);
 
 SceIoDeviceFunction g_TtyOps = // 6948
@@ -608,7 +608,8 @@ int _sceTtyProxyDevClose(SceIoIob *iob)
     return 0x80010006;
 }
 
-SceOff _sceTtyProxyDevLseek()
+SceOff _sceTtyProxyDevLseek(SceIoIob *iob __attribute__((unused)), SceOff ofs __attribute__((unused)),
+                             int whence __attribute__((unused)))
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return SCE_ERROR_KERNEL_BAD_FILE_DESCRIPTOR;
