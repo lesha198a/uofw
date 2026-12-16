@@ -24,5 +24,11 @@
 #define SCE_HTTP_ERROR_OUT_OF_SIZE              0x80431104
 #define SCE_HTTP_INVALID_VALUE                  0x804311FE
 
+/* libparse_http specific error codes. */
+
+#define SCE_HTTP_ERROR_PARSE_HTTP_NOT_FOUND         0x80432025
+#define SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE  0x80432060
+#define SCE_HTTP_ERROR_PARSE_HTTP_INVALID_VALUE     0x804321FE
+
 #endif	/* LIB_HTTP_H */
 
