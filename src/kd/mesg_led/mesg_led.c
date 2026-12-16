@@ -1,6984 +1,2456 @@
+/* Copyright (C) 2011 - 2026 The uOFW team
+   See the file COPYING for copying permission.
+*/
+
+/*
+ * sceMesgLed: decryption of the ~PSP files (modules, resource and database files) the other kernel modules, the VSH
+ * and the games load. Each export knows a list of (tag, key) pairs; it tries them in order until one matches the
+ * tag of the file (-301 means "not this tag, try the next one"), then decrypts the file in place with the KIRK.
+ * Rewritten against mesg_led_01g.prx of 6.60 (the other models only differ in their keys).
+ */
+
 #include <common_imp.h>
+#include <crypto/kirk.h>
+#include <memlmd.h>
+#include <mesgled.h>
+#include <threadman_kernel.h>
 
-#include "memlmd.h"
-#include "threadman_kernel.h"
+SCE_MODULE_INFO("sceMesgLed", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_CANT_STOP | SCE_MODULE_ATTR_EXCLUSIVE_LOAD
+    | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 28);
+SCE_SDK_VERSION(0x06060010); /* not SDK_VERSION: this module was built with 6.60.0010 */
 
-#include <string.h>
+/* The internal error codes, the same as memlmd's. */
+#define MESGLED_ERROR_KIRK_DECRYPT_KEY      (-101) /* KIRK error while decrypting the key */
+#define MESGLED_ERROR_KIRK_HASH             (-102) /* KIRK error while hashing */
+#define MESGLED_ERROR_KIRK_DECRYPT_HEADER   (-103) /* KIRK error while decrypting the header */
+#define MESGLED_ERROR_DECRYPT_KEY           (-104)
+#define MESGLED_ERROR_HASH                  (-105)
+#define MESGLED_ERROR_DECRYPT_HEADER        (-106)
+#define MESGLED_ERROR_KIRK_NOT_INITIALIZED  (-107)
+#define MESGLED_ERROR_WAIT_SEMA             (-108)
+#define MESGLED_ERROR_SIGNAL_SEMA           (-109)
+#define MESGLED_ERROR_ILLEGAL_ADDR          (-110) /* a user-mode caller passed a kernel pointer */
+#define MESGLED_ERROR_INVALID_ARGUMENT      (-201)
+#define MESGLED_ERROR_INVALID_SIZE          (-202)
+#define MESGLED_ERROR_NOT_ALIGNED           (-203)
+#define MESGLED_ERROR_INVALID_ADDRESS       (-204)
+#define MESGLED_ERROR_SIZE_MISMATCH         (-206)
+#define MESGLED_ERROR_UNKNOWN_TAG           (-301)
+#define MESGLED_ERROR_HASH_MISMATCH         (-302)
+#define MESGLED_ERROR_KIRK_DECRYPT_BODY     (-303)
+#define MESGLED_ERROR_DECRYPT_BODY          (-304)
+#define MESGLED_ERROR_BLACKLISTED           (-305)
+#define MESGLED_ERROR_SIGNATURE             (-306)
 
-#define KIRK_NOT_INITIALIZED 0xC
+/* Size of the ~PSP header. */
+#define PSP_HEADER_SIZE     0x150
 
-// initialized memory 6C10-8D2C
-u8 g_7000[40] = {0x77, 0x3F, 0x4B, 0xE1, 0x4C, 0x0A, 0xB4, 0x52, 0x67, 0x2B, 0x67, 0x56, 0x82, 0x4C, 0xCF, 0x42, 0xAA, 0x37, 0xFF, 0xC0, 0x89, 0x41, 0xE5, 0x63, 0x5E, 0x84, 0xE9, 0xFB, 0x53, 0xDA, 0x94, 0x9E, 0x9B, 0xB7, 0xC2, 0xA4, 0x22, 0x9F, 0xDF, 0x1F};
-u8 g_7028[40] = {0x25, 0xDC, 0xFD, 0xE2, 0x12, 0x79, 0x89, 0x54, 0x79, 0x37, 0x13, 0x24, 0xEC, 0x25, 0x08, 0x81, 0x57, 0xAA, 0xF1, 0xD0, 0xA4, 0x64, 0x8C, 0x15, 0x42, 0x25, 0xF6, 0x90, 0x3F, 0x44, 0xE3, 0x6A, 0xE6, 0x64, 0x12, 0xFC, 0x80, 0x68, 0xBD, 0xC1};
-u8 g_7050[40] = {0xE3, 0x5E, 0x4E, 0x7E, 0x2F, 0xA3, 0x20, 0x96, 0x75, 0x43, 0x94, 0xA9, 0x92, 0x01, 0x83, 0xA7, 0x85, 0xBD, 0xF6, 0x19, 0x1F, 0x44, 0x8F, 0x95, 0xE0, 0x43, 0x35, 0xA3, 0xF5, 0xE5, 0x05, 0x65, 0x5E, 0xD7, 0x59, 0x3F, 0xC6, 0xDB, 0xAF, 0x39};
-// 
-u8 g_82A8[4] = { 0x00, 0x00, 0x00, 0x06 };
-u8 g_82AC[144] = {
-  0x84, 0x15, 0x12, 0x8c, 0xa8, 0x83, 0xd7, 0x80, 0xef, 0x1e, 0x88, 0xdb, 0xbc, 0x61, 0x96, 0x23,
-  0x2b, 0xf3, 0x88, 0xfc, 0xe5, 0x3f, 0xb5, 0xde, 0x98, 0x5a, 0xa0, 0x6b, 0xde, 0x0a, 0x55, 0xdb,
-  0xf2, 0xf8, 0x44, 0x36, 0xeb, 0xd1, 0x94, 0x55, 0x4a, 0x39, 0x3e, 0x93, 0x7c, 0x3d, 0xe3, 0x02,
-  0x12, 0x88, 0xe7, 0xf5, 0xf8, 0xf0, 0xc1, 0xeb, 0x25, 0x1b, 0x8d, 0xc6, 0xb8, 0x1e, 0x2b, 0x44,
-  0xa5, 0xb7, 0x6a, 0x7e, 0xd0, 0x39, 0x46, 0x92, 0x6d, 0x71, 0xde, 0x07, 0x97, 0xb8, 0x2f, 0x10,
-  0x18, 0xba, 0xdd, 0x53, 0xc6, 0x07, 0x2b, 0x98, 0x24, 0x8a, 0x74, 0x0d, 0x5c, 0x64, 0x5d, 0xfe,
-  0x8e, 0xe7, 0x67, 0x43, 0x93, 0x96, 0xb3, 0xa1, 0xa1, 0xa8, 0xec, 0x12, 0xc4, 0xfb, 0x58, 0x44,
-  0xfc, 0x55, 0x0a, 0x9c, 0x1e, 0x30, 0x37, 0xfa, 0x54, 0x24, 0xd3, 0x03, 0xe2, 0x92, 0xbd, 0x31,
-  0x23, 0x03, 0xea, 0xf7, 0xe7, 0x73, 0xde, 0x09, 0x3b, 0xb3, 0x83, 0x79, 0xda, 0x17, 0x85, 0x0e
+/*
+ * The tables of rodata, in address order. Each decryption is described by a 4-byte tag (the value at offset 0xD0 of
+ * the ~PSP header), then its key (0x90 bytes for the old formats, 16 for the others), and for some a 16-byte seed
+ * xor-ed with the decrypted key material.
+ */
+
+/* 0x7000, 0x7028, 0x7050: the ECDSA public keys checking the signatures of the type 9 and 10 files. */
+static const u8 g_7000[40] = { // 0x7000
+    0x77, 0x3F, 0x4B, 0xE1, 0x4C, 0x0A, 0xB4, 0x52, 0x67, 0x2B, 0x67, 0x56, 0x82, 0x4C, 0xCF, 0x42,
+    0xAA, 0x37, 0xFF, 0xC0, 0x89, 0x41, 0xE5, 0x63, 0x5E, 0x84, 0xE9, 0xFB, 0x53, 0xDA, 0x94, 0x9E,
+    0x9B, 0xB7, 0xC2, 0xA4, 0x22, 0x9F, 0xDF, 0x1F,
 };
-u8 g_8340[4] = { 0x03, 0x23, 0x2c, 0xe4 };
-u8 g_8344[144] = {
-  0x6d, 0x79, 0xf2, 0xf6, 0x37, 0x3d, 0xb7, 0xbe, 0xa2, 0x73, 0xa1, 0xae, 0x88, 0x70, 0xc9, 0xa3,
-  0x00, 0x00, 0x00, 0x00, 0xf0, 0x90, 0x2b, 0x0b, 0x39, 0xf7, 0xdf, 0x19, 0xd7, 0x10, 0xea, 0x9f,
-  0x02, 0xdb, 0x3f, 0xb1, 0x10, 0x9f, 0x26, 0x6b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09,
-  0x88, 0xd7, 0x76, 0xf5, 0xb7, 0x6d, 0xec, 0x0e, 0x00, 0x0b, 0x85, 0xe6, 0x4a, 0x37, 0x9b, 0xc9,
-  0x00, 0x95, 0xea, 0x7a, 0xad, 0x66, 0x67, 0x09, 0x05, 0xf2, 0x09, 0x52, 0x47, 0x27, 0x8e, 0x4e,
-  0x57, 0x83, 0xf7, 0x5d, 0x1f, 0x90, 0x11, 0x0e, 0xef, 0xf6, 0x97, 0x39, 0x83, 0xa1, 0x65, 0xd0,
-  0x11, 0xca, 0x64, 0x96, 0x7a, 0xef, 0xc9, 0x18, 0x6b, 0x7d, 0x97, 0x7a, 0xf0, 0x32, 0x28, 0xa6,
-  0xe2, 0xe3, 0x86, 0x64, 0xdf, 0xae, 0x03, 0xd2, 0xad, 0x7e, 0x7f, 0x46, 0x2e, 0x5f, 0x02, 0x95,
-  0xe9, 0x35, 0x5c, 0x17, 0xad, 0x42, 0x54, 0x62, 0x84, 0x66, 0xc9, 0x35, 0x9c, 0x7b, 0x2a, 0xfa
+static const u8 g_7028[40] = { // 0x7028
+    0x25, 0xDC, 0xFD, 0xE2, 0x12, 0x79, 0x89, 0x54, 0x79, 0x37, 0x13, 0x24, 0xEC, 0x25, 0x08, 0x81,
+    0x57, 0xAA, 0xF1, 0xD0, 0xA4, 0x64, 0x8C, 0x15, 0x42, 0x25, 0xF6, 0x90, 0x3F, 0x44, 0xE3, 0x6A,
+    0xE6, 0x64, 0x12, 0xFC, 0x80, 0x68, 0xBD, 0xC1,
 };
-u8 g_89E0[4] = {0x00, 0x00, 0x00, 0x0E};
-u8 g_89E4[144] = {
-  0xde, 0x57, 0xb7, 0x77, 0x17, 0xdd, 0x62, 0xee, 0x7b, 0x78, 0x03, 0x5d, 0x44, 0x86, 0xca, 0x59,
-  0x20, 0x8d, 0xf6, 0x93, 0x28, 0x93, 0x81, 0x21, 0x71, 0x4e, 0xa7, 0x86, 0xca, 0x82, 0x24, 0x1b,
-  0x58, 0xae, 0x74, 0x5f, 0x6c, 0x01, 0x8d, 0x56, 0x32, 0x88, 0x4d, 0x9a, 0x72, 0x43, 0xa2, 0x2e,
-  0x84, 0xf4, 0x0c, 0x82, 0xb9, 0x06, 0xfc, 0xfc, 0x6a, 0xfb, 0x5b, 0x8a, 0xd7, 0x9c, 0x9f, 0xbf,
-  0x01, 0x0d, 0x85, 0x15, 0xba, 0x5f, 0xed, 0x39, 0x93, 0x83, 0xc3, 0x4c, 0xaf, 0xde, 0x3a, 0xed,
-  0xbf, 0x68, 0xa7, 0x1a, 0x77, 0x8a, 0xbd, 0x89, 0x65, 0x41, 0x56, 0x46, 0xd9, 0xdb, 0x33, 0x73,
-  0x81, 0x6c, 0xe8, 0x62, 0x96, 0x9b, 0x29, 0x03, 0x5a, 0xae, 0xaf, 0x73, 0x20, 0x53, 0xa0, 0x40,
-  0xe8, 0x4b, 0x66, 0x10, 0x99, 0x6a, 0xb7, 0xe5, 0x70, 0xdd, 0xe0, 0x29, 0x28, 0x24, 0x60, 0xea,
-  0x30, 0xae, 0x42, 0x20, 0x32, 0x8d, 0x6f, 0x94, 0x71, 0x5f, 0x9e, 0xa2, 0xd5, 0x7f, 0x0c, 0x7c,
+static const u8 g_7050[40] = { // 0x7050
+    0xE3, 0x5E, 0x4E, 0x7E, 0x2F, 0xA3, 0x20, 0x96, 0x75, 0x43, 0x94, 0xA9, 0x92, 0x01, 0x83, 0xA7,
+    0x85, 0xBD, 0xF6, 0x19, 0x1F, 0x44, 0x8F, 0x95, 0xE0, 0x43, 0x35, 0xA3, 0xF5, 0xE5, 0x05, 0x65,
+    0x5E, 0xD7, 0x59, 0x3F, 0xC6, 0xDB, 0xAF, 0x39,
 };
-u8 g_8A78[4] = {0x03, 0xb4, 0xba, 0x63};
-u8 g_8A7C[144] = {
-  0x02, 0x2b, 0x67, 0x21, 0xe7, 0x86, 0xad, 0x91, 0x73, 0xbc, 0xc9, 0xde, 0xc5, 0x7a, 0x13, 0xa4,
-  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x60, 0x73, 0xfd, 0xa2, 0x2d, 0xce, 0xf1, 0x11,
-  0xe3, 0x82, 0x78, 0xf5, 0x34, 0xaa, 0x9d, 0xe6, 0xd2, 0x2d, 0x34, 0xbe, 0x55, 0xbb, 0x57, 0x7f,
-  0x9b, 0x63, 0x70, 0x21, 0x94, 0x31, 0xeb, 0x4f, 0xdb, 0x97, 0xb7, 0xa3, 0x1d, 0x64, 0xe4, 0x19,
-  0xf7, 0x13, 0x16, 0x5e, 0xb3, 0xc9, 0x0f, 0x3e, 0xbe, 0xc6, 0x41, 0xb5, 0x13, 0xd0, 0x7f, 0xb4,
-  0x55, 0x16, 0x46, 0x95, 0x22, 0x9a, 0xe6, 0xf7, 0xaa, 0x67, 0xcb, 0xc4, 0xdd, 0xb7, 0x70, 0x67,
-  0x52, 0x48, 0xb3, 0x26, 0x5e, 0xa9, 0x38, 0xff, 0x5f, 0x62, 0xea, 0xd4, 0x47, 0xac, 0xd0, 0x49,
-  0xab, 0xc7, 0x7c, 0x48, 0x1b, 0x83, 0x02, 0x83, 0x30, 0x1b, 0x33, 0xc1, 0x7d, 0x0b, 0x52, 0xd4,
-  0xbb, 0xea, 0x10, 0x39, 0x59, 0x3d, 0xf6, 0x96, 0x2f, 0xf0, 0x50, 0x42, 0xf4, 0x87, 0xc4, 0xee
+static const u8 g_7078[4] = { // 0x7078
+    0x00, 0x00, 0x00, 0x08,
 };
-u8 g_8A90[4] = { 0x00, 0x00, 0x00, 0x0f };
-u8 g_8A94[144] = {
-  0x60, 0x73, 0xfd, 0xa2, 0x2d, 0xce, 0xf1, 0x11, 0xe3, 0x82, 0x78, 0xf5, 0x34, 0xaa, 0x9d, 0xe6,
-  0xd2, 0x2d, 0x34, 0xbe, 0x55, 0xbb, 0x57, 0x7f, 0x9b, 0x63, 0x70, 0x21, 0x94, 0x31, 0xeb, 0x4f,
-  0xdb, 0x97, 0xb7, 0xa3, 0x1d, 0x64, 0xe4, 0x19, 0xf7, 0x13, 0x16, 0x5e, 0xb3, 0xc9, 0x0f, 0x3e,
-  0xbe, 0xc6, 0x41, 0xb5, 0x13, 0xd0, 0x7f, 0xb4, 0x55, 0x16, 0x46, 0x95, 0x22, 0x9a, 0xe6, 0xf7,
-  0xaa, 0x67, 0xcb, 0xc4, 0xdd, 0xb7, 0x70, 0x67, 0x52, 0x48, 0xb3, 0x26, 0x5e, 0xa9, 0x38, 0xff,
-  0x5f, 0x62, 0xea, 0xd4, 0x47, 0xac, 0xd0, 0x49, 0xab, 0xc7, 0x7c, 0x48, 0x1b, 0x83, 0x02, 0x83,
-  0x30, 0x1b, 0x33, 0xc1, 0x7d, 0x0b, 0x52, 0xd4, 0xbb, 0xea, 0x10, 0x39, 0x59, 0x3d, 0xf6, 0x96,
-  0x2f, 0xf0, 0x50, 0x42, 0xf4, 0x87, 0xc4, 0xee, 0x29, 0x98, 0x4a, 0xa7, 0x77, 0x36, 0x11, 0xaf,
-  0xe7, 0xf9, 0x9c, 0x42, 0xb6, 0x3a, 0x2a, 0x78, 0x0c, 0xfe, 0x8e, 0x55, 0x82, 0x66, 0x11, 0x4a
+static const u8 g_707C[148] = { // 0x707C
+    0x5B, 0x16, 0x91, 0x75, 0x44, 0xC5, 0xC5, 0x02, 0x6C, 0x76, 0x94, 0xC0, 0x55, 0xF1, 0x12, 0x95,
+    0x71, 0x93, 0x91, 0x7E, 0x81, 0xD2, 0x77, 0x31, 0xF1, 0x28, 0x30, 0x70, 0x9B, 0x73, 0x77, 0x4A,
+    0x11, 0xD7, 0x56, 0xF1, 0x0E, 0x4C, 0xC1, 0xB0, 0x92, 0x04, 0xE4, 0xE2, 0xAC, 0xA8, 0x46, 0x07,
+    0x85, 0xEA, 0x69, 0x9A, 0xD7, 0xD2, 0xEC, 0xF1, 0xA0, 0x43, 0x42, 0x1C, 0xC6, 0xAF, 0xC6, 0x21,
+    0xE8, 0x24, 0x06, 0x29, 0x01, 0xBC, 0xB6, 0x59, 0x4D, 0x78, 0x0D, 0x00, 0xD3, 0xFD, 0x95, 0xE7,
+    0x3F, 0xD1, 0x45, 0x16, 0xDB, 0x0A, 0x01, 0x18, 0x0B, 0x70, 0xE4, 0x8D, 0x8B, 0xF9, 0xC4, 0x5A,
+    0x85, 0x10, 0xDB, 0x78, 0x05, 0xDF, 0xFB, 0x4A, 0xA9, 0xDD, 0x31, 0xC6, 0x6A, 0xC1, 0x98, 0xB4,
+    0x65, 0x90, 0x58, 0xF5, 0x65, 0x3C, 0xCD, 0xB0, 0x6A, 0x2F, 0xF6, 0xFD, 0xA4, 0xC7, 0x86, 0x62,
+    0xE6, 0xF8, 0x5E, 0xE8, 0x66, 0x16, 0x20, 0x92, 0xF0, 0x8E, 0xEA, 0x17, 0x9F, 0x1A, 0xF3, 0xDD,
+    0x00, 0x00, 0x00, 0x00,
 };
-u8 g_8B28[4] = { 0xd1, 0x48, 0x26, 0x86 };
-u8 g_8B2C[144] = {
-  0x35, 0x2e, 0x7e, 0x08, 0xd6, 0x0a, 0xa8, 0xd0, 0xc2, 0xcf, 0xab, 0x01, 0x46, 0x6c, 0x5c, 0x81,
-  0xf9, 0xe5, 0xa0, 0xad, 0x38, 0x06, 0x49, 0x19, 0x10, 0xae, 0x2f, 0xdb, 0xe2, 0x3b, 0xab, 0x97,
-  0xd1, 0x56, 0x70, 0x9f, 0x54, 0x22, 0x07, 0x40, 0xaa, 0x37, 0x11, 0x1f, 0x78, 0x39, 0x42, 0xf2,
-  0x1c, 0x44, 0xe5, 0x12, 0xa3, 0x31, 0xe9, 0xeb, 0xfc, 0xe8, 0x5e, 0x8a, 0xe7, 0xc3, 0x18, 0x7b,
-  0xec, 0xa0, 0xbb, 0xd8, 0x11, 0xfb, 0x9c, 0xfd, 0xb8, 0x17, 0xc0, 0xb6, 0x3b, 0x54, 0xad, 0x2e,
-  0xec, 0xfa, 0x13, 0xf2, 0xfc, 0x8b, 0x91, 0x27, 0xb1, 0x43, 0x93, 0xf0, 0x72, 0x80, 0xe2, 0x50,
-  0x18, 0x69, 0xf9, 0x23, 0x69, 0xda, 0xf8, 0xc0, 0x54, 0xaa, 0x56, 0x80, 0xee, 0x03, 0x41, 0xd0,
-  0xe7, 0xf9, 0x9d, 0xdd, 0x76, 0x09, 0xbc, 0xbf, 0x96, 0xac, 0x3e, 0x5e, 0x83, 0xa3, 0xec, 0xcb,
-  0x0f, 0xab, 0x86, 0x9b, 0x02, 0xfc, 0x34, 0x1a, 0x06, 0x3f, 0xc8, 0xd9, 0xf0, 0x00, 0x4c, 0x17
+static const u8 g_7110[4] = { // 0x7110
+    0x7C, 0x16, 0xCB, 0xC0,
 };
-u8 g_8BC0[4] = { 0x03, 0xfd, 0x11, 0x1b };
-u8 g_8BC4[144] = {
-  0x71, 0x39, 0xad, 0x80, 0xa1, 0x07, 0xdc, 0xa1, 0xe4, 0xe5, 0x59, 0x97, 0xeb, 0xb3, 0xff, 0x48,
-  0x00, 0x00, 0x00, 0x00, 0xf0, 0x05, 0x3b, 0xd1, 0xe7, 0x47, 0x33, 0x64, 0xf9, 0x67, 0xfe, 0xde,
-  0x61, 0x7c, 0xe4, 0x06, 0x13, 0x60, 0xad, 0x6d, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x06, 0x3b, 0xd1,
-  0xb2, 0xdb, 0x96, 0xd9, 0x8b, 0x7e, 0x13, 0x95, 0x45, 0x55, 0x1c, 0xa3, 0xcb, 0x7e, 0x2e, 0xab,
-  0x00, 0x00, 0x00, 0x00, 0xf0, 0x08, 0x3b, 0xd1, 0x03, 0xbc, 0x7a, 0x54, 0xfb, 0x42, 0xdf, 0xc4,
-  0x4e, 0x1e, 0x0c, 0xe1, 0xdb, 0xf6, 0x5b, 0xf3, 0x00, 0x00, 0x00, 0x00, 0x04, 0x2b, 0x74, 0x89,
-  0xd7, 0xeb, 0xc9, 0x24, 0x7e, 0x23, 0x3d, 0x89, 0x46, 0xe7, 0x2e, 0x47, 0xad, 0xdb, 0x0d, 0x09,
-  0xff, 0x5e, 0xf1, 0xe9, 0xb1, 0xc9, 0x3e, 0xc5, 0xdb, 0xe0, 0x67, 0x82, 0x95, 0x3a, 0x8e, 0xa5,
-  0x00, 0x00, 0x00, 0x00, 0xf0, 0x08, 0x24, 0xe9, 0x24, 0x84, 0xbe, 0x35, 0xf0, 0xc5, 0x91, 0xa3
+static const u8 g_7114[148] = { // 0x7114
+    0x8F, 0xAA, 0x27, 0x39, 0x65, 0x94, 0xA2, 0x17, 0x41, 0xBF, 0x28, 0xF2, 0x58, 0xAA, 0x77, 0x0F,
+    0xBA, 0xD2, 0x89, 0x91, 0xC3, 0xD4, 0x79, 0xB5, 0xD1, 0xA6, 0xB9, 0xFB, 0xD4, 0x40, 0x19, 0xA0,
+    0x11, 0x1A, 0x11, 0x1E, 0x26, 0x8D, 0x20, 0x82, 0xEB, 0x31, 0x39, 0xA7, 0xE4, 0x69, 0xDC, 0xFF,
+    0x4F, 0x04, 0xE2, 0xCF, 0x22, 0x41, 0x9A, 0xE4, 0x48, 0xDC, 0xE4, 0x81, 0x84, 0xAA, 0x20, 0x5D,
+    0x55, 0x7B, 0xB3, 0xE3, 0xCE, 0xB4, 0xEB, 0x18, 0x73, 0x52, 0xF4, 0x4E, 0xD4, 0x52, 0x88, 0x24,
+    0x37, 0x32, 0x1D, 0xFF, 0xCC, 0xCD, 0x41, 0x91, 0xC3, 0xF6, 0x72, 0x94, 0xFB, 0x25, 0x01, 0xEB,
+    0x6A, 0x94, 0x98, 0x14, 0x3C, 0xC1, 0x46, 0xF2, 0xD2, 0xDC, 0xF6, 0xDF, 0x77, 0x6C, 0x8A, 0xBC,
+    0xE2, 0xDD, 0xCC, 0xDA, 0xD4, 0x6F, 0xB4, 0x33, 0x0F, 0xE2, 0xDC, 0xA2, 0x69, 0x97, 0x33, 0x08,
+    0x41, 0xFD, 0x86, 0x4E, 0xF6, 0x01, 0x81, 0x0B, 0x45, 0x38, 0x20, 0xB6, 0xC0, 0x36, 0x9B, 0xF3,
+    0x00, 0x00, 0x00, 0x00,
 };
-u8 g_8BD8[4] = { 0xf0, 0x05, 0x3b, 0xd1 };
-u8 g_8BDC[144] = {
-  0xe7, 0x47, 0x33, 0x64, 0xf9, 0x67, 0xfe, 0xde, 0x61, 0x7c, 0xe4, 0x06, 0x13, 0x60, 0xad, 0x6d,
-  0x00, 0x00, 0x00, 0x00, 0xf0, 0x06, 0x3b, 0xd1, 0xb2, 0xdb, 0x96, 0xd9, 0x8b, 0x7e, 0x13, 0x95,
-  0x45, 0x55, 0x1c, 0xa3, 0xcb, 0x7e, 0x2e, 0xab, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x08, 0x3b, 0xd1,
-  0x03, 0xbc, 0x7a, 0x54, 0xfb, 0x42, 0xdf, 0xc4, 0x4e, 0x1e, 0x0c, 0xe1, 0xdb, 0xf6, 0x5b, 0xf3,
-  0x00, 0x00, 0x00, 0x00, 0x04, 0x2b, 0x74, 0x89, 0xd7, 0xeb, 0xc9, 0x24, 0x7e, 0x23, 0x3d, 0x89,
-  0x46, 0xe7, 0x2e, 0x47, 0xad, 0xdb, 0x0d, 0x09, 0xff, 0x5e, 0xf1, 0xe9, 0xb1, 0xc9, 0x3e, 0xc5,
-  0xdb, 0xe0, 0x67, 0x82, 0x95, 0x3a, 0x8e, 0xa5, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x08, 0x24, 0xe9,
-  0x24, 0x84, 0xbe, 0x35, 0xf0, 0xc5, 0x91, 0xa3, 0x3d, 0xa5, 0x94, 0x12, 0x8f, 0xd0, 0x4c, 0x01,
-  0x2a, 0x1b, 0xf2, 0xd5, 0x11, 0xf8, 0x93, 0x04, 0x9b, 0xf7, 0xb1, 0x7f, 0xc7, 0x8f, 0x6a, 0x11
+static const u8 g_71A8[4] = { // 0x71A8
+    0x03, 0xFD, 0x04, 0x80,
 };
-u8 g_8BF0[4] = { 0xf0, 0x06, 0x3b, 0xd1 };
-u8 g_8BF4[144] = {
-  0xb2, 0xdb, 0x96, 0xd9, 0x8b, 0x7e, 0x13, 0x95, 0x45, 0x55, 0x1c, 0xa3, 0xcb, 0x7e, 0x2e, 0xab,
-  0x00, 0x00, 0x00, 0x00, 0xf0, 0x08, 0x3b, 0xd1, 0x03, 0xbc, 0x7a, 0x54, 0xfb, 0x42, 0xdf, 0xc4,
-  0x4e, 0x1e, 0x0c, 0xe1, 0xdb, 0xf6, 0x5b, 0xf3, 0x00, 0x00, 0x00, 0x00, 0x04, 0x2b, 0x74, 0x89,
-  0xd7, 0xeb, 0xc9, 0x24, 0x7e, 0x23, 0x3d, 0x89, 0x46, 0xe7, 0x2e, 0x47, 0xad, 0xdb, 0x0d, 0x09,
-  0xff, 0x5e, 0xf1, 0xe9, 0xb1, 0xc9, 0x3e, 0xc5, 0xdb, 0xe0, 0x67, 0x82, 0x95, 0x3a, 0x8e, 0xa5,
-  0x00, 0x00, 0x00, 0x00, 0xf0, 0x08, 0x24, 0xe9, 0x24, 0x84, 0xbe, 0x35, 0xf0, 0xc5, 0x91, 0xa3,
-  0x3d, 0xa5, 0x94, 0x12, 0x8f, 0xd0, 0x4c, 0x01, 0x2a, 0x1b, 0xf2, 0xd5, 0x11, 0xf8, 0x93, 0x04,
-  0x9b, 0xf7, 0xb1, 0x7f, 0xc7, 0x8f, 0x6a, 0x11, 0x00, 0x00, 0x00, 0x00, 0x04, 0x23, 0xf1, 0xf5,
-  0xc0, 0xf0, 0x2d, 0x65, 0xc6, 0xa6, 0x56, 0x9b, 0xb8, 0xe8, 0x0e, 0x82, 0x3b, 0x56, 0xe2, 0xa9
+static const u8 g_71AC[20] = { // 0x71AC
+    0xF4, 0xAE, 0xF4, 0xE1, 0x86, 0xDD, 0xD2, 0x9C, 0x7C, 0xC5, 0x42, 0xA6, 0x95, 0xA0, 0x83, 0x88,
+    0x00, 0x00, 0x00, 0x00,
 };
-u8 g_8C08[4] = { 0xf0, 0x08, 0x3b, 0xd1 };
-u8 g_8C0C[144] = {
-  0x03, 0xbc, 0x7a, 0x54, 0xfb, 0x42, 0xdf, 0xc4, 0x4e, 0x1e, 0x0c, 0xe1, 0xdb, 0xf6, 0x5b, 0xf3,
-  0x00, 0x00, 0x00, 0x00, 0x04, 0x2b, 0x74, 0x89, 0xd7, 0xeb, 0xc9, 0x24, 0x7e, 0x23, 0x3d, 0x89,
-  0x46, 0xe7, 0x2e, 0x47, 0xad, 0xdb, 0x0d, 0x09, 0xff, 0x5e, 0xf1, 0xe9, 0xb1, 0xc9, 0x3e, 0xc5,
-  0xdb, 0xe0, 0x67, 0x82, 0x95, 0x3a, 0x8e, 0xa5, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x08, 0x24, 0xe9,
-  0x24, 0x84, 0xbe, 0x35, 0xf0, 0xc5, 0x91, 0xa3, 0x3d, 0xa5, 0x94, 0x12, 0x8f, 0xd0, 0x4c, 0x01,
-  0x2a, 0x1b, 0xf2, 0xd5, 0x11, 0xf8, 0x93, 0x04, 0x9b, 0xf7, 0xb1, 0x7f, 0xc7, 0x8f, 0x6a, 0x11,
-  0x00, 0x00, 0x00, 0x00, 0x04, 0x23, 0xf1, 0xf5, 0xc0, 0xf0, 0x2d, 0x65, 0xc6, 0xa6, 0x56, 0x9b,
-  0xb8, 0xe8, 0x0e, 0x82, 0x3b, 0x56, 0xe2, 0xa9, 0x21, 0xea, 0xbe, 0x48, 0x63, 0xde, 0x22, 0x4b,
-  0x3a, 0xdb, 0x81, 0x53, 0x30, 0x03, 0x54, 0x92, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x08, 0x28, 0x69
+static const u8 g_71C0[4] = { // 0x71C0
+    0xF0, 0x05, 0x16, 0xD9,
+};
+static const u8 g_71C4[20] = { // 0x71C4
+    0xB8, 0x8C, 0x45, 0x8B, 0xB6, 0xE7, 0x6E, 0xB8, 0x51, 0x59, 0xA6, 0x53, 0x7C, 0x5E, 0x86, 0x31,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_71D8[4] = { // 0x71D8
+    0xF0, 0x06, 0x16, 0xD9,
+};
+static const u8 g_71DC[20] = { // 0x71DC
+    0xED, 0x10, 0xE0, 0x36, 0xC4, 0xFE, 0x83, 0xF3, 0x75, 0x70, 0x5E, 0xF6, 0xA4, 0x40, 0x05, 0xF7,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_71F0[4] = { // 0x71F0
+    0xF0, 0x0A, 0x16, 0xD9,
+};
+static const u8 g_71F4[20] = { // 0x71F4
+    0x10, 0xA9, 0xAC, 0x16, 0xAE, 0x19, 0xC0, 0x7E, 0x3B, 0x60, 0x77, 0x86, 0x01, 0x6F, 0xF2, 0x63,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7208[4] = { // 0x7208
+    0xF0, 0x0B, 0x16, 0xD9,
+};
+static const u8 g_720C[32] = { // 0x720C
+    0x83, 0x83, 0xF1, 0x37, 0x53, 0xD0, 0xBE, 0xFC, 0x8D, 0xA7, 0x32, 0x52, 0x46, 0x0A, 0xC2, 0xC2,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_722C[4] = { // 0x722C
+    0xF0, 0x10, 0x5E, 0x2E,
+};
+static const u8 g_7230[16] = { // 0x7230
+    0x9D, 0x5C, 0x5B, 0xAF, 0x8C, 0xD8, 0x69, 0x7E, 0x51, 0x9F, 0x70, 0x96, 0xE6, 0xD5, 0xC4, 0xE8,
+};
+static const u8 g_7240[20] = { // 0x7240
+    0x69, 0xBA, 0x55, 0x34, 0xF0, 0xC0, 0xD6, 0x71, 0xE3, 0x1F, 0xDB, 0x97, 0xE0, 0x7C, 0xD2, 0x2A,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7254[20] = { // 0x7254
+    0x69, 0xBA, 0x55, 0x34, 0xF0, 0xC0, 0xD6, 0x71, 0xE3, 0x1F, 0xDB, 0x97, 0xE0, 0x7C, 0xD2, 0x2A,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7268[20] = { // 0x7268
+    0x69, 0xBA, 0x55, 0x34, 0xF0, 0xC0, 0xD6, 0x71, 0xE3, 0x1F, 0xDB, 0x97, 0xE0, 0x7C, 0xD2, 0x2A,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_727C[20] = { // 0x727C
+    0x69, 0xBA, 0x55, 0x34, 0xF0, 0xC0, 0xD6, 0x71, 0xE3, 0x1F, 0xDB, 0x97, 0xE0, 0x7C, 0xD2, 0x2A,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7290[16] = { // 0x7290
+    0xAC, 0x84, 0x69, 0xEB, 0x19, 0x51, 0xEE, 0xE3, 0xFD, 0x5D, 0x93, 0xF8, 0xAB, 0x97, 0x47, 0x56,
+};
+static const u8 g_72A0[16] = { // 0x72A0
+    0x00, 0x77, 0x3A, 0x39, 0x2A, 0xFC, 0x47, 0x6D, 0x16, 0x3D, 0x43, 0x7E, 0xEF, 0xEF, 0xC3, 0x50,
+};
+static const u8 g_72B0[40] = { // 0x72B0
+    0x2E, 0x2C, 0x67, 0x81, 0xB2, 0x0D, 0xB6, 0x80, 0x7D, 0x99, 0xEB, 0x04, 0x5F, 0xC3, 0x37, 0xB0,
+    0xF5, 0x44, 0x2F, 0xEF, 0xDE, 0x1F, 0x9A, 0x4A, 0x01, 0x8A, 0x2E, 0xBF, 0x82, 0x4A, 0x74, 0x95,
+    0x71, 0x1F, 0xF2, 0x29, 0xCB, 0x23, 0xC2, 0x6D,
+};
+static const u8 g_72F8[4] = { // 0x72F8
+    0xF0, 0x10, 0x78, 0x40,
+};
+static const u8 g_72FC[16] = { // 0x72FC
+    0xAF, 0xAD, 0xCA, 0xF1, 0x95, 0x59, 0x91, 0xEC, 0x1B, 0x27, 0xD0, 0x4E, 0x8A, 0xF3, 0x3D, 0xE7,
+};
+static const u8 g_730C[20] = { // 0x730C
+    0x84, 0x7B, 0xF5, 0xFE, 0xE8, 0x4D, 0xAD, 0x7A, 0xB5, 0x06, 0x28, 0x0E, 0x09, 0xFA, 0x81, 0xE1,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7320[4] = { // 0x7320
+    0xF0, 0x11, 0xD3, 0x2F,
+};
+static const u8 g_7324[16] = { // 0x7324
+    0x3A, 0x6B, 0x48, 0x96, 0x86, 0xA5, 0xC8, 0x80, 0x69, 0x6C, 0xE6, 0x4B, 0xF6, 0x04, 0x17, 0x44,
+};
+static const u8 g_7334[20] = { // 0x7334
+    0xA9, 0x1E, 0xDD, 0x7B, 0x09, 0xBB, 0x22, 0xB5, 0x9D, 0xA3, 0x30, 0x69, 0x13, 0x6E, 0x0E, 0xD8,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7348[4] = { // 0x7348
+    0xF0, 0x12, 0xD3, 0x2F,
+};
+static const u8 g_734C[16] = { // 0x734C
+    0xC5, 0xFB, 0x69, 0x03, 0x20, 0x7A, 0xCF, 0xBA, 0x2C, 0x90, 0xF8, 0xB8, 0x4D, 0xD2, 0xF1, 0xDE,
+};
+static const u8 g_735C[20] = { // 0x735C
+    0xA9, 0x1E, 0xDD, 0x7B, 0x09, 0xBB, 0x22, 0xB5, 0x9D, 0xA3, 0x30, 0x69, 0x13, 0x6E, 0x0E, 0xD8,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7370[4] = { // 0x7370
+    0xF0, 0x13, 0xD3, 0x2F,
+};
+static const u8 g_7374[16] = { // 0x7374
+    0xB0, 0x24, 0xC8, 0x16, 0x43, 0xE8, 0xF0, 0x1C, 0x8C, 0x30, 0x67, 0x73, 0x3E, 0x96, 0x35, 0xEF,
+};
+static const u8 g_7384[20] = { // 0x7384
+    0xA9, 0x1E, 0xDD, 0x7B, 0x09, 0xBB, 0x22, 0xB5, 0x9D, 0xA3, 0x30, 0x69, 0x13, 0x6E, 0x0E, 0xD8,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7398[4] = { // 0x7398
+    0x00, 0x00, 0x00, 0x02,
+};
+static const u8 g_739C[144] = { // 0x739C
+    0x72, 0x81, 0x2F, 0xB3, 0x39, 0x5A, 0x3D, 0xBD, 0x38, 0x8A, 0x10, 0x74, 0x96, 0x55, 0xB1, 0xDF,
+    0x88, 0x9F, 0xEE, 0xA1, 0xB5, 0x71, 0x74, 0x89, 0x56, 0xE1, 0xA3, 0xBB, 0x7E, 0x9F, 0xC3, 0xC2,
+    0x9E, 0xF8, 0x9B, 0xB9, 0x87, 0xBD, 0x22, 0x88, 0x57, 0xDE, 0x1B, 0x88, 0xC9, 0x9A, 0x3B, 0x1A,
+    0xBA, 0xBD, 0xC7, 0xA6, 0x58, 0xCB, 0x8F, 0xA1, 0x0E, 0xDF, 0x64, 0x3B, 0x4A, 0x96, 0x96, 0xCB,
+    0x36, 0xD0, 0x4F, 0x2D, 0x32, 0xDD, 0x19, 0xAB, 0xE1, 0xD6, 0x54, 0xFE, 0x97, 0x13, 0x57, 0x5C,
+    0x7A, 0x68, 0x05, 0x71, 0x34, 0x7D, 0x31, 0x1E, 0x33, 0x66, 0xDD, 0x6D, 0x7B, 0x76, 0x17, 0x1B,
+    0x25, 0x9B, 0xAF, 0x21, 0x79, 0x17, 0x72, 0x10, 0xFD, 0xB5, 0x55, 0x35, 0xA9, 0xBE, 0x55, 0xAE,
+    0x72, 0x45, 0xCE, 0x55, 0xA2, 0x70, 0x80, 0xE5, 0xAD, 0xD0, 0xBE, 0xB9, 0xE4, 0x7E, 0x02, 0xA9,
+    0x92, 0x46, 0xC3, 0x35, 0x05, 0xF1, 0x7A, 0x93, 0xC1, 0x3A, 0x1A, 0x48, 0x99, 0x3B, 0x3C, 0x1B,
+};
+static const u8 g_742C[2836] = { // 0x742C
+    0x8C, 0x63, 0xF1, 0x3E, 0x08, 0x7D, 0x81, 0x67, 0xC7, 0xBC, 0x12, 0x84, 0xF8, 0xBA, 0xF2, 0xEA,
+    0xA4, 0x7B, 0x31, 0x43, 0x25, 0xDD, 0xA7, 0xB6, 0x4D, 0xCE, 0x38, 0xE4, 0xF5, 0x3B, 0x1E, 0xF2,
+    0x92, 0xAD, 0x9E, 0xB6, 0x02, 0x48, 0xA3, 0xFE, 0x57, 0x04, 0x59, 0xC9, 0x29, 0xA0, 0x44, 0x18,
+    0x74, 0xCA, 0x31, 0xF2, 0x28, 0x77, 0xE2, 0x92, 0x57, 0xC9, 0x41, 0x0D, 0x73, 0xB1, 0x21, 0x4F,
+    0x50, 0xFB, 0x26, 0x06, 0x63, 0x20, 0x8E, 0x79, 0x5B, 0x57, 0x5F, 0xB3, 0xCE, 0x23, 0x10, 0x23,
+    0x5D, 0xA2, 0x07, 0x97, 0xE0, 0xD5, 0x51, 0x2E, 0x46, 0x27, 0xD0, 0x60, 0x67, 0x4A, 0x7B, 0xE2,
+    0xFC, 0xC5, 0xFC, 0xC2, 0xA8, 0xF7, 0xB5, 0x7A, 0x2E, 0x9A, 0xB0, 0x84, 0xC2, 0x92, 0x20, 0x46,
+    0x0D, 0x32, 0xAE, 0x59, 0xA2, 0x6C, 0xE4, 0x9E, 0x4E, 0xD6, 0x86, 0xC1, 0xFB, 0x36, 0xB5, 0xEE,
+    0x04, 0x0D, 0x64, 0x7B, 0x11, 0x76, 0x85, 0xFF, 0x07, 0xCE, 0x12, 0x3F, 0x0E, 0x2D, 0x4A, 0x03,
+    0xA5, 0x66, 0x15, 0xDE, 0x7C, 0x15, 0xB5, 0x5C, 0x4C, 0xF7, 0x47, 0x8F, 0x9E, 0xB1, 0xC8, 0xF1,
+    0x0C, 0x34, 0xAB, 0x6A, 0xAC, 0x63, 0x3A, 0x81, 0x2B, 0xD4, 0x66, 0x51, 0x54, 0x1C, 0x4B, 0x48,
+    0x00, 0x3F, 0x4A, 0x4B, 0x2F, 0x1A, 0x78, 0x63, 0x83, 0x31, 0x1B, 0xD5, 0xE3, 0x6D, 0x8F, 0xC9,
+    0x45, 0x89, 0x08, 0x05, 0x86, 0xC6, 0x78, 0xE6, 0xE5, 0x63, 0x09, 0x26, 0x39, 0x1D, 0x1E, 0xD2,
+    0x03, 0xD3, 0x08, 0x1A, 0x06, 0x55, 0xFB, 0x96, 0x7C, 0x20, 0x20, 0xDD, 0xC7, 0x67, 0x06, 0x3A,
+    0x1A, 0xE8, 0x94, 0xB9, 0x07, 0xC8, 0x00, 0x06, 0x17, 0x12, 0xFC, 0x84, 0x21, 0x2B, 0x2F, 0x5C,
+    0x60, 0xD3, 0xA7, 0x98, 0x0A, 0x9B, 0x50, 0x04, 0x6E, 0xED, 0x50, 0x67, 0x38, 0xCC, 0x0E, 0x63,
+    0x85, 0xEC, 0xD4, 0x64, 0x2C, 0x07, 0xE1, 0xB0, 0xF1, 0x1C, 0xEF, 0x0E, 0xD6, 0xD6, 0x70, 0x15,
+    0xB6, 0x48, 0x10, 0xEC, 0x55, 0xE2, 0xA3, 0x3B, 0x5C, 0x1D, 0x01, 0xE9, 0xFD, 0x1C, 0xC4, 0xF2,
+    0xAD, 0x3F, 0xCE, 0x40, 0x8A, 0x0C, 0x3D, 0x6F, 0xB8, 0x23, 0xD9, 0x61, 0x0C, 0xFF, 0xEF, 0xA8,
+    0x1E, 0x65, 0xA5, 0xCA, 0xB5, 0xAD, 0xEB, 0xD4, 0xC9, 0x81, 0x8C, 0xD4, 0x79, 0xA1, 0xC2, 0x8A,
+    0x56, 0x10, 0x9C, 0x36, 0x3F, 0x33, 0x9F, 0xA9, 0xE8, 0x23, 0x0B, 0x2E, 0xD5, 0xF8, 0xD5, 0x14,
+    0x97, 0xD4, 0xFB, 0x2E, 0x5F, 0x9D, 0x51, 0x9E, 0x3F, 0xB9, 0x03, 0xAC, 0x90, 0x66, 0x9B, 0x10,
+    0xA2, 0x06, 0x0A, 0x58, 0x99, 0x95, 0xE5, 0x02, 0x7A, 0x93, 0xF1, 0x85, 0x51, 0x2B, 0x4B, 0x2A,
+    0xF7, 0xDB, 0xED, 0x56, 0x61, 0xF8, 0xE0, 0x3C, 0x72, 0x92, 0x16, 0xE5, 0x09, 0xDB, 0x0F, 0x57,
+    0x97, 0x87, 0x18, 0xC1, 0xF1, 0x4B, 0x54, 0x79, 0xBC, 0xDA, 0x1B, 0x94, 0xA9, 0x86, 0x54, 0x73,
+    0xE7, 0x72, 0x81, 0x96, 0x2B, 0xF7, 0x89, 0x21, 0xCB, 0x2D, 0x8B, 0x55, 0xF3, 0xBE, 0x53, 0x89,
+    0x0C, 0x90, 0xBB, 0xEC, 0x92, 0x54, 0x36, 0xBB, 0x46, 0x5C, 0x1A, 0xEE, 0xE3, 0x65, 0x60, 0x89,
+    0xB7, 0x17, 0xED, 0xCA, 0xEC, 0x59, 0xC6, 0x8F, 0x9E, 0x48, 0xBE, 0xA5, 0x25, 0xD3, 0x81, 0x16,
+    0x04, 0xEE, 0x15, 0x7B, 0x1D, 0x51, 0x2B, 0x2E, 0xCD, 0x8C, 0x0A, 0x25, 0x30, 0x32, 0x98, 0x1F,
+    0x1B, 0xDA, 0xE8, 0xEC, 0x53, 0xED, 0x08, 0xC0, 0x68, 0xB4, 0xDE, 0x4D, 0x55, 0x5D, 0x78, 0x26,
+    0x6D, 0x11, 0xAC, 0x0C, 0x6B, 0x4E, 0x0C, 0x0A, 0x4F, 0x4C, 0xA3, 0x32, 0x5B, 0xF2, 0x89, 0xF1,
+    0x58, 0xD9, 0x41, 0xE0, 0xB0, 0x0F, 0x7C, 0xDA, 0xC4, 0x04, 0xCA, 0xAA, 0xCD, 0xBF, 0x7B, 0xAC,
+    0x35, 0xA5, 0x44, 0x7E, 0x1B, 0x1C, 0xB9, 0x3A, 0x8B, 0x4D, 0x70, 0x82, 0x31, 0x7A, 0x71, 0xE2,
+    0x66, 0x13, 0xB8, 0xBB, 0x48, 0x93, 0x38, 0xFD, 0xE3, 0x12, 0x26, 0x59, 0xC1, 0x67, 0x01, 0xDC,
+    0x18, 0xAB, 0xCF, 0x3E, 0xC9, 0x75, 0x3C, 0xC0, 0x65, 0x9B, 0xC1, 0xC3, 0x5B, 0xB9, 0x4D, 0x60,
+    0x9A, 0xD7, 0x3A, 0xC7, 0x0D, 0x18, 0xEF, 0xA6, 0xDD, 0xF0, 0xCA, 0x04, 0x5B, 0x69, 0x45, 0x92,
+    0xE0, 0x5C, 0x46, 0xDA, 0xD8, 0x8A, 0x4A, 0xF8, 0x8B, 0x50, 0x5B, 0xFA, 0xB4, 0x97, 0x8F, 0x63,
+    0x09, 0x56, 0xBE, 0xE6, 0x06, 0x50, 0xE4, 0xBB, 0x8B, 0xF1, 0x51, 0x82, 0x86, 0x9C, 0x26, 0xE9,
+    0x42, 0x6A, 0x85, 0xCF, 0x95, 0xA4, 0xD1, 0x12, 0x27, 0x9C, 0xAC, 0x21, 0x23, 0x60, 0x0A, 0xF3,
+    0xED, 0xAC, 0x9F, 0xD0, 0xCC, 0x74, 0xA1, 0xD9, 0xD3, 0xF7, 0xAA, 0xFB, 0x34, 0x3C, 0x8C, 0x9A,
+    0xB3, 0xCD, 0x2E, 0xBB, 0xBE, 0x59, 0x3F, 0x74, 0x23, 0x1E, 0x1C, 0x9C, 0x7F, 0xEF, 0x93, 0x08,
+    0xBD, 0x05, 0x01, 0x29, 0x27, 0x5A, 0x01, 0x22, 0xD9, 0xC7, 0xE3, 0x90, 0xC8, 0x0C, 0xB5, 0xB8,
+    0xC8, 0x12, 0x8B, 0x2B, 0xEB, 0xFC, 0xA7, 0x49, 0xDF, 0xEE, 0x8F, 0xB7, 0xE2, 0x62, 0x38, 0x00,
+    0x0A, 0x16, 0x45, 0xBF, 0xFF, 0x94, 0x54, 0xB9, 0x1A, 0x33, 0x5E, 0x20, 0x38, 0x03, 0x4A, 0x8D,
+    0x66, 0xAC, 0x8D, 0x1A, 0x22, 0x8E, 0x7B, 0x0D, 0x32, 0x26, 0x07, 0x5E, 0xE9, 0x63, 0xB0, 0x5E,
+    0x70, 0x96, 0x4A, 0x7F, 0x79, 0x02, 0x78, 0x14, 0x8B, 0xA5, 0x10, 0xBF, 0x27, 0xF4, 0x4A, 0x39,
+    0x68, 0x4C, 0xC3, 0x00, 0x3B, 0xF2, 0xF5, 0xD4, 0x61, 0xDA, 0xE9, 0x98, 0x40, 0x8C, 0x83, 0x33,
+    0xDC, 0xD0, 0x53, 0x3F, 0x49, 0x27, 0x09, 0x72, 0x4D, 0x21, 0x78, 0xC8, 0x4D, 0x3C, 0x6E, 0x23,
+    0xEA, 0xAB, 0xB1, 0xD2, 0xBB, 0x6F, 0x4D, 0xED, 0xFC, 0xBE, 0xCD, 0xC6, 0xA6, 0x26, 0xEE, 0x02,
+    0x95, 0x31, 0x73, 0x2B, 0x8A, 0xF1, 0x92, 0x20, 0xD2, 0x79, 0xB5, 0x8A, 0x18, 0xB3, 0x6D, 0xC0,
+    0xBC, 0x52, 0x6F, 0x72, 0xEA, 0x5C, 0x25, 0xC0, 0xA8, 0xE6, 0x31, 0xDC, 0xB4, 0x49, 0xCF, 0xA8,
+    0xCC, 0x25, 0x37, 0x9C, 0x37, 0x77, 0x90, 0xF7, 0x44, 0xB3, 0xDB, 0x97, 0x31, 0x27, 0xA4, 0xEA,
+    0x6D, 0xE8, 0x26, 0x74, 0x1B, 0x37, 0x86, 0x68, 0x50, 0x82, 0x3D, 0x92, 0x05, 0xB2, 0xFB, 0x34,
+    0xB1, 0x9C, 0x55, 0xF7, 0x6A, 0x41, 0x04, 0x58, 0x81, 0xE5, 0xC2, 0xA3, 0x0E, 0x2E, 0xCE, 0x98,
+    0x26, 0x54, 0xB0, 0x23, 0x9D, 0x39, 0x88, 0x94, 0xDB, 0xAF, 0x87, 0xB5, 0xF1, 0x2A, 0xF5, 0xFC,
+    0xB5, 0x64, 0x6A, 0xDF, 0x7D, 0xE8, 0x86, 0xFC, 0xC3, 0x88, 0x4C, 0x31, 0x76, 0x48, 0x16, 0x7E,
+    0xEE, 0x0B, 0x10, 0x0C, 0x67, 0x39, 0x62, 0x45, 0x9F, 0x6B, 0x28, 0x5B, 0xD8, 0x0C, 0x89, 0xE7,
+    0xB9, 0xD9, 0x29, 0xD7, 0xED, 0x2A, 0xCC, 0x99, 0x32, 0xA9, 0x06, 0x7B, 0x60, 0xBB, 0x7F, 0x05,
+    0x47, 0xA2, 0x66, 0xFC, 0x81, 0xDB, 0x8B, 0x0D, 0xDF, 0xA5, 0x58, 0x8C, 0x21, 0x88, 0x50, 0xE5,
+    0x71, 0x49, 0x25, 0x65, 0x33, 0xF9, 0x43, 0x47, 0x6B, 0x6E, 0x6E, 0x95, 0xBA, 0xA1, 0xC6, 0x5A,
+    0xB0, 0x05, 0xAE, 0x8F, 0xC8, 0xB0, 0x27, 0x8D, 0xB3, 0xD2, 0xCA, 0x17, 0xEC, 0xB4, 0x26, 0x25,
+    0x1F, 0x6F, 0xCB, 0x45, 0xC7, 0x5F, 0x6C, 0x90, 0x89, 0x9A, 0xFE, 0xB7, 0xE2, 0x2D, 0x10, 0xAE,
+    0x6A, 0xD3, 0xE8, 0xCC, 0x00, 0xE8, 0xCE, 0x14, 0x04, 0x48, 0xED, 0xCE, 0xE0, 0x5C, 0x37, 0x0B,
+    0x41, 0x9C, 0x74, 0x6D, 0x24, 0x3D, 0xE1, 0x3A, 0xD9, 0x09, 0xE1, 0xA0, 0xAE, 0x4D, 0x6C, 0xE1,
+    0xFA, 0xD9, 0xCA, 0x35, 0x9F, 0x63, 0xFB, 0x61, 0x67, 0x37, 0xD6, 0xBF, 0xF8, 0x1C, 0xDF, 0xDE,
+    0x87, 0xFC, 0x02, 0x03, 0xD2, 0xE1, 0xE2, 0x47, 0xFE, 0x9C, 0xF0, 0xEC, 0xBC, 0x2B, 0xE1, 0x98,
+    0xAE, 0x23, 0x73, 0x80, 0x2E, 0x56, 0xED, 0x89, 0x90, 0xEC, 0x4B, 0xC6, 0x47, 0x21, 0x14, 0xBB,
+    0xC0, 0x66, 0x30, 0xF8, 0x48, 0xB6, 0x38, 0x73, 0xE8, 0x90, 0x48, 0x6B, 0x52, 0x19, 0xCE, 0xC3,
+    0x61, 0x6F, 0x60, 0xFE, 0x24, 0x32, 0xA3, 0x6C, 0x9B, 0xA9, 0x0A, 0x28, 0xD4, 0xEB, 0xF7, 0x42,
+    0xCF, 0x70, 0x14, 0x18, 0x97, 0xF9, 0xE7, 0x31, 0xCB, 0xED, 0x80, 0xAC, 0x46, 0x15, 0x62, 0xB9,
+    0x7E, 0x13, 0xAC, 0x45, 0x17, 0xC6, 0x4F, 0xBD, 0xC4, 0xD0, 0xE1, 0x2F, 0xC7, 0xB3, 0x06, 0xC2,
+    0x2B, 0xC4, 0x46, 0x4D, 0xCC, 0x44, 0x2E, 0x7A, 0x56, 0x05, 0x93, 0x4C, 0x96, 0xA0, 0xBA, 0xF6,
+    0x2F, 0x6E, 0x9F, 0x0B, 0xB7, 0x74, 0x6B, 0x4C, 0x91, 0xD8, 0x8E, 0xA4, 0xBC, 0xAE, 0xA1, 0x5E,
+    0xC6, 0xB8, 0x82, 0x5F, 0x53, 0x90, 0x53, 0x83, 0x81, 0x32, 0xB7, 0x89, 0x67, 0x17, 0x02, 0x0D,
+    0x70, 0xC0, 0xA2, 0x13, 0x67, 0xAF, 0x57, 0x8A, 0x89, 0x2D, 0x48, 0x5A, 0x85, 0x42, 0xB3, 0x77,
+    0x30, 0x93, 0xB4, 0x21, 0xA5, 0xD5, 0xCA, 0x28, 0x32, 0x2E, 0xA0, 0x3D, 0x2C, 0x55, 0xD7, 0x00,
+    0x35, 0x91, 0xD6, 0x5C, 0x49, 0xA1, 0x4D, 0x81, 0x8A, 0xE8, 0xBF, 0x00, 0xD4, 0x2A, 0x6A, 0x86,
+    0x32, 0x90, 0x35, 0x69, 0x1A, 0xDE, 0xD9, 0x6B, 0x78, 0x9F, 0xDF, 0xB0, 0x97, 0x94, 0x65, 0x30,
+    0x18, 0xE4, 0x82, 0x54, 0x5E, 0xFA, 0x52, 0xB1, 0xE9, 0xFB, 0x4F, 0x05, 0x2B, 0x1D, 0x09, 0xBA,
+    0x89, 0xC3, 0xDE, 0x8A, 0x77, 0x6F, 0xF9, 0x2A, 0x47, 0x6C, 0x03, 0x6C, 0x6A, 0x33, 0x43, 0xC6,
+    0xA7, 0xBA, 0x84, 0xEB, 0x4A, 0xA6, 0xDD, 0x82, 0x11, 0xF5, 0x71, 0x4A, 0x8E, 0xE1, 0xC7, 0xFF,
+    0x6C, 0xA9, 0x48, 0x1B, 0xEB, 0x2F, 0xD9, 0xB1, 0xE5, 0x16, 0xAA, 0x40, 0x3D, 0xB0, 0x2A, 0x41,
+    0x86, 0xD1, 0xEA, 0x66, 0x22, 0xD7, 0x4B, 0x37, 0x46, 0x72, 0x70, 0xB2, 0x81, 0xA0, 0x81, 0xD4,
+    0x0F, 0x21, 0xCE, 0xA4, 0xE6, 0x41, 0x7D, 0x82, 0x22, 0x7B, 0x18, 0x99, 0x8A, 0x15, 0x8D, 0x9A,
+    0x0F, 0xD7, 0xC3, 0x8A, 0xF5, 0x4C, 0x75, 0x27, 0x20, 0xAE, 0x50, 0x5F, 0x16, 0xB0, 0x1D, 0x29,
+    0xAE, 0xF1, 0x76, 0xE0, 0x79, 0x28, 0x3F, 0x0C, 0xA8, 0x3C, 0x8E, 0x51, 0x1E, 0x79, 0xF6, 0x11,
+    0x05, 0xE0, 0xFA, 0x0F, 0xFD, 0x09, 0xFC, 0xEC, 0x5D, 0x32, 0x65, 0x62, 0x79, 0xAE, 0xE5, 0x9E,
+    0x62, 0x04, 0x73, 0x98, 0x68, 0xCC, 0xD7, 0x77, 0xA4, 0xD2, 0xA0, 0x7B, 0x18, 0x00, 0xC3, 0xE8,
+    0x52, 0x93, 0xED, 0x27, 0x2B, 0x10, 0x1F, 0xE6, 0x18, 0x2E, 0xB4, 0x0B, 0xD4, 0x02, 0x4C, 0x45,
+    0xB0, 0xCD, 0xBE, 0x3D, 0x18, 0x33, 0x85, 0xF4, 0xA6, 0xB8, 0x03, 0x00, 0xF8, 0x38, 0xF8, 0x1E,
+    0xC1, 0xE3, 0x48, 0x36, 0xEB, 0x1E, 0xF9, 0x4B, 0xBB, 0x25, 0x9F, 0xBF, 0xB7, 0x5D, 0x4C, 0xC6,
+    0x99, 0x60, 0x25, 0x5A, 0xCE, 0x46, 0xC7, 0x21, 0x35, 0x27, 0x52, 0x33, 0xE4, 0x14, 0xB9, 0x38,
+    0xD7, 0x50, 0xFE, 0xC9, 0xC5, 0x82, 0x26, 0xBA, 0x24, 0x44, 0xD0, 0x19, 0x0E, 0xFC, 0x2A, 0xFF,
+    0xB8, 0x40, 0x75, 0x0F, 0x4F, 0x02, 0x21, 0x1F, 0x6B, 0x2B, 0x3E, 0x9A, 0xFB, 0x4A, 0xCE, 0x71,
+    0x6C, 0x6F, 0x21, 0xB3, 0xBC, 0x5C, 0xB1, 0xC5, 0xBA, 0xB1, 0xA9, 0x48, 0xFC, 0x3D, 0xA1, 0x2D,
+    0xE7, 0x32, 0x89, 0xC7, 0xC6, 0x86, 0x1B, 0xEE, 0x98, 0xCA, 0xFB, 0xEB, 0xC2, 0x82, 0xBC, 0xE9,
+    0xA5, 0x8E, 0x17, 0xE0, 0x05, 0x5B, 0x6E, 0xA2, 0x3A, 0x82, 0x2E, 0xB6, 0x93, 0x9C, 0xCB, 0x4E,
+    0x45, 0x04, 0x43, 0x0B, 0x65, 0x2A, 0x65, 0xCA, 0x80, 0xD5, 0x4B, 0xBD, 0x56, 0x75, 0x1D, 0x43,
+    0xFD, 0x70, 0xA3, 0x66, 0xCB, 0x79, 0x0B, 0x3A, 0xBD, 0xB6, 0x56, 0x95, 0x1A, 0x7F, 0x0F, 0x38,
+    0x61, 0x6A, 0xF1, 0x9F, 0x06, 0x3E, 0x36, 0x85, 0x07, 0xB1, 0xAA, 0x7D, 0x37, 0xB6, 0xD5, 0xD9,
+    0xAA, 0xC8, 0x41, 0x58, 0x38, 0x59, 0xC9, 0x72, 0x17, 0x40, 0xB3, 0xAB, 0x67, 0x33, 0x44, 0x29,
+    0xD9, 0xE7, 0x11, 0x9C, 0x4A, 0x01, 0xE1, 0xF3, 0x4E, 0xA5, 0x7A, 0x7B, 0x27, 0xA2, 0xDC, 0x3C,
+    0xAA, 0xE5, 0x71, 0x76, 0x63, 0x59, 0xFB, 0x20, 0xC9, 0x70, 0x2C, 0x82, 0x4D, 0x21, 0xC6, 0x66,
+    0xDD, 0xD4, 0xC7, 0xAB, 0x59, 0xF4, 0x25, 0x21, 0x6B, 0xB9, 0x03, 0xC7, 0x62, 0x2A, 0x21, 0xB9,
+    0xAC, 0x91, 0xCE, 0x14, 0x4B, 0x71, 0x54, 0x2C, 0x2E, 0x37, 0xD9, 0xCF, 0xAF, 0xE7, 0x3B, 0x07,
+    0xA7, 0xC6, 0xF2, 0x0D, 0x1B, 0x76, 0xFB, 0x04, 0x99, 0x3C, 0x50, 0xB4, 0xA3, 0xFC, 0xE7, 0xDB,
+    0xA9, 0x85, 0x8D, 0x8F, 0x42, 0x01, 0x64, 0x01, 0x8D, 0x2B, 0x62, 0x80, 0xA4, 0x6D, 0x9F, 0x03,
+    0xC9, 0x68, 0x49, 0xDF, 0x7E, 0xBE, 0xB8, 0x27, 0xD6, 0x56, 0x3B, 0xED, 0xCC, 0x93, 0x8F, 0x56,
+    0xD7, 0x02, 0xA8, 0xD1, 0xB0, 0x6E, 0x5B, 0x22, 0x62, 0x40, 0x73, 0x9E, 0x3E, 0x9A, 0x57, 0x0B,
+    0xE3, 0x1C, 0x29, 0x8C, 0x62, 0xF0, 0xB3, 0x7B, 0xD7, 0x8D, 0xB9, 0x5D, 0x2D, 0xA2, 0x94, 0xF4,
+    0x18, 0x84, 0x1B, 0xBF, 0x5C, 0x9E, 0xA1, 0x14, 0x3A, 0xDD, 0x12, 0xAA, 0x94, 0x25, 0xCD, 0xDC,
+    0x6A, 0x48, 0x60, 0x72, 0x78, 0xF9, 0x46, 0xC3, 0x68, 0x6F, 0xFD, 0xC6, 0xE3, 0x3C, 0x24, 0xD1,
+    0x3E, 0x5E, 0x80, 0xA2, 0xD7, 0x31, 0x7A, 0x83, 0x83, 0x3D, 0x10, 0xDB, 0xCF, 0xBA, 0x85, 0x6E,
+    0x27, 0xA5, 0x73, 0x53, 0x82, 0x5A, 0xAF, 0xEC, 0xD9, 0xBE, 0x37, 0x7A, 0x64, 0x5C, 0x1A, 0x7A,
+    0x13, 0x60, 0x4C, 0xF3, 0x4F, 0x6C, 0xE6, 0xA7, 0x6E, 0xA2, 0x22, 0xF8, 0xBF, 0xA0, 0x8F, 0x39,
+    0xAA, 0x94, 0xFF, 0x31, 0x36, 0x1E, 0x97, 0x0C, 0x05, 0x63, 0x18, 0x7B, 0x21, 0xD7, 0x01, 0xF4,
+    0x54, 0x2B, 0x8B, 0xCF, 0x7B, 0x74, 0x7A, 0xF1, 0x14, 0xA7, 0x9E, 0x91, 0x06, 0x46, 0x21, 0xF0,
+    0xFC, 0xBA, 0xB4, 0x0E, 0x29, 0x60, 0x2F, 0xDE, 0x03, 0x84, 0x0A, 0x24, 0xBC, 0xCC, 0xC0, 0xAE,
+    0x92, 0xA8, 0x5C, 0x47, 0xA8, 0xEE, 0x4A, 0x3A, 0x50, 0x14, 0xC2, 0x81, 0x90, 0xC1, 0xB7, 0x15,
+    0x05, 0xB4, 0x79, 0x6B, 0x1F, 0x57, 0x1A, 0x95, 0x07, 0x82, 0x0B, 0xAE, 0x7B, 0xAA, 0x80, 0x60,
+    0x36, 0xB4, 0xBA, 0x76, 0x10, 0xC7, 0xC5, 0xDC, 0xB9, 0x3C, 0x80, 0x72, 0x72, 0x68, 0x3C, 0x2C,
+    0x83, 0x2F, 0x2E, 0xAB, 0x8A, 0x5B, 0xC6, 0xF2, 0x58, 0x40, 0xAC, 0xA4, 0x36, 0xEB, 0xAB, 0x82,
+    0x60, 0x93, 0x4A, 0xEA, 0x35, 0x30, 0x6F, 0x9A, 0x00, 0xF8, 0xB3, 0xB4, 0xFB, 0x66, 0x09, 0x4B,
+    0xA1, 0x29, 0xD7, 0x71, 0x6E, 0x66, 0x1E, 0x62, 0x07, 0xB9, 0xF2, 0xBE, 0x95, 0xF5, 0xF6, 0x6D,
+    0x08, 0xB7, 0x6A, 0xE0, 0x3E, 0x9E, 0xA6, 0xCF, 0x15, 0xED, 0xEB, 0x48, 0x93, 0x5E, 0x9A, 0x9E,
+    0x40, 0x55, 0x37, 0xD4, 0x31, 0x58, 0xD8, 0xC8, 0x4D, 0x96, 0x6F, 0x93, 0x4D, 0x7C, 0xA7, 0x3F,
+    0x47, 0x32, 0x1D, 0xFC, 0x40, 0xE8, 0x06, 0x7C, 0xEC, 0xD0, 0xE3, 0x16, 0xB9, 0x9A, 0x96, 0x1E,
+    0xA5, 0x5C, 0x78, 0x9C, 0xF5, 0xE3, 0x08, 0xC8, 0x04, 0x3E, 0x4A, 0xEA, 0xB5, 0x08, 0xC0, 0x76,
+    0xF1, 0xA8, 0xAA, 0xA8, 0xF7, 0xB8, 0x2C, 0xAE, 0xDC, 0xEE, 0xB4, 0xA7, 0x7F, 0x90, 0xD6, 0xD2,
+    0x1F, 0xCC, 0x1B, 0x60, 0x2F, 0xDD, 0x2B, 0x17, 0x4B, 0x75, 0xA1, 0xDE, 0xF8, 0xF7, 0x0D, 0xD1,
+    0x38, 0x50, 0xB2, 0x6B, 0xB2, 0x43, 0xAE, 0xE7, 0x84, 0x37, 0x00, 0xBC, 0x23, 0xA7, 0x1E, 0xD0,
+    0x6E, 0xCC, 0x53, 0x47, 0xD8, 0xA5, 0x67, 0x84, 0xA0, 0x00, 0x0F, 0xE7, 0xD4, 0x52, 0x8E, 0xB2,
+    0x51, 0x62, 0x28, 0x74, 0x8A, 0xAE, 0x10, 0x80, 0x36, 0x2F, 0xE0, 0xD0, 0x17, 0x67, 0x2E, 0x0B,
+    0x46, 0x75, 0xC8, 0x9C, 0x6E, 0x5C, 0x31, 0x65, 0x50, 0xBE, 0xC6, 0x3A, 0x30, 0xCC, 0x05, 0x0F,
+    0x87, 0xB3, 0xB4, 0x2E, 0x48, 0xED, 0x59, 0x60, 0x7B, 0x4D, 0x08, 0x4A, 0xD2, 0x5D, 0xF8, 0xE1,
+    0x7F, 0x8B, 0x43, 0x3C, 0x85, 0xB8, 0x3F, 0x35, 0x27, 0x19, 0x46, 0x08, 0x12, 0xB0, 0x2B, 0xDC,
+    0x97, 0x7E, 0x68, 0x40, 0x9B, 0x36, 0xF0, 0x16, 0x3E, 0x19, 0x9C, 0xAD, 0xAB, 0x49, 0xFC, 0xEA,
+    0xD2, 0x6E, 0xAC, 0xA7, 0x4C, 0x2E, 0x5A, 0x0A, 0xF9, 0xCD, 0x42, 0xA4, 0x64, 0xB7, 0x60, 0x14,
+    0xFF, 0x6D, 0x8A, 0xE7, 0x58, 0xE3, 0xBB, 0xAE, 0x2F, 0x65, 0x44, 0x42, 0xF1, 0xBF, 0xF5, 0xA5,
+    0xAC, 0x9D, 0x1A, 0x24, 0x70, 0xED, 0x21, 0x7A, 0xBC, 0xAB, 0x4C, 0xDB, 0xCF, 0xA1, 0xE4, 0xE1,
+    0xB8, 0xA3, 0x6C, 0xAA, 0xE2, 0x87, 0xE8, 0xB5, 0xDA, 0x06, 0x5D, 0x1B, 0xCD, 0xAB, 0xFF, 0xB6,
+    0x9B, 0x8D, 0xA0, 0xA4, 0xD8, 0x9E, 0x75, 0x76, 0xD9, 0xE0, 0xFB, 0x4A, 0x00, 0x22, 0xEC, 0x41,
+    0x11, 0xDE, 0x94, 0xF1, 0x02, 0x79, 0xFC, 0x98, 0xFE, 0xEF, 0x05, 0xDE, 0x7E, 0x14, 0x56, 0x93,
+    0x0B, 0x17, 0xD4, 0x86, 0xC6, 0x0A, 0xA8, 0xCC, 0x91, 0x62, 0x87, 0xC0, 0xB1, 0x23, 0x9D, 0x64,
+    0x50, 0xA0, 0x94, 0x2F, 0xC3, 0x6B, 0xBE, 0x6F, 0xB3, 0x13, 0x1E, 0xA9, 0xE6, 0xEE, 0x87, 0x4D,
+    0xF3, 0xB5, 0xAF, 0x33, 0x69, 0xC4, 0xD6, 0x0A, 0x2E, 0xF8, 0x34, 0x6B, 0x47, 0x11, 0xAA, 0x0B,
+    0xD5, 0x5E, 0xC4, 0x55, 0xC2, 0xC1, 0x49, 0xEC, 0xB3, 0xBD, 0x93, 0xDC, 0xE4, 0x1D, 0xA5, 0xAC,
+    0xEC, 0xF6, 0xBC, 0x3A, 0x32, 0x4D, 0xDF, 0x6E, 0xDB, 0xBC, 0x42, 0xAE, 0x61, 0xBD, 0xDE, 0xE4,
+    0xA7, 0x21, 0x56, 0x9C, 0xEB, 0x08, 0xF8, 0x4B, 0xC7, 0x3B, 0x91, 0xEB, 0x1E, 0x73, 0x17, 0xA8,
+    0x37, 0xC1, 0x10, 0xB6, 0xD0, 0xE0, 0xA4, 0x22, 0xB9, 0x85, 0xE7, 0x1D, 0xA7, 0xED, 0x04, 0x47,
+    0xBC, 0x7B, 0xD2, 0xE8, 0x88, 0x6B, 0x57, 0x81, 0xB2, 0x1A, 0xF9, 0xEF, 0xFC, 0x07, 0x4F, 0xF6,
+    0x6D, 0x23, 0x90, 0xD9, 0xE8, 0x5B, 0x6B, 0x9C, 0x83, 0x63, 0x6B, 0x45, 0x06, 0x3C, 0x84, 0x93,
+    0xD1, 0x37, 0x4D, 0xC0, 0x79, 0x66, 0x8F, 0x40, 0x0B, 0x75, 0x0F, 0xFD, 0x47, 0x6C, 0x5A, 0xA6,
+    0x93, 0x37, 0x48, 0x36, 0xFE, 0xFB, 0xFE, 0x00, 0x6B, 0xF4, 0x25, 0x89, 0x6B, 0xF4, 0x4C, 0x1A,
+    0x17, 0x51, 0x87, 0xAC, 0x43, 0x88, 0x91, 0x9B, 0x04, 0x18, 0x04, 0x96, 0x8B, 0x43, 0x3A, 0x91,
+    0xCE, 0xF5, 0x17, 0xBD, 0x34, 0x95, 0xD3, 0x7D, 0x80, 0x83, 0xF3, 0x27, 0xAD, 0x9E, 0x7A, 0x8B,
+    0xF8, 0x3C, 0x61, 0x03, 0xE9, 0x12, 0x56, 0xF4, 0xFD, 0x74, 0x36, 0xB9, 0x66, 0x06, 0x97, 0xA1,
+    0xEF, 0x50, 0x8C, 0x2A, 0x0A, 0x8B, 0x34, 0x9D, 0x81, 0x73, 0xC2, 0x6F, 0xA5, 0xA4, 0x71, 0xBA,
+    0x29, 0x18, 0x11, 0x6A, 0x3B, 0x04, 0x15, 0xDD, 0x76, 0x58, 0xA4, 0xCF, 0x20, 0xE4, 0x52, 0xEF,
+    0xFA, 0x3D, 0x07, 0xA5, 0xB7, 0xAC, 0xBE, 0x43, 0x33, 0x7F, 0x03, 0x53, 0x98, 0x9D, 0x97, 0x10,
+    0x44, 0xAF, 0xF8, 0xF8, 0xB2, 0x3C, 0x89, 0x87, 0x66, 0x17, 0xC3, 0xA1, 0xD9, 0xB0, 0xF4, 0xD3,
+    0xC5, 0xAA, 0x23, 0x2E, 0x2C, 0x80, 0x82, 0x21, 0xBB, 0x9F, 0xF1, 0xC1, 0x22, 0xBE, 0x84, 0x1A,
+    0x42, 0x6F, 0xC6, 0x9F, 0x39, 0xB7, 0xD1, 0x9B, 0x4A, 0x69, 0x3A, 0xDE, 0x67, 0x35, 0xE1, 0xAA,
+    0x8E, 0x96, 0x15, 0x53, 0xF2, 0x86, 0x36, 0xFA, 0x6C, 0x90, 0x2E, 0xB3, 0xE5, 0xF2, 0x98, 0xF3,
+    0x93, 0xF5, 0x9B, 0x89, 0xEE, 0x88, 0x38, 0xAF, 0x40, 0x81, 0xC5, 0x0C, 0x5E, 0x2C, 0x60, 0xFD,
+    0x73, 0x35, 0x30, 0x13, 0xEF, 0x75, 0xEC, 0xB6, 0x4D, 0x34, 0xB2, 0x22, 0xFF, 0xAA, 0xF5, 0xC5,
+    0x48, 0x83, 0x7C, 0x92, 0x5F, 0x1B, 0x60, 0xAE, 0x88, 0x4D, 0xA5, 0x41, 0xD7, 0x70, 0xE9, 0xE7,
+    0x9A, 0x61, 0x46, 0xEB, 0xE2, 0xA9, 0xE3, 0x86, 0xD3, 0x41, 0xC4, 0x41, 0x87, 0x2D, 0xB3, 0x93,
+    0x97, 0x0D, 0xCA, 0xD4, 0xA2, 0x10, 0x46, 0x4D, 0x66, 0xE9, 0xF2, 0x93, 0x99, 0xB6, 0x17, 0xBC,
+    0x14, 0x12, 0xC0, 0xCF, 0x5B, 0x8B, 0xDA, 0x82, 0xD1, 0xA7, 0xB3, 0xCB, 0x48, 0xCD, 0xC2, 0xD0,
+    0xAD, 0xD3, 0x4F, 0x71, 0xF3, 0x6B, 0xB6, 0xD3, 0x6E, 0x77, 0x30, 0xE5, 0xB6, 0x95, 0x40, 0x58,
+    0xB8, 0xBC, 0x1C, 0xFC, 0xF1, 0xA0, 0xC7, 0x13, 0xD9, 0xE4, 0x15, 0x7E, 0x7E, 0x30, 0x32, 0xB3,
+    0xFA, 0x92, 0x02, 0x8D, 0x8E, 0x65, 0x8D, 0x55, 0x9B, 0x95, 0x4C, 0x51, 0x7A, 0x48, 0xD6, 0xF5,
+    0xC2, 0x7E, 0xEE, 0x6B, 0xA5, 0x1C, 0x58, 0xBF, 0x9A, 0x18, 0x6B, 0x26, 0x10, 0x6D, 0x5F, 0x6F,
+    0xF6, 0x51, 0x6A, 0xD9, 0x5D, 0x6E, 0x7A, 0x6B, 0xFE, 0x61, 0x0A, 0x80, 0x4E, 0xBD, 0xF6, 0xB6,
+    0x7F, 0xA7, 0xEB, 0x89, 0x10, 0x8E, 0x2C, 0x65, 0xE4, 0x59, 0xEF, 0xC0, 0x5B, 0x61, 0xF7, 0xA7,
+    0xC9, 0xC1, 0x98, 0x07, 0xE3, 0xAC, 0x02, 0xD0, 0xAC, 0xC4, 0x9E, 0x18, 0x95, 0x1B, 0x6F, 0xB6,
+    0x10, 0x0B, 0x00, 0x00,
+};
+static const u8 g_7F40[4] = { // 0x7F40
+    0xF0, 0x90, 0x02, 0x38,
+};
+static const u8 g_7F44[20] = { // 0x7F44
+    0xF9, 0x4A, 0x6B, 0x96, 0x79, 0x3F, 0xEE, 0x0A, 0x04, 0xC8, 0x8D, 0x7E, 0x5F, 0x38, 0x3A, 0xCF,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7F58[4] = { // 0x7F58
+    0x00, 0x00, 0x00, 0x03,
+};
+static const u8 g_7F5C[148] = { // 0x7F5C
+    0x22, 0x4E, 0x3B, 0x01, 0xDE, 0xC8, 0x3F, 0x2C, 0x25, 0x00, 0x07, 0x9E, 0x16, 0x48, 0xBC, 0xCB,
+    0xAE, 0x1D, 0x13, 0x4B, 0x34, 0xBB, 0x73, 0x83, 0xFA, 0x6A, 0xF9, 0xA1, 0xF3, 0xAE, 0x8E, 0xB7,
+    0x6A, 0x25, 0x73, 0x6B, 0x0A, 0xB7, 0x7A, 0x1D, 0xCA, 0x3A, 0x75, 0x34, 0x46, 0x69, 0xD5, 0x52,
+    0x6D, 0x62, 0xEC, 0x80, 0x5E, 0xB1, 0xD0, 0x64, 0xE4, 0x1C, 0x1E, 0x29, 0x65, 0x9F, 0x7D, 0xC5,
+    0x4D, 0x71, 0x4F, 0xA9, 0xB8, 0xBE, 0xF9, 0xB4, 0x9E, 0xA8, 0x99, 0x63, 0x2C, 0x26, 0x8A, 0x68,
+    0x77, 0xF5, 0x6B, 0x8E, 0xAC, 0xAC, 0x15, 0x8A, 0x1E, 0xD6, 0x40, 0xE0, 0x11, 0xE0, 0xB7, 0x8D,
+    0x30, 0x04, 0x37, 0x73, 0x3A, 0x26, 0x5E, 0xCE, 0x66, 0x31, 0x73, 0x3C, 0xAB, 0x5A, 0xFF, 0xD0,
+    0x87, 0xF8, 0x38, 0x4E, 0x88, 0x0F, 0x45, 0x65, 0x26, 0x5D, 0xDF, 0xD7, 0x49, 0x76, 0xCC, 0xB8,
+    0xC5, 0x21, 0x9F, 0xCB, 0x85, 0x6F, 0x19, 0xAF, 0x39, 0x4F, 0x72, 0x9F, 0x79, 0x07, 0xFD, 0x07,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_7FF0[4] = { // 0x7FF0
+    0xCE, 0x4D, 0xCE, 0x3A,
+};
+static const u8 g_7FF4[148] = { // 0x7FF4
+    0x2F, 0x66, 0xAE, 0x00, 0x01, 0x02, 0x66, 0xEE, 0xA7, 0xC6, 0x58, 0x0C, 0x01, 0x12, 0xB2, 0x88,
+    0xE9, 0x9C, 0x04, 0x92, 0x4D, 0xD1, 0xB8, 0x3D, 0x7E, 0x4C, 0x73, 0xDD, 0xF9, 0x20, 0x1F, 0x05,
+    0x67, 0x01, 0x54, 0x4F, 0xB1, 0x41, 0x34, 0xEF, 0xC2, 0x4D, 0x9A, 0x5A, 0x6B, 0x21, 0xAA, 0xF6,
+    0x6E, 0x03, 0xD5, 0xDE, 0x3E, 0x24, 0xE4, 0x27, 0x1A, 0x19, 0x5E, 0x9C, 0x78, 0x1F, 0x5C, 0x88,
+    0x27, 0x8F, 0x47, 0xCD, 0x95, 0x12, 0x88, 0x70, 0x32, 0xFB, 0x5F, 0x1F, 0x21, 0xB1, 0x39, 0x14,
+    0x93, 0x46, 0x3D, 0x07, 0xB5, 0x83, 0xD2, 0x7D, 0xFF, 0x25, 0x75, 0xD2, 0x33, 0x4B, 0xFD, 0xDB,
+    0x7C, 0x88, 0xFF, 0x89, 0xB3, 0x74, 0x01, 0x8D, 0xAA, 0xFC, 0xE4, 0x2E, 0x52, 0x6E, 0xB6, 0x1F,
+    0x98, 0x74, 0x62, 0xD9, 0xB4, 0xFA, 0x81, 0x4F, 0xE9, 0xCC, 0xDB, 0xA7, 0x1C, 0x4E, 0x84, 0x6F,
+    0xB0, 0x8B, 0xA4, 0x0E, 0x8B, 0x41, 0x72, 0x30, 0xDA, 0xBB, 0x4C, 0x03, 0x87, 0x83, 0x42, 0xD9,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8088[4] = { // 0x8088
+    0x03, 0x24, 0x20, 0x76,
+};
+static const u8 g_808C[20] = { // 0x808C
+    0xF3, 0xAC, 0x6E, 0x7C, 0x04, 0x0A, 0x23, 0xE7, 0x0D, 0x33, 0xD8, 0x24, 0x73, 0x39, 0x2B, 0x4A,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_80A0[4] = { // 0x80A0
+    0xF0, 0x05, 0x7B, 0x45,
+};
+static const u8 g_80A4[20] = { // 0x80A4
+    0x40, 0x9B, 0xC6, 0x9B, 0xA9, 0xFB, 0x84, 0x7F, 0x72, 0x21, 0xD2, 0x36, 0x96, 0x55, 0x09, 0x74,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_80B8[4] = { // 0x80B8
+    0xF0, 0x06, 0x7B, 0x45,
+};
+static const u8 g_80BC[20] = { // 0x80BC
+    0x15, 0x07, 0x63, 0x26, 0xDB, 0xE2, 0x69, 0x34, 0x56, 0x08, 0x2A, 0x93, 0x4E, 0x4B, 0x8A, 0xB2,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_80D0[4] = { // 0x80D0
+    0xF0, 0x08, 0x7B, 0x45,
+};
+static const u8 g_80D4[20] = { // 0x80D4
+    0xA4, 0x60, 0x8F, 0xAB, 0xAB, 0xDE, 0xA5, 0x65, 0x5D, 0x43, 0x3A, 0xD1, 0x5E, 0xC3, 0xFF, 0xEA,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_80E8[4] = { // 0x80E8
+    0xF0, 0x0A, 0x7B, 0x45,
+};
+static const u8 g_80EC[20] = { // 0x80EC
+    0xE8, 0xBE, 0x2F, 0x06, 0xB1, 0x05, 0x2A, 0xB9, 0x18, 0x18, 0x03, 0xE3, 0xEB, 0x64, 0x7D, 0x26,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8100[4] = { // 0x8100
+    0xF0, 0x80, 0x7B, 0x45,
+};
+static const u8 g_8104[20] = { // 0x8104
+    0xD4, 0x35, 0x18, 0x02, 0x29, 0x68, 0xFB, 0xA0, 0x6A, 0xA9, 0xA5, 0xED, 0x78, 0xFD, 0x2E, 0x9D,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8118[4] = { // 0x8118
+    0xF0, 0x0B, 0x7B, 0x45,
+};
+static const u8 g_811C[20] = { // 0x811C
+    0x7B, 0x94, 0x72, 0x27, 0x4C, 0xCC, 0x54, 0x3B, 0xAE, 0xDF, 0x46, 0x37, 0xAC, 0x01, 0x4D, 0x87,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8130[4] = { // 0x8130
+    0xF0, 0x0C, 0x7B, 0x45,
+};
+static const u8 g_8134[20] = { // 0x8134
+    0xAC, 0x34, 0xBA, 0xB1, 0x97, 0x8D, 0xAE, 0x6F, 0xBA, 0xE8, 0xB1, 0xD6, 0xDF, 0xDF, 0xF1, 0xA2,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8148[4] = { // 0x8148
+    0xF0, 0x8A, 0x7B, 0x45,
+};
+static const u8 g_814C[20] = { // 0x814C
+    0x47, 0xEC, 0x60, 0x15, 0x12, 0x2C, 0xE3, 0xE0, 0x4A, 0x22, 0x6F, 0x31, 0x9F, 0xFA, 0x97, 0x3E,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8160[4] = { // 0x8160
+    0xF0, 0x90, 0x7B, 0x45,
+};
+static const u8 g_8164[20] = { // 0x8164
+    0xBA, 0x76, 0x61, 0x47, 0x8B, 0x55, 0xA8, 0x72, 0x89, 0x15, 0x79, 0x6D, 0xD7, 0x2F, 0x78, 0x0E,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8178[4] = { // 0x8178
+    0x00, 0x00, 0x00, 0x04,
+};
+static const u8 g_817C[148] = { // 0x817C
+    0xA3, 0xA0, 0x8E, 0x41, 0x82, 0xE0, 0xBC, 0xC9, 0x9D, 0x22, 0x7F, 0xC5, 0x9C, 0x3C, 0x9C, 0xBE,
+    0xC3, 0x72, 0x4F, 0x60, 0x69, 0x48, 0xD2, 0x8C, 0xAD, 0x3A, 0x4A, 0xCF, 0xAF, 0x3F, 0x80, 0x31,
+    0x3C, 0x8D, 0x55, 0x2A, 0xD4, 0xBF, 0x3B, 0x3A, 0x5C, 0x2F, 0xF3, 0x57, 0x20, 0xAD, 0xFF, 0x35,
+    0x71, 0x4F, 0xD2, 0xD4, 0xE8, 0xC9, 0x52, 0x81, 0xA5, 0x14, 0x0E, 0xB9, 0x8E, 0xED, 0x07, 0x2F,
+    0xAE, 0x7F, 0x6B, 0x54, 0x0C, 0xCD, 0x86, 0x91, 0x87, 0x84, 0x48, 0xDA, 0xED, 0xA4, 0x6B, 0xA5,
+    0xB5, 0x44, 0x5A, 0x4E, 0xD5, 0x44, 0x00, 0x58, 0x4D, 0xE5, 0xE8, 0xC8, 0x62, 0x68, 0xD2, 0x39,
+    0xC7, 0x25, 0x86, 0x81, 0x27, 0xFF, 0x4C, 0x5D, 0xFE, 0x50, 0xBB, 0x2D, 0xB7, 0x08, 0x5C, 0x4F,
+    0x7E, 0x85, 0x14, 0x03, 0x91, 0x5A, 0x26, 0x84, 0xF5, 0xE3, 0xA2, 0x02, 0x44, 0x49, 0x96, 0x4F,
+    0x66, 0x7E, 0xCF, 0xDB, 0xFE, 0xCB, 0xB4, 0x02, 0xED, 0x66, 0x6F, 0x92, 0x7F, 0x4E, 0x80, 0x63,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8210[4] = { // 0x8210
+    0x00, 0x00, 0x00, 0x05,
+};
+static const u8 g_8214[148] = { // 0x8214
+    0xF3, 0x43, 0x5E, 0xDD, 0x3A, 0x41, 0xCA, 0x41, 0xC6, 0x22, 0xBD, 0x56, 0xA5, 0x42, 0x18, 0xB3,
+    0x8C, 0xDB, 0xA7, 0x6F, 0x87, 0x41, 0xB2, 0x83, 0x84, 0xAB, 0x07, 0xB0, 0x3D, 0x40, 0x1B, 0xBE,
+    0x06, 0x24, 0x6C, 0xD6, 0xAD, 0xEA, 0x47, 0xB6, 0xD0, 0xEE, 0x63, 0xD9, 0x75, 0x0E, 0x3A, 0x1E,
+    0x80, 0xAA, 0x4E, 0x5A, 0xD9, 0xED, 0x40, 0x98, 0xD4, 0x14, 0x2D, 0xBF, 0xC5, 0xE7, 0x46, 0xA2,
+    0xCD, 0xCD, 0xF2, 0x19, 0x38, 0xDC, 0x74, 0xE4, 0xC5, 0x5D, 0x51, 0xC9, 0xA5, 0xA6, 0x8C, 0x26,
+    0x49, 0x36, 0x7A, 0x85, 0x05, 0x7D, 0x5B, 0x4C, 0x24, 0x9F, 0x84, 0x67, 0x23, 0x83, 0xC3, 0xEF,
+    0x6C, 0x6A, 0x3C, 0xF9, 0x9F, 0x6E, 0xCA, 0x83, 0xAC, 0x98, 0xC1, 0xDD, 0xE6, 0xD4, 0x91, 0xEA,
+    0x77, 0xAA, 0x95, 0xC9, 0x02, 0x03, 0x40, 0xDA, 0x40, 0xF9, 0xC7, 0x8B, 0x95, 0x60, 0xCA, 0x34,
+    0x03, 0x17, 0x19, 0x0C, 0xFC, 0xE6, 0x51, 0x3D, 0xC5, 0xF3, 0xC3, 0x72, 0x2D, 0x6B, 0xC4, 0xD5,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_82A8[4] = { // 0x82A8
+    0x00, 0x00, 0x00, 0x06,
+};
+static const u8 g_82AC[148] = { // 0x82AC
+    0x84, 0x15, 0x12, 0x8C, 0xA8, 0x83, 0xD7, 0x80, 0xEF, 0x1E, 0x88, 0xDB, 0xBC, 0x61, 0x96, 0x23,
+    0x2B, 0xF3, 0x88, 0xFC, 0xE5, 0x3F, 0xB5, 0xDE, 0x98, 0x5A, 0xA0, 0x6B, 0xDE, 0x0A, 0x55, 0xDB,
+    0xF2, 0xF8, 0x44, 0x36, 0xEB, 0xD1, 0x94, 0x55, 0x4A, 0x39, 0x3E, 0x93, 0x7C, 0x3D, 0xE3, 0x02,
+    0x12, 0x88, 0xE7, 0xF5, 0xF8, 0xF0, 0xC1, 0xEB, 0x25, 0x1B, 0x8D, 0xC6, 0xB8, 0x1E, 0x2B, 0x44,
+    0xA5, 0xB7, 0x6A, 0x7E, 0xD0, 0x39, 0x46, 0x92, 0x6D, 0x71, 0xDE, 0x07, 0x97, 0xB8, 0x2F, 0x10,
+    0x18, 0xBA, 0xDD, 0x53, 0xC6, 0x07, 0x2B, 0x98, 0x24, 0x8A, 0x74, 0x0D, 0x5C, 0x64, 0x5D, 0xFE,
+    0x8E, 0xE7, 0x67, 0x43, 0x93, 0x96, 0xB3, 0xA1, 0xA1, 0xA8, 0xEC, 0x12, 0xC4, 0xFB, 0x58, 0x44,
+    0xFC, 0x55, 0x0A, 0x9C, 0x1E, 0x30, 0x37, 0xFA, 0x54, 0x24, 0xD3, 0x03, 0xE2, 0x92, 0xBD, 0x31,
+    0x23, 0x03, 0xEA, 0xF7, 0xE7, 0x73, 0xDE, 0x09, 0x3B, 0xB3, 0x83, 0x79, 0xDA, 0x17, 0x85, 0x0E,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8340[4] = { // 0x8340
+    0x03, 0x23, 0x2C, 0xE4,
+};
+static const u8 g_8344[20] = { // 0x8344
+    0x6D, 0x79, 0xF2, 0xF6, 0x37, 0x3D, 0xB7, 0xBE, 0xA2, 0x73, 0xA1, 0xAE, 0x88, 0x70, 0xC9, 0xA3,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8358[4] = { // 0x8358
+    0xF0, 0x90, 0x2B, 0x0B,
+};
+static const u8 g_835C[20] = { // 0x835C
+    0x39, 0xF7, 0xDF, 0x19, 0xD7, 0x10, 0xEA, 0x9F, 0x02, 0xDB, 0x3F, 0xB1, 0x10, 0x9F, 0x26, 0x6B,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8370[4] = { // 0x8370
+    0x00, 0x00, 0x00, 0x09,
+};
+static const u8 g_8374[148] = { // 0x8374
+    0x88, 0xD7, 0x76, 0xF5, 0xB7, 0x6D, 0xEC, 0x0E, 0x00, 0x0B, 0x85, 0xE6, 0x4A, 0x37, 0x9B, 0xC9,
+    0x00, 0x95, 0xEA, 0x7A, 0xAD, 0x66, 0x67, 0x09, 0x05, 0xF2, 0x09, 0x52, 0x47, 0x27, 0x8E, 0x4E,
+    0x57, 0x83, 0xF7, 0x5D, 0x1F, 0x90, 0x11, 0x0E, 0xEF, 0xF6, 0x97, 0x39, 0x83, 0xA1, 0x65, 0xD0,
+    0x11, 0xCA, 0x64, 0x96, 0x7A, 0xEF, 0xC9, 0x18, 0x6B, 0x7D, 0x97, 0x7A, 0xF0, 0x32, 0x28, 0xA6,
+    0xE2, 0xE3, 0x86, 0x64, 0xDF, 0xAE, 0x03, 0xD2, 0xAD, 0x7E, 0x7F, 0x46, 0x2E, 0x5F, 0x02, 0x95,
+    0xE9, 0x35, 0x5C, 0x17, 0xAD, 0x42, 0x54, 0x62, 0x84, 0x66, 0xC9, 0x35, 0x9C, 0x7B, 0x2A, 0xFA,
+    0xD7, 0xDC, 0xD0, 0x2B, 0xDA, 0x89, 0x32, 0x7C, 0xD0, 0x77, 0xE6, 0xEE, 0xFE, 0xCD, 0x2B, 0xE0,
+    0x87, 0xBB, 0xE1, 0xB5, 0xCE, 0x29, 0x11, 0x9A, 0x79, 0xF1, 0xA8, 0x71, 0xC0, 0x5E, 0x65, 0x39,
+    0xFB, 0x6D, 0xB9, 0x37, 0xD4, 0x52, 0x74, 0x44, 0xE1, 0xC2, 0xBA, 0xBA, 0x3D, 0x2D, 0x4A, 0x35,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8408[4] = { // 0x8408
+    0x9F, 0xC5, 0x67, 0xBB,
+};
+static const u8 g_840C[148] = { // 0x840C
+    0x82, 0x78, 0x73, 0x69, 0x0D, 0x87, 0x1F, 0xE2, 0x49, 0xD6, 0x1F, 0xA0, 0x58, 0xDA, 0xF8, 0x47,
+    0x7E, 0x67, 0x2A, 0xE9, 0xE1, 0x01, 0xBE, 0xC0, 0x6F, 0x54, 0x8D, 0x35, 0x9D, 0xA3, 0x73, 0x0E,
+    0xF9, 0x20, 0x47, 0x84, 0xD3, 0xDA, 0xD3, 0x40, 0xF6, 0x1A, 0x37, 0x71, 0x9C, 0xB6, 0x71, 0xBD,
+    0x38, 0x15, 0x8D, 0x19, 0x50, 0xE0, 0x35, 0x51, 0xC8, 0xDD, 0x4D, 0x3F, 0xFE, 0xFE, 0x48, 0xDF,
+    0xB0, 0xC2, 0xCA, 0x0A, 0x47, 0x2A, 0x1D, 0x6E, 0xFA, 0x64, 0x14, 0x98, 0xED, 0x38, 0xDC, 0x4F,
+    0x2D, 0x52, 0x60, 0x44, 0x79, 0x99, 0x79, 0x63, 0xB6, 0x76, 0x90, 0x69, 0x6A, 0x95, 0x42, 0x20,
+    0x8B, 0x12, 0x7D, 0xBA, 0x32, 0xAB, 0x36, 0x81, 0x1F, 0x3F, 0xA3, 0xEB, 0x2F, 0x5A, 0x7A, 0x06,
+    0x42, 0xC5, 0x24, 0x0B, 0x2C, 0xE2, 0x9D, 0x6F, 0x6B, 0x3B, 0x32, 0x59, 0x90, 0x42, 0x75, 0xE6,
+    0xF9, 0x96, 0x16, 0x51, 0x68, 0x7A, 0x45, 0xDE, 0xE8, 0x41, 0x5A, 0xEC, 0x35, 0x7B, 0x6F, 0x05,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_84A0[4] = { // 0x84A0
+    0x03, 0xEA, 0x35, 0x0A,
+};
+static const u8 g_84A4[20] = { // 0x84A4
+    0xF9, 0x48, 0x38, 0x0C, 0x96, 0x88, 0xA7, 0x74, 0x4F, 0x65, 0xA0, 0x54, 0xC2, 0x76, 0xD9, 0xB8,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_84B8[4] = { // 0x84B8
+    0xF0, 0x05, 0x05, 0x7B,
+};
+static const u8 g_84BC[20] = { // 0x84BC
+    0x2D, 0x86, 0x77, 0x3A, 0x56, 0xA4, 0x4F, 0xDD, 0x3C, 0x16, 0x71, 0x93, 0xAA, 0x8E, 0x11, 0x43,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_84D0[4] = { // 0x84D0
+    0xF0, 0x06, 0x05, 0x7B,
+};
+static const u8 g_84D4[20] = { // 0x84D4
+    0x78, 0x1A, 0xD2, 0x87, 0x24, 0xBD, 0xA2, 0x96, 0x18, 0x3F, 0x89, 0x36, 0x72, 0x90, 0x92, 0x85,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_84E8[4] = { // 0x84E8
+    0xF0, 0x08, 0x05, 0x7B,
+};
+static const u8 g_84EC[20] = { // 0x84EC
+    0xC9, 0x7D, 0x3E, 0x0A, 0x54, 0x81, 0x6E, 0xC7, 0x13, 0x74, 0x99, 0x74, 0x62, 0x18, 0xE7, 0xDD,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8500[4] = { // 0x8500
+    0x00, 0x00, 0x00, 0x0A,
+};
+static const u8 g_8504[148] = { // 0x8504
+    0x80, 0xE4, 0x89, 0x5A, 0x27, 0xDB, 0x39, 0x7D, 0x6B, 0x7B, 0x7B, 0xF2, 0x3D, 0xDF, 0x92, 0xDD,
+    0x50, 0xD4, 0xB5, 0x72, 0xAC, 0x6A, 0xF8, 0x7C, 0x67, 0x29, 0x42, 0x32, 0x61, 0x37, 0x79, 0x13,
+    0x74, 0xE4, 0x5F, 0xB9, 0x57, 0x56, 0x1A, 0x14, 0xF3, 0x10, 0x5D, 0x8B, 0x7C, 0x74, 0x5C, 0x2F,
+    0xBB, 0x96, 0x6B, 0xE4, 0x00, 0x67, 0xEC, 0xF6, 0x28, 0x81, 0xFC, 0x61, 0x01, 0xF0, 0x42, 0x83,
+    0x71, 0x7F, 0xCE, 0xB6, 0xD4, 0x59, 0x84, 0xCE, 0xE9, 0xAB, 0x38, 0x5B, 0x7C, 0xD1, 0xB7, 0xFB,
+    0x30, 0xDC, 0x87, 0xDF, 0x3B, 0x0C, 0x78, 0xC8, 0x35, 0xF7, 0xA8, 0xC7, 0x2F, 0x33, 0xC7, 0xA0,
+    0x31, 0xDD, 0x23, 0x40, 0xE2, 0x77, 0xDF, 0xC2, 0x06, 0xD7, 0x4E, 0x78, 0x4C, 0xA4, 0xD4, 0x22,
+    0x73, 0x49, 0x2D, 0x98, 0xEE, 0x17, 0xA1, 0x9A, 0x90, 0xF7, 0x96, 0x48, 0xDB, 0x6D, 0x81, 0x71,
+    0xF1, 0xDB, 0x07, 0x85, 0x91, 0x68, 0xE5, 0x26, 0x95, 0xEA, 0xDF, 0xEE, 0xA1, 0xB8, 0x9D, 0x36,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8598[4] = { // 0x8598
+    0x00, 0x00, 0x00, 0x0B,
+};
+static const u8 g_859C[144] = { // 0x859C
+    0x0B, 0x01, 0x1C, 0xE7, 0x31, 0x15, 0x6B, 0x83, 0x3E, 0x26, 0x0D, 0xCC, 0x69, 0x36, 0x12, 0xCB,
+    0xA7, 0xFD, 0x26, 0x66, 0x93, 0x2A, 0x6E, 0x1A, 0x91, 0x2E, 0xC6, 0xFC, 0xD8, 0x2F, 0x00, 0x13,
+    0x5A, 0xE2, 0xDF, 0xB6, 0xA2, 0xE4, 0x27, 0xC8, 0x18, 0xC3, 0x50, 0x50, 0xB7, 0xE9, 0x4A, 0xED,
+    0xCC, 0x3C, 0x30, 0xFD, 0x10, 0x6A, 0x2B, 0x0A, 0x22, 0xCB, 0xC6, 0xE0, 0x20, 0x65, 0x12, 0xEB,
+    0x7D, 0x4E, 0x2A, 0x37, 0x0B, 0x0A, 0xEF, 0x88, 0xDA, 0x06, 0x54, 0xD4, 0x30, 0xAF, 0xCD, 0xCA,
+    0x9A, 0xF9, 0xDA, 0x1A, 0xB0, 0x1B, 0xBB, 0x62, 0x0C, 0xDB, 0xF8, 0x44, 0x73, 0x56, 0x14, 0x8E,
+    0x93, 0xB1, 0x2C, 0xFD, 0x67, 0xE2, 0x5D, 0xCB, 0x48, 0x5B, 0xD9, 0xB3, 0x54, 0x14, 0xD7, 0x9F,
+    0x79, 0x9C, 0x24, 0xE9, 0xC2, 0x7A, 0x4E, 0x8C, 0x4D, 0x24, 0x19, 0x94, 0xFF, 0xC9, 0xC2, 0x2D,
+    0x23, 0x63, 0x51, 0xB8, 0xFA, 0xD6, 0x7F, 0xE6, 0x5E, 0xBC, 0x32, 0xB2, 0x02, 0x13, 0xC4, 0x76,
+};
+static const u8 g_862C[148] = { // 0x862C
+    0xFD, 0xB7, 0xC4, 0xDD, 0x64, 0x48, 0x2C, 0x6C, 0x53, 0xFE, 0x58, 0x42, 0xA1, 0x13, 0x3A, 0xD3,
+    0x4A, 0x07, 0x0E, 0xD2, 0xEA, 0xBA, 0x2F, 0xAD, 0x21, 0x31, 0x48, 0xB8, 0x9D, 0x3B, 0x1E, 0x35,
+    0xBE, 0x8A, 0x5F, 0x54, 0x8E, 0x25, 0xB9, 0xB8, 0xB8, 0xAA, 0x8D, 0xE4, 0x2A, 0xF7, 0x66, 0xE3,
+    0xC1, 0x8A, 0xA6, 0x89, 0x15, 0xFD, 0x88, 0xE3, 0xF1, 0x93, 0x60, 0x63, 0x84, 0x9D, 0x09, 0xD4,
+    0x75, 0xDD, 0x9C, 0x3F, 0xBC, 0x6F, 0x61, 0xC0, 0xB1, 0x82, 0x11, 0x8A, 0xE3, 0x56, 0x68, 0x9E,
+    0x2F, 0x2B, 0xD9, 0x07, 0xA1, 0x14, 0xB4, 0x6F, 0xF6, 0x4E, 0x85, 0x51, 0x5F, 0x64, 0x04, 0xF0,
+    0xF2, 0xDD, 0xE4, 0xBC, 0x09, 0x1E, 0xF2, 0xEC, 0xCB, 0x56, 0xD2, 0x66, 0x3E, 0x2F, 0xE4, 0x31,
+    0x3A, 0xD7, 0xF3, 0x2A, 0x20, 0xB1, 0x01, 0x7E, 0xB9, 0xA2, 0x1C, 0x5D, 0x3E, 0x1C, 0x77, 0x71,
+    0x05, 0x71, 0x9C, 0x14, 0xB0, 0xC7, 0x35, 0xBA, 0x25, 0x04, 0xA1, 0xF8, 0xA8, 0x23, 0x2B, 0x5F,
+    0x90, 0x00, 0x00, 0x00,
+};
+static const u8 g_86C0[4] = { // 0x86C0
+    0x00, 0x00, 0x00, 0x0C,
+};
+static const u8 g_86C4[148] = { // 0x86C4
+    0x82, 0x4C, 0xA5, 0x18, 0xD3, 0xC8, 0x6E, 0xEA, 0x17, 0x41, 0x04, 0xDC, 0xEA, 0xC5, 0x01, 0xFC,
+    0x97, 0xB1, 0x94, 0x54, 0x71, 0x19, 0x22, 0xEE, 0xE0, 0x2D, 0xE9, 0x83, 0x3D, 0x64, 0x30, 0xE6,
+    0x42, 0x5C, 0x30, 0x5F, 0xEB, 0x41, 0xA0, 0xE0, 0x62, 0xC6, 0x63, 0xEE, 0x5D, 0xA5, 0x0D, 0x1E,
+    0xC2, 0x10, 0x14, 0x49, 0x06, 0xC6, 0x93, 0x84, 0x71, 0xA5, 0x42, 0x63, 0x13, 0xF0, 0xB6, 0xD5,
+    0x43, 0x51, 0x9E, 0xFA, 0x91, 0x0A, 0x7C, 0xE1, 0x58, 0x1B, 0x95, 0x25, 0x40, 0x11, 0xF1, 0x8D,
+    0xB1, 0x01, 0x8D, 0x04, 0x09, 0x54, 0x5C, 0x54, 0xF5, 0x53, 0x08, 0xB0, 0x53, 0x85, 0xB4, 0xCE,
+    0x0B, 0xF5, 0xC3, 0xFB, 0xC6, 0x55, 0x24, 0x0B, 0xF2, 0xC6, 0x2C, 0xE4, 0x0C, 0xF0, 0x05, 0x3C,
+    0xD7, 0x6C, 0x39, 0xD5, 0x87, 0x22, 0x09, 0xF7, 0x3D, 0xC5, 0xA2, 0xFD, 0x55, 0x92, 0x3F, 0xB1,
+    0xF6, 0xFE, 0xC8, 0x18, 0x1D, 0x6B, 0x04, 0x52, 0x5F, 0x8C, 0xE8, 0xE7, 0x26, 0x5A, 0x6E, 0x5A,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8758[4] = { // 0x8758
+    0xCD, 0xBD, 0x24, 0x7F,
+};
+static const u8 g_875C[148] = { // 0x875C
+    0xB2, 0x97, 0x43, 0x75, 0x5E, 0x0C, 0xA7, 0x5E, 0x38, 0x53, 0x7D, 0x80, 0xD1, 0x6B, 0xEA, 0x68,
+    0x86, 0x8D, 0x2B, 0xAD, 0x3B, 0x2D, 0x46, 0x47, 0x84, 0xF3, 0x1E, 0x56, 0xBB, 0xEE, 0x3A, 0x3C,
+    0xE3, 0x7A, 0xF3, 0x6E, 0xAE, 0x77, 0xF6, 0x23, 0x16, 0xF3, 0x25, 0xCD, 0xFB, 0x8A, 0x01, 0x6F,
+    0xB0, 0xDD, 0x3C, 0x44, 0x2F, 0x01, 0xE1, 0x00, 0xA1, 0x5F, 0xB8, 0x86, 0x86, 0x20, 0xB9, 0xD1,
+    0xCE, 0x3D, 0xC5, 0x6E, 0x41, 0xB9, 0x11, 0x10, 0x57, 0x2F, 0x29, 0xE2, 0xC9, 0x4C, 0xFD, 0x08,
+    0x3D, 0xC2, 0x18, 0x7E, 0x5C, 0xE2, 0xA2, 0x24, 0xD9, 0x01, 0x4B, 0xA1, 0x28, 0x4C, 0xC4, 0xAC,
+    0xE2, 0x0E, 0x0A, 0xC4, 0xD2, 0x7F, 0xAA, 0x3A, 0x08, 0x62, 0x45, 0xF7, 0xCA, 0x8D, 0xC6, 0x18,
+    0xF0, 0xDE, 0x12, 0x17, 0xAD, 0xCB, 0xB7, 0xF2, 0xCA, 0xC5, 0xA8, 0x56, 0xC1, 0xB3, 0x20, 0xB6,
+    0x02, 0xE9, 0x31, 0x08, 0x3B, 0x44, 0x7C, 0xDE, 0x56, 0xB4, 0x3F, 0x12, 0x5D, 0xF0, 0x4F, 0x97,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_87F0[4] = { // 0x87F0
+    0x03, 0x33, 0x7B, 0xD6,
+};
+static const u8 g_87F4[20] = { // 0x87F4
+    0xC9, 0x03, 0x4F, 0x3C, 0xDD, 0x4F, 0xE8, 0xD0, 0x9A, 0xDD, 0xED, 0x74, 0x64, 0xDC, 0x5C, 0x35,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8808[4] = { // 0x8808
+    0xF0, 0x05, 0xF3, 0xAD,
+};
+static const u8 g_880C[20] = { // 0x880C
+    0x12, 0x99, 0x70, 0x5E, 0x24, 0x07, 0x6C, 0xD0, 0x2D, 0x06, 0xFE, 0x7E, 0xB3, 0x0C, 0x11, 0x26,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8820[4] = { // 0x8820
+    0xF0, 0x06, 0xF3, 0xAD,
+};
+static const u8 g_8824[20] = { // 0x8824
+    0x47, 0x05, 0xD5, 0xE3, 0x56, 0x1E, 0x81, 0x9B, 0x09, 0x2F, 0x06, 0xDB, 0x6B, 0x12, 0x92, 0xE0,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8838[4] = { // 0x8838
+    0xF0, 0x08, 0xF3, 0xAD,
+};
+static const u8 g_883C[20] = { // 0x883C
+    0xF6, 0x62, 0x39, 0x6E, 0x26, 0x22, 0x4D, 0xCA, 0x02, 0x64, 0x16, 0x99, 0x7B, 0x9A, 0xE7, 0xB8,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8850[4] = { // 0x8850
+    0x00, 0x00, 0x00, 0x0D,
+};
+static const u8 g_8854[148] = { // 0x8854
+    0xF5, 0x07, 0xA4, 0x47, 0xD7, 0xE0, 0x29, 0x25, 0xB2, 0xC8, 0xE3, 0x95, 0x3E, 0x5E, 0x69, 0xE0,
+    0x6F, 0xA5, 0x0D, 0xCF, 0x2D, 0x6A, 0xB5, 0x6C, 0xF1, 0x7D, 0x65, 0xD2, 0x81, 0xD5, 0xBE, 0xDA,
+    0xFC, 0xE9, 0xBE, 0x4F, 0xCE, 0x25, 0x95, 0x84, 0xE7, 0x94, 0x23, 0x4A, 0x99, 0x26, 0x48, 0x6F,
+    0xFC, 0xCB, 0xC7, 0xDB, 0x99, 0x7A, 0x54, 0x5D, 0x06, 0x07, 0xDF, 0xD8, 0x50, 0x97, 0x48, 0x19,
+    0x49, 0x72, 0x0F, 0x16, 0x0F, 0xE6, 0x94, 0x41, 0x70, 0x64, 0xC2, 0x69, 0xCD, 0x22, 0x97, 0xA4,
+    0xB7, 0xBD, 0x3F, 0xF8, 0xD9, 0x60, 0xBA, 0x3E, 0x7C, 0xCE, 0x5E, 0x98, 0xBF, 0xAC, 0x5B, 0x91,
+    0x01, 0xF3, 0xF1, 0x42, 0xB0, 0xE9, 0xDA, 0x2C, 0xE1, 0x62, 0x75, 0xA1, 0x35, 0x3C, 0xCE, 0x57,
+    0x1D, 0xB0, 0xC1, 0x4A, 0xD5, 0xC2, 0xD0, 0x98, 0xAF, 0x64, 0x78, 0x84, 0xB7, 0xDF, 0x5B, 0x57,
+    0x67, 0x74, 0xF1, 0x20, 0x57, 0x7A, 0x5F, 0xFF, 0x20, 0x8A, 0xE4, 0x29, 0xEB, 0x12, 0x5E, 0xF4,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_88E8[4] = { // 0x88E8
+    0x2B, 0xD1, 0xC8, 0x1B,
+};
+static const u8 g_88EC[148] = { // 0x88EC
+    0xAE, 0x11, 0x18, 0xE6, 0xED, 0xB2, 0xF1, 0xB2, 0xA8, 0xCC, 0xCA, 0xBF, 0xA9, 0x14, 0x80, 0x87,
+    0x66, 0xF1, 0x2D, 0x87, 0xDA, 0xD3, 0x5E, 0xD3, 0xBF, 0xAF, 0xDF, 0xB5, 0x11, 0xC2, 0xDA, 0x4E,
+    0x85, 0x09, 0x7C, 0x19, 0xA9, 0xB1, 0xF4, 0x80, 0x35, 0x10, 0xF7, 0x27, 0xA4, 0xB1, 0x52, 0x66,
+    0x96, 0xA2, 0x68, 0x77, 0xDB, 0x9C, 0x76, 0x04, 0x09, 0x44, 0x87, 0x91, 0x06, 0xBA, 0xA4, 0x24,
+    0x68, 0xA5, 0xBE, 0xD7, 0x4F, 0x73, 0x83, 0x7F, 0x0E, 0x60, 0x13, 0xAD, 0x60, 0xAA, 0xA5, 0xD7,
+    0x80, 0x44, 0x3A, 0x3F, 0x5D, 0xE1, 0x6B, 0xD3, 0xD9, 0xE8, 0x4A, 0xF6, 0x57, 0xEB, 0x95, 0x5A,
+    0x10, 0xA9, 0x9F, 0x4D, 0xDE, 0x2F, 0xE5, 0xCE, 0xE4, 0xDD, 0x82, 0x5D, 0x05, 0x57, 0x22, 0xCA,
+    0xA6, 0xE3, 0xA2, 0xCD, 0x81, 0x16, 0xE4, 0x5A, 0x7D, 0x0E, 0x9B, 0xC0, 0x26, 0x0D, 0xC6, 0x82,
+    0x02, 0xC0, 0x9B, 0x0C, 0xE3, 0x7C, 0xD3, 0xCD, 0xF4, 0x33, 0x72, 0x4D, 0xFC, 0x2C, 0xAA, 0x48,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8980[4] = { // 0x8980
+    0x03, 0xF7, 0x6D, 0xD6,
+};
+static const u8 g_8984[20] = { // 0x8984
+    0x22, 0x43, 0x57, 0x68, 0x2F, 0x41, 0xCE, 0x65, 0x4C, 0xA3, 0x7C, 0xC6, 0xC4, 0xAC, 0xF3, 0x60,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8998[4] = { // 0x8998
+    0xF0, 0x05, 0x9D, 0x27,
+};
+static const u8 g_899C[20] = { // 0x899C
+    0x23, 0xDC, 0x3B, 0xB5, 0xA9, 0x82, 0xD6, 0xEA, 0x63, 0xA3, 0x6E, 0x2B, 0x2B, 0xE9, 0xE1, 0x54,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_89B0[4] = { // 0x89B0
+    0xF0, 0x06, 0x9D, 0x27,
+};
+static const u8 g_89B4[20] = { // 0x89B4
+    0x76, 0x40, 0x9E, 0x08, 0xDB, 0x9B, 0x3B, 0xA1, 0x47, 0x8A, 0x96, 0x8E, 0xF3, 0xF7, 0x62, 0x92,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_89C8[4] = { // 0x89C8
+    0xF0, 0x08, 0x9D, 0x27,
+};
+static const u8 g_89CC[20] = { // 0x89CC
+    0xC7, 0x27, 0x72, 0x85, 0xAB, 0xA7, 0xF7, 0xF0, 0x4C, 0xC1, 0x86, 0xCC, 0xE3, 0x7F, 0x17, 0xCA,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_89E0[4] = { // 0x89E0
+    0x00, 0x00, 0x00, 0x0E,
+};
+static const u8 g_89E4[148] = { // 0x89E4
+    0xDE, 0x57, 0xB7, 0x77, 0x17, 0xDD, 0x62, 0xEE, 0x7B, 0x78, 0x03, 0x5D, 0x44, 0x86, 0xCA, 0x59,
+    0x20, 0x8D, 0xF6, 0x93, 0x28, 0x93, 0x81, 0x21, 0x71, 0x4E, 0xA7, 0x86, 0xCA, 0x82, 0x24, 0x1B,
+    0x58, 0xAE, 0x74, 0x5F, 0x6C, 0x01, 0x8D, 0x56, 0x32, 0x88, 0x4D, 0x9A, 0x72, 0x43, 0xA2, 0x2E,
+    0x84, 0xF4, 0x0C, 0x82, 0xB9, 0x06, 0xFC, 0xFC, 0x6A, 0xFB, 0x5B, 0x8A, 0xD7, 0x9C, 0x9F, 0xBF,
+    0x01, 0x0D, 0x85, 0x15, 0xBA, 0x5F, 0xED, 0x39, 0x93, 0x83, 0xC3, 0x4C, 0xAF, 0xDE, 0x3A, 0xED,
+    0xBF, 0x68, 0xA7, 0x1A, 0x77, 0x8A, 0xBD, 0x89, 0x65, 0x41, 0x56, 0x46, 0xD9, 0xDB, 0x33, 0x73,
+    0x81, 0x6C, 0xE8, 0x62, 0x96, 0x9B, 0x29, 0x03, 0x5A, 0xAE, 0xAF, 0x73, 0x20, 0x53, 0xA0, 0x40,
+    0xE8, 0x4B, 0x66, 0x10, 0x99, 0x6A, 0xB7, 0xE5, 0x70, 0xDD, 0xE0, 0x29, 0x28, 0x24, 0x60, 0xEA,
+    0x30, 0xAE, 0x42, 0x20, 0x32, 0x8D, 0x6F, 0x94, 0x71, 0x5F, 0x9E, 0xA2, 0xD5, 0x7F, 0x0C, 0x7C,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8A78[4] = { // 0x8A78
+    0x03, 0xB4, 0xBA, 0x63,
+};
+static const u8 g_8A7C[20] = { // 0x8A7C
+    0x02, 0x2B, 0x67, 0x21, 0xE7, 0x86, 0xAD, 0x91, 0x73, 0xBC, 0xC9, 0xDE, 0xC5, 0x7A, 0x13, 0xA4,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8A90[4] = { // 0x8A90
+    0x00, 0x00, 0x00, 0x0F,
+};
+static const u8 g_8A94[148] = { // 0x8A94
+    0x60, 0x73, 0xFD, 0xA2, 0x2D, 0xCE, 0xF1, 0x11, 0xE3, 0x82, 0x78, 0xF5, 0x34, 0xAA, 0x9D, 0xE6,
+    0xD2, 0x2D, 0x34, 0xBE, 0x55, 0xBB, 0x57, 0x7F, 0x9B, 0x63, 0x70, 0x21, 0x94, 0x31, 0xEB, 0x4F,
+    0xDB, 0x97, 0xB7, 0xA3, 0x1D, 0x64, 0xE4, 0x19, 0xF7, 0x13, 0x16, 0x5E, 0xB3, 0xC9, 0x0F, 0x3E,
+    0xBE, 0xC6, 0x41, 0xB5, 0x13, 0xD0, 0x7F, 0xB4, 0x55, 0x16, 0x46, 0x95, 0x22, 0x9A, 0xE6, 0xF7,
+    0xAA, 0x67, 0xCB, 0xC4, 0xDD, 0xB7, 0x70, 0x67, 0x52, 0x48, 0xB3, 0x26, 0x5E, 0xA9, 0x38, 0xFF,
+    0x5F, 0x62, 0xEA, 0xD4, 0x47, 0xAC, 0xD0, 0x49, 0xAB, 0xC7, 0x7C, 0x48, 0x1B, 0x83, 0x02, 0x83,
+    0x30, 0x1B, 0x33, 0xC1, 0x7D, 0x0B, 0x52, 0xD4, 0xBB, 0xEA, 0x10, 0x39, 0x59, 0x3D, 0xF6, 0x96,
+    0x2F, 0xF0, 0x50, 0x42, 0xF4, 0x87, 0xC4, 0xEE, 0x29, 0x98, 0x4A, 0xA7, 0x77, 0x36, 0x11, 0xAF,
+    0xE7, 0xF9, 0x9C, 0x42, 0xB6, 0x3A, 0x2A, 0x78, 0x0C, 0xFE, 0x8E, 0x55, 0x82, 0x66, 0x11, 0x4A,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8B28[4] = { // 0x8B28
+    0xD1, 0x48, 0x26, 0x86,
+};
+static const u8 g_8B2C[148] = { // 0x8B2C
+    0x35, 0x2E, 0x7E, 0x08, 0xD6, 0x0A, 0xA8, 0xD0, 0xC2, 0xCF, 0xAB, 0x01, 0x46, 0x6C, 0x5C, 0x81,
+    0xF9, 0xE5, 0xA0, 0xAD, 0x38, 0x06, 0x49, 0x19, 0x10, 0xAE, 0x2F, 0xDB, 0xE2, 0x3B, 0xAB, 0x97,
+    0xD1, 0x56, 0x70, 0x9F, 0x54, 0x22, 0x07, 0x40, 0xAA, 0x37, 0x11, 0x1F, 0x78, 0x39, 0x42, 0xF2,
+    0x1C, 0x44, 0xE5, 0x12, 0xA3, 0x31, 0xE9, 0xEB, 0xFC, 0xE8, 0x5E, 0x8A, 0xE7, 0xC3, 0x18, 0x7B,
+    0xEC, 0xA0, 0xBB, 0xD8, 0x11, 0xFB, 0x9C, 0xFD, 0xB8, 0x17, 0xC0, 0xB6, 0x3B, 0x54, 0xAD, 0x2E,
+    0xEC, 0xFA, 0x13, 0xF2, 0xFC, 0x8B, 0x91, 0x27, 0xB1, 0x43, 0x93, 0xF0, 0x72, 0x80, 0xE2, 0x50,
+    0x18, 0x69, 0xF9, 0x23, 0x69, 0xDA, 0xF8, 0xC0, 0x54, 0xAA, 0x56, 0x80, 0xEE, 0x03, 0x41, 0xD0,
+    0xE7, 0xF9, 0x9D, 0xDD, 0x76, 0x09, 0xBC, 0xBF, 0x96, 0xAC, 0x3E, 0x5E, 0x83, 0xA3, 0xEC, 0xCB,
+    0x0F, 0xAB, 0x86, 0x9B, 0x02, 0xFC, 0x34, 0x1A, 0x06, 0x3F, 0xC8, 0xD9, 0xF0, 0x00, 0x4C, 0x17,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8BC0[4] = { // 0x8BC0
+    0x03, 0xFD, 0x11, 0x1B,
+};
+static const u8 g_8BC4[20] = { // 0x8BC4
+    0x71, 0x39, 0xAD, 0x80, 0xA1, 0x07, 0xDC, 0xA1, 0xE4, 0xE5, 0x59, 0x97, 0xEB, 0xB3, 0xFF, 0x48,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8BD8[4] = { // 0x8BD8
+    0xF0, 0x05, 0x3B, 0xD1,
+};
+static const u8 g_8BDC[20] = { // 0x8BDC
+    0xE7, 0x47, 0x33, 0x64, 0xF9, 0x67, 0xFE, 0xDE, 0x61, 0x7C, 0xE4, 0x06, 0x13, 0x60, 0xAD, 0x6D,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8BF0[4] = { // 0x8BF0
+    0xF0, 0x06, 0x3B, 0xD1,
+};
+static const u8 g_8BF4[20] = { // 0x8BF4
+    0xB2, 0xDB, 0x96, 0xD9, 0x8B, 0x7E, 0x13, 0x95, 0x45, 0x55, 0x1C, 0xA3, 0xCB, 0x7E, 0x2E, 0xAB,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8C08[4] = { // 0x8C08
+    0xF0, 0x08, 0x3B, 0xD1,
+};
+static const u8 g_8C0C[20] = { // 0x8C0C
+    0x03, 0xBC, 0x7A, 0x54, 0xFB, 0x42, 0xDF, 0xC4, 0x4E, 0x1E, 0x0C, 0xE1, 0xDB, 0xF6, 0x5B, 0xF3,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8C20[4] = { // 0x8C20
+    0x04, 0x2B, 0x74, 0x89,
+};
+static const u8 g_8C24[16] = { // 0x8C24
+    0xD7, 0xEB, 0xC9, 0x24, 0x7E, 0x23, 0x3D, 0x89, 0x46, 0xE7, 0x2E, 0x47, 0xAD, 0xDB, 0x0D, 0x09,
+};
+static const u8 g_8C34[20] = { // 0x8C34
+    0xFF, 0x5E, 0xF1, 0xE9, 0xB1, 0xC9, 0x3E, 0xC5, 0xDB, 0xE0, 0x67, 0x82, 0x95, 0x3A, 0x8E, 0xA5,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8C48[4] = { // 0x8C48
+    0xF0, 0x08, 0x24, 0xE9,
+};
+static const u8 g_8C4C[16] = { // 0x8C4C
+    0x24, 0x84, 0xBE, 0x35, 0xF0, 0xC5, 0x91, 0xA3, 0x3D, 0xA5, 0x94, 0x12, 0x8F, 0xD0, 0x4C, 0x01,
+};
+static const u8 g_8C5C[20] = { // 0x8C5C
+    0x2A, 0x1B, 0xF2, 0xD5, 0x11, 0xF8, 0x93, 0x04, 0x9B, 0xF7, 0xB1, 0x7F, 0xC7, 0x8F, 0x6A, 0x11,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8C70[4] = { // 0x8C70
+    0x04, 0x23, 0xF1, 0xF5,
+};
+static const u8 g_8C74[16] = { // 0x8C74
+    0xC0, 0xF0, 0x2D, 0x65, 0xC6, 0xA6, 0x56, 0x9B, 0xB8, 0xE8, 0x0E, 0x82, 0x3B, 0x56, 0xE2, 0xA9,
+};
+static const u8 g_8C84[20] = { // 0x8C84
+    0x21, 0xEA, 0xBE, 0x48, 0x63, 0xDE, 0x22, 0x4B, 0x3A, 0xDB, 0x81, 0x53, 0x30, 0x03, 0x54, 0x92,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8C98[4] = { // 0x8C98
+    0xF0, 0x08, 0x28, 0x69,
+};
+static const u8 g_8C9C[16] = { // 0x8C9C
+    0x77, 0x66, 0xAD, 0xF8, 0x69, 0x1D, 0x04, 0x6A, 0x37, 0xFE, 0x46, 0x4C, 0xEB, 0xE2, 0x4C, 0xDC,
+};
+static const u8 g_8CAC[20] = { // 0x8CAC
+    0xB6, 0x67, 0x15, 0x92, 0x49, 0x3D, 0x4D, 0x8A, 0x21, 0xE2, 0xF9, 0x0B, 0x7E, 0x24, 0x64, 0xF3,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8CC0[4] = { // 0x8CC0
+    0xF0, 0x06, 0xAA, 0x0D,
+};
+static const u8 g_8CC4[16] = { // 0x8CC4
+    0xCA, 0x26, 0x7D, 0xA2, 0xB9, 0xCE, 0x24, 0x6E, 0xFD, 0x32, 0xA8, 0x97, 0xF4, 0x7C, 0x19, 0x19,
+};
+static const u8 g_8CD4[20] = { // 0x8CD4
+    0x77, 0x32, 0x20, 0x31, 0xDF, 0x7F, 0x4B, 0x1C, 0x8D, 0xD7, 0xD2, 0xC3, 0x23, 0xA9, 0xF8, 0xA9,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8CE8[4] = { // 0x8CE8
+    0xF0, 0x06, 0xED, 0xE1,
+};
+static const u8 g_8CEC[16] = { // 0x8CEC
+    0x2D, 0xB6, 0x4D, 0x66, 0xCB, 0xA3, 0x8E, 0x4D, 0x13, 0x6F, 0xB1, 0x63, 0x4C, 0xCC, 0x21, 0xF2,
+};
+static const u8 g_8CFC[20] = { // 0x8CFC
+    0xA5, 0xAC, 0x61, 0x8A, 0x6B, 0xD2, 0x4A, 0xC4, 0x96, 0x75, 0x3B, 0x5A, 0x8C, 0xF6, 0x46, 0x2F,
+    0x00, 0x00, 0x00, 0x00,
+};
+static const u8 g_8D10[4] = { // 0x8D10
+    0xF0, 0x08, 0x2A, 0x3C,
+};
+static const u8 g_8D14[20] = { // 0x8D14
+    0x1E, 0x2E, 0x38, 0x49, 0xDA, 0xD4, 0x16, 0x08, 0x27, 0x2E, 0xF3, 0xBC, 0x37, 0x75, 0x80, 0x93,
+    0x00, 0x00, 0x00, 0x00,
 };
 
-// sceMesgLed_driver - used by loadcore (decrypt kernel modules), arg9 = 8, 9, 6, 2, 1, 0
-// sceResmap_driver - ??? arg9 = 0
-// sceDbman_driver - ??? arg9 = 0
-// sceNwman_driver - for devkit PSARs? arg9 = 2, 0
-// sceResmgr_driver - ??? arg9 = 9, 6, 2
-// sceResmgr - used by VSH
-// sceMesgd_driver - for retail PSARs
-// sceWmd_driver - for ME image
-// sceDbsvr_driver - ???
-// sceMesgIns_driver - used by psheet
-// scePauth_driver - ???
-// scePauth - ???
+static u8 g_8D40[4] = { // 0x8D40
+    0xF0, 0x11, 0x16, 0xD9,
+};
+static u8 g_8D44[16] = { // 0x8D44
+    0x61, 0xB0, 0xC0, 0x58, 0x71, 0x57, 0xD9, 0xFA, 0x74, 0x67, 0x0E, 0x5C, 0x7E, 0x6E, 0x95, 0xB9,
+};
+static u8 g_8D54[4] = { // 0x8D54
+    0xF0, 0x80, 0x16, 0xD9,
+};
+static u8 g_8D58[16] = { // 0x8D58
+    0x2C, 0x22, 0x9B, 0x12, 0x36, 0x74, 0x11, 0x67, 0x49, 0xD1, 0xD1, 0x88, 0x92, 0xF6, 0xA1, 0xD8,
+};
+static u8 g_8D68[4] = { // 0x8D68
+    0xF0, 0x90, 0x16, 0xD9,
+};
+static u8 g_8D6C[16] = { // 0x8D6C
+    0x42, 0x61, 0xE2, 0x57, 0x94, 0x49, 0x42, 0xB5, 0xAA, 0x6D, 0x0D, 0x08, 0x3D, 0x24, 0xF7, 0x4B,
+};
+static u8 g_8D7C[4] = { // 0x8D7C
+    0xF0, 0x11, 0x5E, 0x2E,
+};
+static u8 g_8D80[16] = { // 0x8D80
+    0x75, 0xEB, 0xE8, 0x43, 0xF4, 0x87, 0x8F, 0xD0, 0x14, 0x7F, 0x7E, 0x39, 0xAD, 0xAF, 0x04, 0x9D,
+};
+static u8 g_8D90[4] = { // 0x8D90
+    0xF0, 0x80, 0x5E, 0x2E,
+};
+static u8 g_8D94[16] = { // 0x8D94
+    0x0F, 0x74, 0xAF, 0x43, 0x75, 0xCD, 0xDA, 0x39, 0x81, 0x56, 0xD9, 0x61, 0x3E, 0x16, 0xC8, 0x92,
+};
+static u8 g_8DA4[4] = { // 0x8DA4
+    0xF0, 0x90, 0x5E, 0x2E,
+};
+static u8 g_8DA8[16] = { // 0x8DA8
+    0x67, 0xE4, 0x8F, 0x4C, 0x08, 0xA0, 0x7D, 0xB1, 0x5F, 0x51, 0xA7, 0x72, 0x98, 0xA8, 0x2D, 0x7E,
+};
 
-// TODO: ensure memcmp, memcpy, memset are all inline
+/* bss */
 
-u8 *g_8DC0;
-SceUID g_8DFC;
-void *g_8E4C, *g_8E50, *g_8EA4, *g_8EA8, *g_8EAC, *g_8EB0, *g_8EB4, *g_8EB8, *g_8EBC, *g_8EC0;
-u8 g_8EE8[336]; //-0x9038
-u8 g_9038[200]; //-0x90c8
-u8 g_9100[384]; //-0x9250
-u8 g_9280[256]; //-0x9334
-u8 g_9380[32]; //-0x93A0
-u8 g_93A0[40]; //-0x93C8
-SceUID g_93F0, g_93F4;
+static u8 *g_kirkBuf; /* 0x8DC0: the last buffer given to the KIRK */
 
-int sub_0000(void *buf, int size, int keyId, int poll) // at 0x00000000
+/*
+ * 0x8DC4 - 0x8EDC: the blacklist of each (tag, key) pair (16-byte hashes compared with offset 0x140 of the header).
+ * None of them is ever set in this version: only sceUtilsGetLoadModuleCLength and L use one, from the rodata.
+ */
+static const u8 *g_bl8DC4, *g_bl8DC8, *g_bl8DCC, *g_bl8DD0, *g_bl8DD4, *g_bl8DD8, *g_bl8DDC, *g_bl8DE0;
+static const u8 *g_bl8DE4, *g_bl8DE8, *g_bl8DEC, *g_bl8DF0, *g_bl8DF4, *g_bl8DF8;
+
+/*
+ * 0x8DFC: which keys sceResmgr_driver_8E6C62C8 installed for sceUtilsGetLoadModuleILength and YLength: 0 none yet,
+ * 1, 3 or 4 the first, second or third pair of g_8D40, 2 used once (the original keys are back).
+ */
+static s32 g_keyState;
+
+static const u8 *g_bl8E00, *g_bl8E04, *g_bl8E08, *g_bl8E0C, *g_bl8E10, *g_bl8E14, *g_bl8E18, *g_bl8E1C;
+static const u8 *g_bl8E20, *g_bl8E24, *g_bl8E28, *g_bl8E2C, *g_bl8E30, *g_bl8E34, *g_bl8E38, *g_bl8E3C;
+static const u8 *g_bl8E40, *g_bl8E44, *g_bl8E48, *g_bl8E4C, *g_bl8E50, *g_bl8E54, *g_bl8E58, *g_bl8E5C;
+static const u8 *g_bl8E60, *g_bl8E64, *g_bl8E68, *g_bl8E6C, *g_bl8E70, *g_bl8E74, *g_bl8E78, *g_bl8E7C;
+static const u8 *g_bl8E80, *g_bl8E84, *g_bl8E88, *g_bl8E8C, *g_bl8E90, *g_bl8E94, *g_bl8E98, *g_bl8E9C;
+static const u8 *g_bl8EA0, *g_bl8EA4, *g_bl8EA8, *g_bl8EAC, *g_bl8EB0, *g_bl8EB4, *g_bl8EB8, *g_bl8EBC;
+static const u8 *g_bl8EC0, *g_bl8EC4, *g_bl8EC8, *g_bl8ECC, *g_bl8ED0, *g_bl8ED4, *g_bl8ED8, *g_bl8EDC;
+
+static u8 g_noExpireTick[8]; /* 0x8EE0: never written, so an expire tick of 0 means "none" */
+static u8 g_hdr[PSP_HEADER_SIZE]; /* 0x8EE8: copy of the header of the file being decrypted */
+static u8 g_key[0x90]; /* 0x9038: the decrypted key material */
+static u8 g_buf[PSP_HEADER_SIZE] __attribute__((aligned(64))); /* 0x9100: the KIRK work buffer */
+static u8 g_buf2[0xB4] __attribute__((aligned(64))); /* 0x9280: second KIRK buffer */
+static u8 g_prng[KIRK_PRN_LEN] __attribute__((aligned(64))); /* 0x9340: output of sceDbsvrGetData */
+static u8 g_sig2[0x20] __attribute__((aligned(32))); /* 0x9380: offset 0x10C of the header of the type 6/7 files */
+static u8 g_sig[KIRK_ECDSA_SIG_LEN]; /* 0x93A0: the ECDSA signature of the type 9/10 files */
+static u8 g_savedTagI[4]; /* 0x93C8: the tag and key replaced by sceResmgr_driver_8E6C62C8 for ILength */
+static u8 g_savedKeyI[16]; /* 0x93CC */
+static u8 g_savedTagY[4]; /* 0x93DC: same for YLength */
+static u8 g_savedKeyY[16]; /* 0x93E0 */
+static SceUID g_sema; /* 0x93F0: "SceUtils4096", serializes the decryptions */
+static SceUID g_semaPrng; /* 0x93F4: "SceUtils5120", for sceDbsvrGetData */
+
+static inline void copy(u8 *dst, const u8 *src, u32 size)
 {
-    g_8DC0 = buf;
-    *(s32*)(buf + 0) = 5; // used for AES CBC
-    *(s32*)(buf + 4) = 0;
-    *(s32*)(buf + 8) = 0;
-    *(s32*)(buf + 12) = keyId;
-    *(s32*)(buf + 16) = size;
-    if (!poll) {
-        return sceUtilsBufferCopyWithRange(buf, size + 20, buf, size + 20, 7);
-    } else {
-        return sceUtilsBufferCopyByPollingWithRange(buf, size + 20, buf, size + 20, 7);
-    }
+    u32 i;
+
+    for (i = 0; i < size; i++)
+        dst[i] = src[i];
 }
 
-// check if there exists i such that a1[i * 16 + 0..i * 16 + 15] == a0[320..320 + 15]
-int sub_006C(u8 *a0, u8 *a1, u32 a2) // at 0x0000006C
+static inline void clear(u8 *dst, u32 size)
 {
-    // 0080
-    for (u32 i = 0; i < a2 / 16; i++) {
-        if (memcmp(&a1[i * 16], &a0[320], 16)) {
-            return 1;
-        }
+    u32 i;
+
+    for (i = 0; i < size; i++)
+        dst[i] = 0;
+}
+
+/* memcmp() on signed chars, as the original inlines it. */
+static inline s32 cmpSigned(const u8 *a, const u8 *b, u32 size)
+{
+    u32 i;
+
+    for (i = 0; i < size; i++) {
+        if ((s8)a[i] != (s8)b[i])
+            return (s8)a[i] - (s8)b[i];
     }
     return 0;
 }
 
-// sub_00E0(&g_8A78, &g_8A7C, 81, pOut, cbIn, cbOut, 0, g_8EA8, 0, 2, 0, 0);
-int sub_00E0(u8 tag[4], u8 arg1[144], int keyId, u8 *pOut, u32 cbIn, u32 *cbOut, int poll, u8 *arg7, u32 arg8, s32 arg9, u8 *arg10, u8 *arg11) // at 0x000000E0
+/* Map a KIRK status: kirkError if it is negative, the "not initialized" error, otherwise error. */
+static inline s32 kirkError(s32 status, s32 kirkError, s32 error)
 {
-    u8 sp0[40];
-    u8 sp48[20];
-    s32 sp80 = 0;
-    s32 retVal;
-    if (pOut == NULL || cbOut == NULL) {
-        retVal = -201;
+    if (status < 0)
+        return kirkError;
+    if (status == KIRK_NOT_INITIALIZED)
+        return MESGLED_ERROR_KIRK_NOT_INITIALIZED;
+    return error;
+}
+
+static inline s32 kirkCmd(u8 *out, u32 outSize, u8 *in, u32 inSize, u32 cmd, s32 poll)
+{
+    if (poll == 0)
+        return sceUtilsBufferCopyWithRange(out, outSize, in, inSize, cmd);
+    return sceUtilsBufferCopyByPollingWithRange(out, outSize, in, inSize, cmd);
+}
+
+/* Decrypt in place the size bytes following the KIRK header at buf with the KIRK key keyId. */
+/* Subroutine sub_00000000 - Address 0x00000000 */
+static s32 kirkDecrypt(u8 *buf, u32 size, u32 keyId, s32 poll)
+{
+    KirkAESHeader *hdr = (KirkAESHeader *)buf;
+
+    g_kirkBuf = buf;
+    hdr->mode = 5;
+    hdr->keyIndex = keyId;
+    hdr->unk4 = 0;
+    hdr->unk8 = 0;
+    hdr->dataSize = size;
+    return kirkCmd(buf, size + sizeof(KirkAESHeader), buf, size + sizeof(KirkAESHeader),
+        KIRK_CMD_DECRYPT_AES_CBC_IV_NONE, poll);
+}
+
+/* Return 1 if the hash at offset 0x140 of the header is one of the size / 16 hashes of the blacklist. */
+/* Subroutine sub_0000006C - Address 0x0000006C */
+static s32 isBlacklisted(const u8 *hdr, const u8 *blacklist, u32 size)
+{
+    u32 i;
+
+    for (i = 0; i < size >> 4; i++) {
+        if (cmpSigned(blacklist + i * 16, hdr + 0x140, 16) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+/* The ~PSP buffer is 64-byte aligned in the user or kernel RAM (0x08000000, 0x48000000, 0x88000000, 0xA8000000). */
+static inline s32 checkPspBuffer(const u8 *psp, u32 pspSize)
+{
+    if (psp == NULL)
+        return MESGLED_ERROR_INVALID_ARGUMENT;
+    if (pspSize < 0x160)
+        return MESGLED_ERROR_INVALID_SIZE;
+    if (((u32)psp & 0x3F) != 0)
+        return MESGLED_ERROR_NOT_ALIGNED;
+    if (((0x220202 >> ((u32)psp >> 27)) & 1) == 0)
+        return MESGLED_ERROR_INVALID_ADDRESS;
+    return 0;
+}
+
+/*
+ * Decrypt the ~PSP file psp in place if its tag (offset 0xD0) is tag, and set *pNewSize to its decrypted size.
+ * type is the format of the file: 0, 1 and 8 are the old ones with a 0x90-byte key; 2-7, 9 and 10 the new ones
+ * with a 16-byte key, its 9 blocks numbered 0-8, which for 3, 5, 7 and 10 is also xor-ed with seed and secureId
+ * (the game's id), and for 9 and 10 an ECDSA signature of the file at offset 0x104. keyId is the KIRK key the key
+ * is decrypted with. Return MESGLED_ERROR_UNKNOWN_TAG when the tag differs, so the caller can try its next key.
+ */
+/* Subroutine sub_000000E0 - Address 0x000000E0 */
+static s32 decryptPsp(const u8 *tag, const u8 *key, u32 keyId, u8 *psp, u32 pspSize, u32 *pNewSize, s32 poll,
+    const u8 *blacklist, u32 blacklistSize, u32 type, const u8 *seed, const char *secureId)
+{
+    u8 sig[KIRK_ECDSA_SIG_LEN];
+    u8 hash[KIRK_SHA1_DIGEST_LEN];
+    const u8 *pubKey;
+    u32 decFlag;
+    u32 zeroStart, zeroEnd;
+    s32 newType;
+    s32 status;
+    s32 ret;
+    u32 i, j;
+
+    decFlag = 0;
+    if (pNewSize == NULL) {
+        ret = MESGLED_ERROR_INVALID_ARGUMENT;
         goto end;
     }
-    if (cbIn < 352) {
-        retVal = -202;
+    ret = checkPspBuffer(psp, pspSize);
+    if (ret != 0)
+        goto end;
+
+    copy(g_hdr, psp, PSP_HEADER_SIZE);
+    if (cmpSigned(tag, g_hdr + 0xD0, 4) != 0) {
+        ret = MESGLED_ERROR_UNKNOWN_TAG;
         goto end;
     }
-    if (((u32)pOut & 0x3F) != 0) {
-        retVal = -203;
-        goto end;
+
+    /* The new formats keep part of the header after the tag zeroed; 5, 7 and 10 a flag in its first byte. */
+    zeroStart = 0;
+    switch (type) {
+    case 2:
+        zeroEnd = 0x58;
+        break;
+    case 3:
+        zeroEnd = 0x18;
+        break;
+    case 5:
+        zeroStart = 1;
+        zeroEnd = 0x58;
+        break;
+    case 6:
+        zeroEnd = 0x38;
+        break;
+    case 7:
+        zeroStart = 1;
+        zeroEnd = 0x38;
+        break;
+    case 9:
+        zeroEnd = 0x30;
+        break;
+    case 10:
+        zeroStart = 1;
+        zeroEnd = 0x30;
+        break;
+    default:
+        zeroEnd = 0;
+        break;
     }
-    u32 v = ((u32)pOut >> 27) & 0x0000001F;
-    if (!((0x220202 >> v) & 1)) {
-        retVal = -204;
-        goto end;
-    }
-    // 0190
-    for (u32 i = 0; i < 336; i++) {
-        g_8EE8[i] = pOut[i];
-    }
-    // 01E4
-    if (memcmp(tag, (g_8EE8 + 0xD0), 4)) {
-        // 19C8
-        retVal = -301;
-        goto end;
-    }
-    if ((arg9 == 9 || arg9 == 10) && cbIn < 352) {
-        retVal = -202;
-        goto end;
-    }
-    // 0208
-    if (arg9 == 3) {
-        // 1994
-        // 19A4
-        for (s32 i = 0; i < 24; i++) {
-            if (g_8EE8[i + 212] != 0) {
-                retVal = -302;
-                goto end;
-            }
-        }
-    } else if (arg9 == 2) {
-        // 1960
-        // 1970
-        for (s32 i = 0; i < 88; i++) {
-            if (g_8EE8[i + 212] != 0) {
-                retVal = -302;
-                goto end;
-            }
-        }
-    } else if (arg9 == 5) {
-        // 192C
-        // 193C
-        for (s32 i = 1; i < 88; i++) {
-            if (g_8EE8[i + 212] != 0) {
-                retVal = -302;
-                goto end;
-            }
-        }
-        // 1884
-        sp80 = g_8EE8[212];
-    } else if (arg9 == 6) {
-        // 18F8
-        // 1908
-        for (s32 i = 0; i < 56; i++) {
-            if (g_8EE8[i + 212] != 0) {
-                retVal = -302;
-                goto end;
-            }
-        }
-    } else if (arg9 == 7) {
-        // 18C4
-        // 18D4
-        for (s32 i = 1; i < 56; i++) {
-            if (g_8EE8[i + 212] != 0) {
-                retVal = -302;
-                goto end;
-            }
-        }
-        // 1884
-        sp80 = g_8EE8[212];
-    } else if (arg9 == 9) {
-        // 1890
-        // 18A0
-        for (s32 i = 0; i < 48; i++) {
-            if (g_8EE8[i + 212] != 0) {
-                retVal = -302;
-                goto end;
-            }
-        }
-    } else if (arg9 == 10) {
-        // 1858
-        // 1864
-        for (s32 i = 1; i < 48; i++) {
-            if (g_8EE8[i + 212] != 0) {
-                retVal = -302;
-                goto end;
-            }
-        }
-        // 1884
-        sp80 = g_8EE8[212];
-    }
-    // 0240
-    // 0244
-    if (arg7 != NULL && arg8 != 0) {
-        // 1838
-        if (sub_006C(g_8EE8, arg7, arg8) == 1) {
-            retVal = -305;
+    for (i = zeroStart; i < zeroEnd; i++) {
+        if (g_hdr[0xD4 + i] != 0) {
+            ret = MESGLED_ERROR_HASH_MISMATCH;
             goto end;
         }
     }
-    // 0254
-    u32 cb = g_8EE8[176] | (g_8EE8[177] << 8) | (g_8EE8[178] << 16) | (g_8EE8[179] << 24);
-    *cbOut = cb;
-    if (cbIn - 336 < cb) {
-        retVal = -206;
-        goto end;
-    }
-    if (arg9 == 2 || arg9 == 3 || arg9 == 4 || arg9 == 5 || arg9 == 6 || arg9 == 7 || arg9 == 9 || arg9 == 10) {
-        // 17E0
-        // 17F4
-        for (s32 i = 0; i < 9; i++) {
-            // 17FC
-            for (u32 j = 0; j < 16; j++) {
-                  (g_9100 + 0x14)[i * 16 + j] = arg1[i * 16 + j];
-            }
-            (g_9100 + 0x14)[i * 16] = i;
-        }
-    } else {
-        // 02C8
-        for (u32 i = 0; i < 144; i++) {
-            (g_9100 + 0x14)[i] = arg1[i];
-        }
-    }
-    // 02E8
-    retVal = sub_0000(g_9100, 144, keyId, poll);
-    if (retVal != 0) {
-        // 1238
-        if (retVal >= 0) {
-            // 081C
-            retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -104;
-            goto reset;
-        }
-        retVal = -101;
-        goto reset;
-    }
-    if (arg9 == 3 || arg9 == 5 || arg9 == 7 || arg9 == 10) {
-        // 034C
-        if (arg11 != NULL) {
-            // 0358
-            for (s32 i = 0; i < 144; i++) {
-                g_9100[i] ^= arg11[i & 0xF];
-            }
-        }
-    }
-    // 0388
-    // 0398
-    for (u32 i = 0; i < 144; i++) {
-        g_9038[i] = g_9100[i];
-    }
-    if (arg9 == 9 || arg9 == 10) {
-        // 03D0
-        for (u32 i = 0; i < 40; i++) {
-            g_93A0[i] = pOut[i + 260];
-        }
-        // 03F0
-        for (u32 i = 0; i < 40; i++) {
-            pOut[i + 260] = 0;
-        }
-        // 0410
-        for (u32 i = 0; i < 40; i++) {
-            sp0[i] = g_93A0[i];
-        }
-        g_8DC0 = pOut;
-        *(s32*)(pOut) = cbIn - 4;
-        if (!poll) {
-            // 17C0
-            retVal = sceUtilsBufferCopyWithRange(pOut, cbIn, pOut, cbIn, 11);
-        } else {
-            retVal = sceUtilsBufferCopyByPollingWithRange(pOut, cbIn, pOut, cbIn, 11);
-        }
-        // 045C
-        if (retVal != 0) {
-            // 0810
-            if (retVal < 0) {
-                // 0908
-                retVal = -102;
-                goto reset;
-            }
-            // 081C
-            retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -105;
-            goto reset;
-        }
-        // 0468
-        for (u32 i = 0; i < 20; i++) {
-            sp48[i] = pOut[i];
-        }
-        // 0190
-        for (u32 i = 0; i < 32; i++) {
-            pOut[i] = g_8EE8[i];
-        }
-        u8 *a2 = g_9280;
-        if (tag[2] == 0x16) {
-            // 1790
-            // 179C
-            for (u32 i = 0; i < 40; i++) {
-                *(s8*)(a2 + i) = g_7050[i];
-            }
-        } else if (tag[2] == 0x5e) {
-            // 1764
-            // 176C
-            for (u32 i = 0; i < 40; i++) {
-                *(s8*)(a2 + i) = g_7028[i];
-            }
-        } else {
-            // 04D4
-            for (u32 i = 0; i < 40; i++) {
-                *(s8*)(a2 + i) = g_7000[i];
-            }
-        }
-        a2 = a2 + 40;
-        // 04F4
-        // 04F8
-        for (u32 i = 0; i < 20; i++) {
-            *(s8*)(a2 + i) = sp48[i];
-        }
-        a2 = a2 + 20;
-        // 051C
-        for (u32 i = 0; i < 40; i++) {
-            *(s8*)(a2 + i) = sp0[i];
-        }
-        if (!poll) {
-            // 1744
-            retVal = sceUtilsBufferCopyWithRange(NULL, 0, g_9280, 100, 17);
-        } else {
-            retVal = sceUtilsBufferCopyByPollingWithRange(NULL, 0, g_9280, 100, 17);
-        }
-        // 055C
-        if (retVal != 0) {
-            retVal = -306;
-            goto reset;
-        }
-    }
-    // XXXXXXXXXXXXXXXXX4
-    // 0568
-    if (arg9 == 3) {
-        // 145C
-        u8 *a2 = g_9100;
-        // 1470
-        for (u32 i = 0; i < 64; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0xec)[i];
-        }
-        a2 = a2 + 64;
-        // 1494
-        for (u32 i = 0; i < 80; i++) {
-            *(s8*)(a2 + i) = 0;
-        }
-        a2 = a2 + 32;
-        *(s8*)(a2 + 0) = 3;
-        a2 = a2 + 16;
-        *(s8*)(a2 + 0) = 80;
-        a2 = a2 + 32;
-        // 14D0
-        for (u32 i = 0; i < 48; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0x80)[i];
-        }
-        a2 = a2 + 48;
-        // 14FC
-        for (u32 i = 0; i < 16; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0xD0)[i];
-        }
-        a2 = a2 + 16;
-        // 1528
-        for (u32 i = 0; i < 16; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0x12C)[i];
-        }
-        // 1550
-        for (s32 i = 0; i < 80; i++) {
-            if (arg11 != NULL) {
-                g_9100[144 + i] ^= arg11[i & 0xF];
-            }
-            // 1580
-            g_9100[144 + i] ^= arg10[i];
-        }
-        retVal = sceUtilsBufferCopyWithRange(g_9280, 180, g_9100, 336, 3);
-        if (retVal != 0) {
-            // 0A78
-            if (retVal >= 0) {
-                // 081C
-                retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -304;
-                goto reset;
-            }
-            retVal = -303;
-            goto reset;
-        }
-        a2 = g_9100;
-        // 15D4
-        for (u32 i = 0; i < 4; i++) {
-            a2[i] = (g_8EE8 + 0xD0)[i];
-        }
-        a2 = a2 + 4;
-        // 15F8
-        for (u32 i = 0; i < 88; i++) {
-            a2[i] = 0;
-        }
-        a2 = a2 + 88;
-        // 161C
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = (g_8EE8 + 0x140)[i];
-        }
-        a2 = a2 + 16;
-        // 1648
-        for (u32 i = 0; i < 20; i++) {
-            a2[i] = (g_8EE8 + 0x12C)[i];
-        }
-        // 1670
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = g_9280[0x40 + i];
-        }
-        a2 = a2 + 20;
-        // 169C
-        for (u32 i = 0; i < 48; i++) {
-            a2[i] = g_9280[i];
-        }
-        a2 = a2 + 48;
-        // 16C8
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = g_9280[0x30 + i];
-        }
-        a2 = a2 + 16;
-        // 16F4
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = (g_8EE8 + 0xB0)[i];
-        }
-        a2 = a2 + 16;
-        // 1720
-        for (u32 i = 0; i < 128; i++) {
-            a2[i] = g_8EE8[i];
-        }
-    } else if (arg9 == 5 || arg9 == 7 || arg9 == 10) {
-        // 113C
-        u8 *a2 = (g_9100 + 0x14);
-        // 114C
-        for (u32 i = 0; i < 48; i++) {
-            a2[i] = (g_8EE8 + 0x80)[i];
-        }
-        a2 = a2 + 48;
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = (g_8EE8 + 0xD0)[i];
-        }
-        a2 = a2 + 16;
-        // 11A4
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = (g_8EE8 + 0x12C)[i];
-        }
-        // 11CC
-        for (s32 i = 0; i < 80; i++) {
-            if (arg11 != NULL) {
-                g_9100[20 + i] ^= arg11[i & 0xF];
-            }
-            // 11FC
-            g_9100[20 + i] ^= arg10[i & 0xF];
-        }
-        retVal = sub_0000(g_9100, 80, keyId, poll);
-        if (retVal != 0) {
-            // 1238
-            if (retVal >= 0) {
-                // 081C
-                retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -104;
-                goto reset;
-            }
-            retVal = -101;
-            goto reset;
-        }
-        // 124C
-        a2 = g_9100;
-        // 125C
-        for (u32 i = 0; i < 80; i++) {
-            g_9280[i] = a2[i];
-        }
-        // 1284
-        for (u32 i = 0; i < 4; i++) {
-            a2[i] = (g_8EE8 + 0xD0)[i];
-        }
-        a2 = a2 + 4;
-        // 12A8
-        for (u32 i = 0; i < 88; i++) {
-            a2[i] = 0;
-        }
-        a2 = a2 + 88;
-        if (arg9 == 7) {
-            // 1428
-            a2 = a2 - 32;
-            // 1438
-            for (u32 i = 0; i < 32; i++) {
-                a2[i] = (g_8EE8 + 0x10C)[i];
-            }
-            a2 = a2 + 32;
-        }
-        // 12C8
-        // 12D4
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = (g_8EE8 + 0x140)[i];
-        }
-        a2 = a2 + 16;
-        // 1300
-        for (u32 i = 0; i < 20; i++) {
-            a2[i] = (g_8EE8 + 0x12C)[i];
-        }
-        // 1328
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = g_9280[0x40 + i];
-        }
-        a2 = a2 + 20;
-        // 1354
-        for (u32 i = 0; i < 48; i++) {
-            a2[i] = g_9280[i];
-        }
-        a2 = a2 + 48;
-        // 1380
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = g_9280[0x30 + i];
-        }
-        a2 = a2 + 16;
-        // 13AC
-        for (u32 i = 0; i < 16; i++) {
-            a2[i] = (g_8EE8 + 0xB0)[i];
-        }
-        a2 = a2 + 16;
-        // 13D8
-        for (u32 i = 0; i < 128; i++) {
-            a2[i] = g_8EE8[i];
-        }
-        if (arg9 == 10) {
-            // 140C
-            for (u32 i = 0; i < 40; i++) {
-                (g_9100 + 0x34)[i] = 0;
-            }
-        }
-    } else if (arg9 != 2 && arg9 != 4 && arg9 != 6 && arg9 != 9) {
-        // 10A4
-        // 10B4
-        for (u32 i = 0; i < 128; i++) {
-            g_9100[i] = (g_8EE8 + 0xD0)[i];
-        }
-        // 10E4
-        for (u32 i = 0; i < 128; i++) {
-            (g_9100 + 0x80)[i] = (g_8EE8 + 0x80)[i];
-        }
-        // 1114
-        for (u32 i = 0; i < 128; i++) {
-            (g_9100 + 0xD0)[i] = g_8EE8[i];
-        }
-    } else {
-        // 05CC
-        u8 *a2 = g_9100;
-        // 05DC
-        for (u32 i = 0; i < 92; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0xD0)[i];
-        }
-        a2 = a2 + 92;
-        // 0608
-        for (u32 i = 0; i < 16; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0x140)[i];
-        }
-        a2 = a2 + 16;
-        // 0634
-        for (u32 i = 0; i < 20; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0x12C)[i];
-        }
-        a2 = a2 + 20;
-        // 0660
-        for (u32 i = 0; i < 48; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0x80)[i];
-        }
-        a2 = a2 + 48;
-        // 068C
-        for (u32 i = 0; i < 16; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0xD0)[i];
-        }
-        a2 = a2 + 16;
-        // 06B8
-        for (u32 i = 0; i < 16; i++) {
-            *(s8*)(a2 + i) = (g_8EE8 + 0xB0)[i];
-        }
-        a2 = a2 + 16;
-        // 06E4
-        for (u32 i = 0; i < 128; i++) {
-            *(s8*)(a2 + i) = g_8EE8[i];
-        }
-        if (arg9 == 9) {
-            // 1080
-            // 1088
-            for (u32 i = 0; i < 40; i++) {
-                (g_9100 + 0x34)[i] = 0;
-            }
-        }
-    }
-    // XXXXXXXXXXXXXXXXX3
-    // 0710
-    if (arg9 == 1) {
-        // 0FF8
-        // 100C
-        for (u32 i = 0; i < 160; i++) {
-            g_9280[0x14 + i] = (g_9100 + 0x10)[i];
-        }
-        retVal = sub_0000(g_9280, 160, keyId, poll);
-        if (retVal != 0) {
-            // 09B8
-            if (retVal >= 0) {
-                // 081C
-                retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -106;
-                goto reset;
-            }
-            retVal = -103;
-            goto reset;
-        }
-        // 105C
-        for (u32 i = 0; i < 160; i++) {
-            (g_9100 + 0x10)[i] = g_9280[i];
-        }
-    } else if (arg9 == 2 || arg9 == 3 || arg9 == 4 || arg9 == 5 || arg9 == 6 || arg9 == 7 || arg9 == 9 || arg9 == 10) {
-        // 0F0C
-        // 0F1C
-        for (u32 i = 0; i < 96; i++) {
-            g_9280[0x14 + i] = (g_9100 + 0x5C)[i];
-        }
-        if (arg9 == 3 || arg9 == 5 || arg9 == 7 || arg9 == 10) {
-            // 0F70
-            // 0F78
-            for (s32 i = 0; i < 96; i++) {
-                g_9280[20 + i] ^= arg10[i & 0xF];
-            }
-        }
-        // 0FA4
-        retVal = sub_0000(g_9280, 96, keyId, poll);
-        if (retVal != 0) {
-            // 09B8
-            if (retVal >= 0) {
-                // 081C
-                retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -106;
-                goto reset;
-            }
-            retVal = -103;
-            goto reset;
-        }
-        // 0FD4
-        for (u32 i = 0; i < 96; i++) {
-            (g_9100 + 0x5C)[i] = g_9280[i];
-        }
-    }
-    // XXXXXXXXXXXXXXXXX2
-    // 073C
-    if (arg9 == 2 || arg9 == 3 || arg9 == 4 || arg9 == 5 || arg9 == 6 || arg9 == 7 || arg9 == 9 || arg9 == 10) {
-        // 0D44
-        // 0D54
-        for (u32 i = 0; i < 20; i++) {
-            g_9280[i] = (g_9100 + 0x6C)[i];
-        }
-        if (arg9 == 4) {
-            // 0EE0
-            // 0EEC
-            for (s32 i = 103; i >= 0; i--) {
-                g_9100[24 + i] = g_9100[4 + i];
-            }
-        } else {
-            // 0D84
-            for (u32 i = 0; i < 16; i++) {
-                (g_9100 + 0x70)[i] = (g_9100 + 0x70)[i - 20];
-            }
-            if (arg9 != 6 && arg9 != 7) {
-                // 0EC4
-                for (u32 i = 0; i < 88; i++) {
-                    (g_9100 + 0x18)[i] = 0;
-                }
-            } else {
-                // 0DC8
-                for (u32 i = 0; i < 32; i++) {
-                    g_9380[i] = (g_9100 + 0x3C)[i];
-                }
-                // 0DF8
-                for (u32 i = 0; i < 32; i++) {
-                    (g_9100 + 0x50)[i] = g_9380[i];
-                }
-                // 0E20
-                for (u32 i = 0; i < 56; i++) {
-                    (g_9100 + 0x18)[i] = 0;
-                }
-            }
-            // 0E38
-            if (sp80 == 128)
-            {
-                // 0EB8
-                g_9100[24] = 128;
-            }
-        }
-        // 0E48
-        g_8DC0 = g_9100;
-        // 0E5C
-        for (u32 i = 0; i < 4; i++) {
-            g_9100[4 + i] = g_9100[i];
-        }
-        *(s32*)g_8DC0 = 332;
-        // 0E94
-        for (u32 i = 0; i < 16; i++) {
-            g_9100[8 + i] = g_9038[i];
-        }
-    } else {
-        // 0770
-        for (u32 i = 0; i < 20; i++) {
-            g_9280[i] = g_9100[4 + i];
-        }
-        g_8DC0 = g_9100;
-        *(s32*)g_9100 = 332;
-        // 07B4
-        for (u32 i = 0; i < 20; i++) {
-            g_9100[4 + i] = g_9038[i];
-        }
-    }
-    // XXXXXXXXXXXXXXXXX1
-    // 07D0
-    if (!poll) {
-        // 0D24
-        retVal = sceUtilsBufferCopyWithRange(g_9100, 336, g_9100, 336, 11);
-    } else {
-        retVal = sceUtilsBufferCopyByPollingWithRange(g_9100, 336, g_9100, 336, 11);
-    }
-    // 07F8
-    if (retVal != 0) {
-        // 0810
-        if (retVal < 0) {
-            // 0908
-            retVal = -102;
-            goto reset;
-        }
-        // 081C
-        retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -105;
-        goto reset;
-    }
-    // 0910, 0D1C, 0934
-    if (memcmp(g_9100, g_9280, 20)) {
-        // 0B14
-        retVal = -302;
-        goto reset;
-    }
-    // XXXXXXXXXXXXXXXXX0
-    if (arg9 == 2 || arg9 == 3 || arg9 == 4 || arg9 == 5 || arg9 == 6 || arg9 == 7 || arg9 == 9 || arg9 == 10) {
-        // 0B34
-        // 0B44
-        for (s32 i = 0; i < 64; i++) {
-            g_9100[128 + i] ^= g_9038[16 + i];
-        }
-        retVal = sub_0000((g_9100 + 0x6C), 64, keyId, poll);
-        if (retVal != 0) {
-            // 09B8
-            if (retVal >= 0) {
-                // 081C
-                retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -106;
-                goto reset;
-            }
-            retVal = -103;
-            goto reset;
-        }
-        // 0B9C
-        for (s32 i = 0; i < 64; i++) {
-            pOut[64 + i] = (g_9100 + 0x6C)[i] ^ g_9038[80 + i];
-        }
-        if (arg9 == 6 || arg9 == 7) {
-            // 0C90
-            for (u32 i = 0; i < 48; i++) {
-                pOut[128 + i] = 0;
-            }
-            pOut[160] = 1;
-            // 0CB8
-            for (u32 i = 0; i < 16; i++) {
-                pOut[176 + i] = (g_9100 + 0xC0)[i];
-            }
-            // 0CD8
-            for (u32 i = 0; i < 16; i++) {
-                pOut[192 + i] = 0;
-            }
-            // 0CF8
-            for (u32 i = 0; i < 128; i++) {
-                pOut[208 + i] = (g_9100 + 0xD0)[i];
-            }
-        } else {
-            // 0BE0
-            for (u32 i = 0; i < 32; i++) {
-                pOut[128 + i] = g_9380[i];
-            }
-            // 0C00
-            for (u32 i = 0; i < 16; i++) {
-                pOut[160 + i] = 0;
-            }
-            pOut[164] = 1;
-            pOut[160] = 1;
-            // 0C2C
-            for (u32 i = 0; i < 16; i++) {
-                pOut[176 + i] = (g_9100 + 0xC0)[i];
-            }
-            // 0C4C
-            for (u32 i = 0; i < 16; i++) {
-                pOut[192 + i] = 0;
-            }
-            // 0C6C
-            for (u32 i = 0; i < 128; i++) {
-                pOut[208 + i] = (g_9100 + 0xD0)[i];
-            }
-        }
-    } else {
-        // 0970
-        for (s32 i = 0; i < 112; i++) {
-            g_9100[64 + i] ^= g_9038[20 + i];
-        }
-        retVal = sub_0000((g_9100 + 0x2C), 112, keyId, poll);
-        if (retVal != 0) {
-            // 09B8
-            if (retVal >= 0) {
-                // 081C
-                retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -106;
-                goto reset;
-            }
-            retVal = -103;
-            goto reset;
-        }
-        // 09CC
-        // 09DC
-        for (s32 i = 0; i < 112; i++) {
-            pOut[64 + i] = (g_9100 + 0x2C)[i] ^ g_9038[32 + i];
-        }
-        // 0A10
-        for (u32 i = 0; i < 160; i++) {
-            pOut[176 + i] = (g_9100 + 0xB0)[i];
-        }
-        if (arg9 == 8) {
-            // 0B1C
-            if (pOut[164] != 1) {
-                retVal = -303;
-                goto reset;
-            }
-        }
-    }
-    // 0A38
-    if (sp80 == 128)
-    {
-        // 0B00
-        if (pOut[1424] != 0) {
-            // 0B14
-            retVal = -302;
-            goto reset;
-        }
-        pOut[1424] |= 0xffffff80;
-    }
-    // 0A44
-    if (!poll) {
-        // 0AE4
-        retVal = sceUtilsBufferCopyWithRange(pOut, cbIn, pOut + 64, cbIn - 64, 1);
-    } else {
-        retVal = sceUtilsBufferCopyByPollingWithRange(pOut, cbIn, pOut + 64, cbIn - 64, 1);
-    }
-    // 0A60
-    if (retVal == 0) {
-        // 0A98
-        if (*cbOut < 336) {
-            // 0ABC
-            u32 cb = *cbOut;
-            for (u32 i = 0; i < 336 - cb; i++) {
-                pOut[cb + i] = 0;
-            }
-        }
-        retVal = 0;
-        goto end;
-    }
-    if (sp80 == 128) {
-        // 0A8C
-        *(s8*)(pOut + 1424) &= 0x7F;
-    }
-    // 0A78
-    if (retVal >= 0) {
-        // 081C
-        retVal = (retVal == KIRK_NOT_INITIALIZED) ? -107 : -304;
-        goto reset;
-    }
-    retVal = -303;
-    goto reset;
+    if (zeroStart != 0)
+        decFlag = g_hdr[0xD4];
 
-reset:
-    // 0828
-    // 0834
-    for (u32 i = 0; i < 336; i++) {
-        pOut[i] = g_8EE8[i];
+    if (blacklist != NULL && blacklistSize != 0 && isBlacklisted(g_hdr, blacklist, blacklistSize) == 1) {
+        ret = MESGLED_ERROR_BLACKLISTED;
+        goto end;
     }
-    *(s32*)(cbOut + 0) = 0;
+
+    *pNewSize = g_hdr[0xB0] | (g_hdr[0xB1] << 8) | (g_hdr[0xB2] << 16) | (g_hdr[0xB3] << 24);
+    if (pspSize - PSP_HEADER_SIZE < *pNewSize) {
+        ret = MESGLED_ERROR_SIZE_MISMATCH;
+        goto end;
+    }
+
+    newType = (type - 2 < 6 || type == 9 || type == 10);
+
+    /* Decrypt the key. */
+    if (newType) {
+        for (i = 0; i < 9; i++) {
+            for (j = 0; j < 16; j++)
+                g_buf[sizeof(KirkAESHeader) + i * 16 + j] = key[j];
+            g_buf[sizeof(KirkAESHeader) + i * 16] = i;
+        }
+    } else
+        copy(g_buf + sizeof(KirkAESHeader), key, 0x90);
+    status = kirkDecrypt(g_buf, 0x90, keyId, poll);
+    if (status != 0) {
+        ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_KEY, MESGLED_ERROR_DECRYPT_KEY);
+        goto restore;
+    }
+    if ((type == 3 || type == 5 || type == 7 || type == 10) && secureId != NULL) {
+        for (i = 0; i < 0x90; i++)
+            g_buf[i] ^= secureId[i & 0xF];
+    }
+    copy(g_key, g_buf, 0x90);
+
+    if (type == 9 || type == 10) {
+        /* Check the ECDSA signature of the file, hashed with the signature zeroed. */
+        copy(g_sig, psp + 0x104, KIRK_ECDSA_SIG_LEN);
+        clear(psp + 0x104, KIRK_ECDSA_SIG_LEN);
+        copy(sig, g_sig, KIRK_ECDSA_SIG_LEN);
+        g_kirkBuf = psp;
+        ((KirkSHA1Hdr *)psp)->dataSize = pspSize - 4;
+        status = kirkCmd(psp, pspSize, psp, pspSize, KIRK_CMD_HASH_GEN_SHA1, poll);
+        if (status != 0) {
+            ret = kirkError(status, MESGLED_ERROR_KIRK_HASH, MESGLED_ERROR_HASH);
+            goto restore;
+        }
+        copy(hash, psp, KIRK_SHA1_DIGEST_LEN);
+        copy(psp, g_hdr, 0x20);
+
+        if (tag[2] == 0x16)
+            pubKey = g_7050;
+        else if (tag[2] == 0x5E)
+            pubKey = g_7028;
+        else
+            pubKey = g_7000;
+        copy(g_buf2, pubKey, KIRK_ECDSA_PUBLIC_KEY_LEN);
+        copy(g_buf2 + 0x28, hash, KIRK_SHA1_DIGEST_LEN);
+        copy(g_buf2 + 0x3C, sig, KIRK_ECDSA_SIG_LEN);
+        status = kirkCmd(NULL, 0, g_buf2, 100, KIRK_CMD_SIG_VER_ECDSA, poll);
+        if (status != 0) {
+            ret = MESGLED_ERROR_SIGNATURE;
+            goto restore;
+        }
+    }
+
+    /* Rebuild the header in the layout the KIRK hashes. */
+    if (type == 3) {
+        /* The header key material is first decrypted by the KIRK command 3 (always without polling). */
+        copy(g_buf, g_hdr + 0xEC, 0x40);
+        clear(g_buf + 0x40, 0x50);
+        g_buf[0x60] = 3;
+        g_buf[0x70] = 0x50;
+        copy(g_buf + 0x90, g_hdr + 0x80, 0x30);
+        copy(g_buf + 0xC0, g_hdr + 0xC0, 0x10);
+        copy(g_buf + 0xD0, g_hdr + 0x12C, 0x10);
+        for (i = 0; i < 0x50; i++) {
+            if (secureId != NULL)
+                g_buf[0x90 + i] ^= secureId[i & 0xF];
+            g_buf[0x90 + i] ^= seed[i & 0xF];
+        }
+        status = sceUtilsBufferCopyWithRange(g_buf2, 0xB4, g_buf, PSP_HEADER_SIZE, 3);
+        if (status != 0) {
+            ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_BODY, MESGLED_ERROR_DECRYPT_BODY);
+            goto restore;
+        }
+        copy(g_buf, g_hdr + 0xD0, 4);
+        clear(g_buf + 4, 0x58);
+        copy(g_buf + 0x5C, g_hdr + 0x140, 0x10);
+        copy(g_buf + 0x6C, g_hdr + 0x12C, 0x14);
+        copy(g_buf + 0x6C, g_buf2 + 0x40, 0x10);
+        copy(g_buf + 0x80, g_buf2, 0x30);
+        copy(g_buf + 0xB0, g_buf2 + 0x30, 0x10);
+        copy(g_buf + 0xC0, g_hdr + 0xB0, 0x10);
+        copy(g_buf + 0xD0, g_hdr, 0x80);
+    } else if (type == 5 || type == 7 || type == 10) {
+        copy(g_buf + 0x14, g_hdr + 0x80, 0x30);
+        copy(g_buf + 0x44, g_hdr + 0xC0, 0x10);
+        copy(g_buf + 0x54, g_hdr + 0x12C, 0x10);
+        for (i = 0; i < 0x50; i++) {
+            if (secureId != NULL)
+                g_buf[0x14 + i] ^= secureId[i & 0xF];
+            g_buf[0x14 + i] ^= seed[i & 0xF];
+        }
+        status = kirkDecrypt(g_buf, 0x50, keyId, poll);
+        if (status != 0) {
+            ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_KEY, MESGLED_ERROR_DECRYPT_KEY);
+            goto restore;
+        }
+        copy(g_buf2, g_buf, 0x50);
+        copy(g_buf, g_hdr + 0xD0, 4);
+        clear(g_buf + 4, 0x58);
+        if (type == 7)
+            copy(g_buf + 0x3C, g_hdr + 0x10C, 0x20);
+        copy(g_buf + 0x5C, g_hdr + 0x140, 0x10);
+        copy(g_buf + 0x6C, g_hdr + 0x12C, 0x14);
+        copy(g_buf + 0x6C, g_buf2 + 0x40, 0x10);
+        copy(g_buf + 0x80, g_buf2, 0x30);
+        copy(g_buf + 0xB0, g_buf2 + 0x30, 0x10);
+        copy(g_buf + 0xC0, g_hdr + 0xB0, 0x10);
+        copy(g_buf + 0xD0, g_hdr, 0x80);
+        if (type == 10)
+            clear(g_buf + 0x34, 0x28);
+    } else if (type == 2 || type == 4 || type == 6 || type == 9) {
+        copy(g_buf, g_hdr + 0xD0, 0x5C);
+        copy(g_buf + 0x5C, g_hdr + 0x140, 0x10);
+        copy(g_buf + 0x6C, g_hdr + 0x12C, 0x14);
+        copy(g_buf + 0x80, g_hdr + 0x80, 0x30);
+        copy(g_buf + 0xB0, g_hdr + 0xC0, 0x10);
+        copy(g_buf + 0xC0, g_hdr + 0xB0, 0x10);
+        copy(g_buf + 0xD0, g_hdr, 0x80);
+        if (type == 9)
+            clear(g_buf + 0x34, 0x28);
+    } else {
+        copy(g_buf, g_hdr + 0xD0, 0x80);
+        copy(g_buf + 0x80, g_hdr + 0x80, 0x50);
+        copy(g_buf + 0xD0, g_hdr, 0x80);
+    }
+
+    /* Decrypt the part of the header holding its hash. */
+    if (type == 1) {
+        copy(g_buf2 + sizeof(KirkAESHeader), g_buf + 0x10, 0xA0);
+        status = kirkDecrypt(g_buf2, 0xA0, keyId, poll);
+        if (status != 0) {
+            ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_HEADER, MESGLED_ERROR_DECRYPT_HEADER);
+            goto restore;
+        }
+        copy(g_buf + 0x10, g_buf2, 0xA0);
+    } else if (newType) {
+        copy(g_buf2 + sizeof(KirkAESHeader), g_buf + 0x5C, 0x60);
+        if (type == 3 || type == 5 || type == 7 || type == 10) {
+            for (i = 0; i < 0x60; i++)
+                g_buf2[sizeof(KirkAESHeader) + i] ^= seed[i & 0xF];
+        }
+        status = kirkDecrypt(g_buf2, 0x60, keyId, poll);
+        if (status != 0) {
+            ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_HEADER, MESGLED_ERROR_DECRYPT_HEADER);
+            goto restore;
+        }
+        copy(g_buf + 0x5C, g_buf2, 0x60);
+    }
+
+    /* Hash the header and compare it with the hash it holds. */
+    if (newType) {
+        copy(g_buf2, g_buf + 0x6C, KIRK_SHA1_DIGEST_LEN);
+        if (type == 4) {
+            for (i = 0x68; i-- > 0;)
+                g_buf[0x18 + i] = g_buf[0x04 + i];
+        } else {
+            copy(g_buf + 0x70, g_buf + 0x5C, 0x10);
+            if (type == 6 || type == 7) {
+                copy(g_sig2, g_buf + 0x3C, 0x20);
+                copy(g_buf + 0x50, g_sig2, 0x20);
+                clear(g_buf + 0x18, 0x38);
+            } else
+                clear(g_buf + 0x18, 0x58);
+            if (decFlag == 0x80)
+                g_buf[0x18] = 0x80;
+        }
+        g_kirkBuf = g_buf;
+        copy(g_buf + 4, g_buf, 4);
+        ((KirkSHA1Hdr *)g_buf)->dataSize = PSP_HEADER_SIZE - 4;
+        copy(g_buf + 8, g_key, 0x10);
+    } else {
+        copy(g_buf2, g_buf + 4, KIRK_SHA1_DIGEST_LEN);
+        g_kirkBuf = g_buf;
+        ((KirkSHA1Hdr *)g_buf)->dataSize = PSP_HEADER_SIZE - 4;
+        copy(g_buf + 4, g_key, 0x14);
+    }
+    status = kirkCmd(g_buf, PSP_HEADER_SIZE, g_buf, PSP_HEADER_SIZE, KIRK_CMD_HASH_GEN_SHA1, poll);
+    if (status != 0) {
+        ret = kirkError(status, MESGLED_ERROR_KIRK_HASH, MESGLED_ERROR_HASH);
+        goto restore;
+    }
+    if (cmpSigned(g_buf, g_buf2, KIRK_SHA1_DIGEST_LEN) != 0) {
+        ret = MESGLED_ERROR_HASH_MISMATCH;
+        goto restore;
+    }
+
+    /* Decrypt the KIRK command 1 header of the file into psp + 0x40. */
+    if (newType) {
+        for (i = 0; i < 0x40; i++)
+            g_buf[0x80 + i] ^= g_key[0x10 + i];
+        status = kirkDecrypt(g_buf + 0x6C, 0x40, keyId, poll);
+        if (status != 0) {
+            ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_HEADER, MESGLED_ERROR_DECRYPT_HEADER);
+            goto restore;
+        }
+        for (i = 0; i < 0x40; i++)
+            psp[0x40 + i] = g_buf[0x6C + i] ^ g_key[0x50 + i];
+        if (type == 6 || type == 7) {
+            copy(psp + 0x80, g_sig2, 0x20);
+            clear(psp + 0xA0, 0x10);
+            psp[0xA4] = 1;
+            psp[0xA0] = 1;
+        } else {
+            clear(psp + 0x80, 0x30);
+            psp[0xA0] = 1;
+        }
+        copy(psp + 0xB0, g_buf + 0xC0, 0x10);
+        clear(psp + 0xC0, 0x10);
+        copy(psp + 0xD0, g_buf + 0xD0, 0x80);
+    } else {
+        for (i = 0; i < 0x70; i++)
+            g_buf[0x40 + i] ^= g_key[0x14 + i];
+        status = kirkDecrypt(g_buf + 0x2C, 0x70, keyId, poll);
+        if (status != 0) {
+            ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_HEADER, MESGLED_ERROR_DECRYPT_HEADER);
+            goto restore;
+        }
+        for (i = 0; i < 0x70; i++)
+            psp[0x40 + i] = g_buf[0x2C + i] ^ g_key[0x20 + i];
+        copy(psp + 0xB0, g_buf + 0xB0, 0xA0);
+        if (type == 8 && psp[0xA4] != 1) {
+            ret = MESGLED_ERROR_KIRK_DECRYPT_BODY;
+            goto restore;
+        }
+    }
+
+    if (decFlag == 0x80) {
+        if (psp[0x590] != 0) {
+            ret = MESGLED_ERROR_HASH_MISMATCH;
+            goto restore;
+        }
+        psp[0x590] = 0x80;
+    }
+
+    /* Decrypt the body. */
+    status = kirkCmd(psp, pspSize, psp + 0x40, pspSize - 0x40, 1, poll);
+    if (status != 0) {
+        if (decFlag == 0x80)
+            psp[0x590] &= 0x7F;
+        ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_BODY, MESGLED_ERROR_DECRYPT_BODY);
+        goto restore;
+    }
+    if (*pNewSize < PSP_HEADER_SIZE) {
+        for (i = 0; i < PSP_HEADER_SIZE - *pNewSize; i++)
+            psp[*pNewSize + i] = 0;
+    }
+    ret = 0;
+    goto end;
+
+restore:
+    copy(psp, g_hdr, PSP_HEADER_SIZE);
+    *pNewSize = 0;
 
 end:
-    // 0860
-    for (u32 i = 0; i < 144; i++) {
-        g_9038[i] = 0;
-    }
-    // 0880
-    for (u32 i = 0; i < 336; i++) {
-        g_9100[i] = 0;
-    }
-    // 08A0
-    for (u32 i = 0; i < 180; i++) {
-        g_9280[i] = 0;
-    }
-    // 08C0
-    for (u32 i = 0; i < 336; i++) {
-        g_8EE8[i] = 0;
-    }
-    return retVal;
+    clear(g_key, 0x90);
+    clear(g_buf, PSP_HEADER_SIZE);
+    clear(g_buf2, 0xB4);
+    clear(g_hdr, PSP_HEADER_SIZE);
+    return ret;
 }
 
-#if 0
-sub_000019D8(...) // at 0x000019D8
+/*
+ * Re-encrypt the header of the type 3 file psp with the KIRK command 2, so that it can be decrypted by a type 3
+ * decryption (sceUtilsGetLoadModuleRLength or SLength) of the same tag. Used by sceUtilsPrepareGetLoadModuleR/SLength.
+ */
+/* Subroutine sub_000019D8 - Address 0x000019D8 */
+static s32 prepareType3(const u8 *tag, const u8 *seed, u8 *psp, u32 pspSize, s32 unused, const u8 *blacklist,
+    u32 blacklistSize, const char *secureId)
 {
-    sp = sp - 32;
-    *(s32*)(sp + 0) = s0;
-    s0 = a2;
-    t5 = a0;
-    *(s32*)(sp + 16) = s4;
-    a2 = t2;
-    s4 = a1;
-    *(s32*)(sp + 8) = s2;
-    a1 = t1;
-    s2 = t3;
-    *(s32*)(sp + 20) = ra;
-    t4 = -201;
-    *(s32*)(sp + 12) = s3;
-    *(s32*)(sp + 4) = s1;
-    if (s0 == 0)
-        goto loc_00001C44;
-    v0 = (u32)a3 < (u32)352;
-    t4 = -202;
-    if (v0 != 0)
-        goto loc_00001C44;
-    v0 = s0 & 0x3F;
-    t4 = -203;
-    if (v0 != 0)
-        goto loc_00001C44;
-    v0 = 0x220000;
-    v1 = (s0 >> 27) & 0x0000001F;
-    v0 = v0 | 0x202;
-    v0 = (s32)v0 >> v1;
-    v0 = v0 & 0x1;
-    t4 = -204;
-    if (v0 == 0)
-        goto loc_00001C44;
-    t1 = 0x10000; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = 0;
-    t0 = t1 - 28952; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
+    s32 status;
+    s32 ret;
+    u32 i;
 
-loc_00001A54:
-    v0 = s0 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a3 + t0;
-    a3 = a3 + 1;
-    v0 = (u32)a3 < (u32)336;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00001A54;
-    s3 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t0 = s3 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = 0;
+    (void)unused;
+    ret = checkPspBuffer(psp, pspSize);
+    if (ret != 0)
+        goto end;
 
-loc_00001A7C:
-    v0 = s0 + a3;
-    a0 = *(u8*)(v0 + 236);
-    v1 = t0 + a3;
-    a3 = a3 + 1;
-    v0 = (u32)a3 < (u32)64;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00001A7C;
-    t0 = t0 + 64;
-    a0 = 0;
-
-loc_00001AA0:
-    v1 = t0 + a0;
-    a0 = a0 + 1;
-    v0 = (u32)a0 < (u32)80;
-    *(s8*)(v1 + 0) = 0;
-    if (v0 != 0)
-        goto loc_00001AA0;
-    t0 = t0 + 32;
-    v0 = 2;
-    *(s8*)(t0 + 0) = v0;
-    t0 = t0 + 16;
-    v0 = 80;
-    *(s8*)(t0 + 0) = v0;
-    a3 = 0;
-    t0 = t0 + 32;
-
-loc_00001AD4:
-    v0 = s0 + a3;
-    a0 = *(u8*)(v0 + 128);
-    v1 = t0 + a3;
-    a3 = a3 + 1;
-    v0 = (u32)a3 < (u32)48;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00001AD4;
-    t0 = t0 + 48;
-    a3 = 0;
-
-loc_00001AF8:
-    v0 = s0 + a3;
-    a0 = *(u8*)(v0 + 192);
-    v1 = t0 + a3;
-    a3 = a3 + 1;
-    v0 = (u32)a3 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00001AF8;
-    t0 = t0 + 16;
-    a3 = 0;
-
-loc_00001B1C:
-    v0 = s0 + a3;
-    a0 = *(u8*)(v0 + 300);
-    v1 = t0 + a3;
-    a3 = a3 + 1;
-    v0 = (u32)a3 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00001B1C;
-    v0 = 0x10000; // Data ref 0x00008FB8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = t5;
-    v0 = v0 - 28744; // Data ref 0x00008FB8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t4 = 0;
-    a3 = 0;
-    t3 = *(s8*)(a0 + 0);
-
-loc_00001B50:
-    t0 = *(s8*)(v0 + 0);
-    a3 = a3 + 1;
-    v1 = (s32)a3 < (s32)4;
-    a0 = a0 + 1;
-    v0 = v0 + 1;
-    if (t3 != t0)
-        goto loc_00001DB4;
-    if (v1 != 0)
-    {
-        t3 = *(s8*)(a0 + 0);
-        goto loc_00001B50;
+    copy(g_hdr, psp, PSP_HEADER_SIZE);
+    copy(g_buf, psp + 0xEC, 0x40);
+    clear(g_buf + 0x40, 0x50);
+    g_buf[0x60] = 2;
+    g_buf[0x70] = 0x50;
+    copy(g_buf + 0x90, psp + 0x80, 0x30);
+    copy(g_buf + 0xC0, psp + 0xC0, 0x10);
+    copy(g_buf + 0xD0, psp + 0x12C, 0x10);
+    if (cmpSigned(tag, g_hdr + 0xD0, 4) != 0) {
+        ret = MESGLED_ERROR_UNKNOWN_TAG;
+        goto end;
+    }
+    for (i = 0; i < 0x18; i++) {
+        if (g_hdr[0xD4 + i] != 0) {
+            ret = MESGLED_ERROR_HASH_MISMATCH;
+            goto end;
+        }
+    }
+    if (blacklist != NULL && blacklistSize != 0 && isBlacklisted(g_hdr, blacklist, blacklistSize) == 1) {
+        ret = MESGLED_ERROR_BLACKLISTED;
+        goto end;
     }
 
-loc_00001B70:
-    v0 = 0x10000; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = v0 - 28952; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = 0;
-    if (t4 != 0)
-        goto loc_00001DAC;
-    v0 = a3 + a0;
+    for (i = 0; i < 0x50; i++) {
+        if (secureId != NULL)
+            g_buf[0x90 + i] ^= secureId[i & 0xF];
+        g_buf[0x90 + i] ^= seed[i & 0xF];
+    }
+    status = sceUtilsBufferCopyWithRange(g_buf, PSP_HEADER_SIZE, g_buf, PSP_HEADER_SIZE, 2);
+    if (status != 0) {
+        ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_BODY, MESGLED_ERROR_DECRYPT_BODY);
+        goto end;
+    }
+    for (i = 0; i < 0x50; i++) {
+        if (secureId != NULL)
+            g_buf[0x90 + i] ^= secureId[i & 0xF];
+        g_buf[0x90 + i] ^= seed[i & 0xF];
+    }
+    copy(psp + 0xEC, g_buf, 0x40);
+    copy(psp + 0x80, g_buf + 0x90, 0x30);
+    copy(psp + 0xC0, g_buf + 0xC0, 0x10);
+    copy(psp + 0x12C, g_buf + 0xD0, 0x10);
+    ret = 0;
 
-loc_00001B84:
-    v1 = *(u8*)(v0 + 212);
-    a3 = a3 + 1;
-    v0 = (s32)a3 < (s32)24;
-    t4 = -302;
-    if (v1 != 0)
-        goto loc_00001C44;
-    cond = (v0 != 0);
-    v0 = a3 + a0;
-    if (cond)
-        goto loc_00001B84;
-    v0 = (u32)0 < (u32)a1;
-    v1 = (u32)0 < (u32)a2;
-    v0 = v0 & v1;
-    if (v0 != 0)
-        goto loc_00001D90;
-
-loc_00001BB4:
-    v0 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t1 = v0 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = 0;
-
-loc_00001BC0:
-    s1 = s3 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t0 = a3 + s1;
-    a2 = a3 + t1;
-    a1 = a3 & 0xF;
-    if (s2 == 0)
-        goto loc_00001BE8;
-    v0 = s2 + a1;
-    v1 = *(u8*)(a2 + 144);
-    a0 = *(u8*)(v0 + 0);
-    asm("xor        $v1, $v1, $a0");
-    *(s8*)(a2 + 144) = v1;
-
-loc_00001BE8:
-    a0 = s4 + a1;
-    v1 = *(u8*)(t0 + 144);
-    v0 = *(u8*)(a0 + 0);
-    a3 = a3 + 1;
-    a1 = (s32)a3 < (s32)80;
-    asm("xor        $v1, $v1, $v0");
-    *(s8*)(t0 + 144) = v1;
-    if (a1 != 0)
-        goto loc_00001BC0;
-    a0 = s1;
-    a1 = 336;
-    a2 = s1;
-    a3 = 336;
-    t0 = 2; // Data ref 0x00791AFD
-    v0, v1 = sceUtilsBufferCopyWithRange(...);
-    a2 = s1;
-    if (v0 == 0)
-        goto loc_00001CA8;
-    t4 = -303;
-    if ((s32)v0 < 0)
-        goto loc_00001C44;
-    a0 = v0 ^ 0xC;
-    v0 = -107;
-    v1 = -304;
-    t4 = v0;
-    if (a0 != 0)
-        t4 = v1;
-
-loc_00001C44:
-    v0 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-
-loc_00001C48:
-    a2 = v0 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00001C50:
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)336;
-    *(s8*)(v1 + 0) = 0;
-    if (v0 != 0)
-        goto loc_00001C50;
-    v0 = 0x10000; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 28952; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00001C70:
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)336;
-    *(s8*)(v1 + 0) = 0;
-    if (v0 != 0)
-        goto loc_00001C70;
-    ra = *(s32*)(sp + 20);
-    s4 = *(s32*)(sp + 16);
-    s3 = *(s32*)(sp + 12);
-    s2 = *(s32*)(sp + 8);
-    s1 = *(s32*)(sp + 4);
-    s0 = *(s32*)(sp + 0);
-    v0 = t4;
-    sp = sp + 32;
-    return (v1 << 32) | v0;
-
-loc_00001CA8:
-    a3 = 0;
-
-loc_00001CAC:
-    t2 = s3 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t1 = a3 + t2;
-    t0 = a3 + a2;
-    a1 = a3 & 0xF;
-    if (s2 == 0)
-        goto loc_00001CD4;
-    v0 = s2 + a1;
-    v1 = *(u8*)(t0 + 144);
-    a0 = *(u8*)(v0 + 0);
-    asm("xor        $v1, $v1, $a0");
-    *(s8*)(t0 + 144) = v1;
-
-loc_00001CD4:
-    a0 = s4 + a1;
-    v1 = *(u8*)(t1 + 144);
-    v0 = *(u8*)(a0 + 0);
-    a3 = a3 + 1;
-    a1 = (s32)a3 < (s32)80;
-    asm("xor        $v1, $v1, $v0");
-    *(s8*)(t1 + 144) = v1;
-    if (a1 != 0)
-        goto loc_00001CAC;
-    t0 = t2;
-    a1 = 0;
-
-loc_00001CFC:
-    v0 = t0 + a1;
-    a0 = *(u8*)(v0 + 0);
-    v1 = s0 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)64;
-    *(s8*)(v1 + 236) = a0;
-    if (v0 != 0)
-        goto loc_00001CFC;
-    v0 = 0x10000; // Data ref 0x00009190 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t0 = v0 - 28272; // Data ref 0x00009190 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00001D24:
-    v0 = t0 + a1;
-    a0 = *(u8*)(v0 + 0);
-    v1 = s0 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)48;
-    *(s8*)(v1 + 128) = a0;
-    if (v0 != 0)
-        goto loc_00001D24;
-    t0 = t0 + 48;
-    a1 = 0;
-
-loc_00001D48:
-    v0 = t0 + a1;
-    a0 = *(u8*)(v0 + 0);
-    v1 = s0 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 192) = a0;
-    if (v0 != 0)
-        goto loc_00001D48;
-    t0 = t0 + 16;
-    a1 = 0;
-
-loc_00001D6C:
-    v0 = t0 + a1;
-    a0 = *(u8*)(v0 + 0);
-    v1 = s0 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 300) = a0;
-    if (v0 != 0)
-        goto loc_00001D6C;
-    t4 = 0;
-    goto loc_00001C44;
-
-loc_00001D90:
-    a0 = t1 - 28952; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0, v1 = sub_0000006C(...);
-    v1 = 1;
-    t4 = -305;
-    if (v0 != v1)
-        goto loc_00001BB4;
-    v0 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    goto loc_00001C48;
-
-loc_00001DAC:
-    t4 = -301;
-    goto loc_00001C44;
-
-loc_00001DB4:
-    t4 = t3 - t0;
-    goto loc_00001B70;
+end:
+    clear(g_buf, PSP_HEADER_SIZE);
+    clear(g_hdr, PSP_HEADER_SIZE);
+    return ret;
 }
-#endif
 
-int module_start() // at 0x00001DBC
+/* Subroutine module_start - Address 0x00001DBC */
+s32 module_start(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
-    g_8DFC = 0;
-    SceUID id1 = sceKernelCreateSema("SceUtils4096" /* 0x72D8 */, 0, 1, 1, NULL);
-    g_93F0 = id1;
-    if (id1 <= 0) {
-        return 1;
+    g_keyState = 0;
+    g_sema = sceKernelCreateSema("SceUtils4096", 0, 1, 1, NULL);
+    if (g_sema <= 0)
+        return SCE_KERNEL_NO_RESIDENT;
+    g_semaPrng = sceKernelCreateSema("SceUtils5120", 0, 1, 1, NULL);
+    if (g_semaPrng <= 0) {
+        sceKernelDeleteSema(g_sema);
+        return SCE_KERNEL_NO_RESIDENT;
     }
-    SceUID id2 = sceKernelCreateSema("SceUtils5120" /* 0x72E8 */, 0, 1, 1, NULL);
-    g_93F4 = id2;
-    if (id2 <= 0) {
-        // 1E40
-        sceKernelDeleteSema(g_93F0);
-        return 1;
+    return SCE_KERNEL_RESIDENT;
+}
+
+/* Give back to sceUtilsGetLoadModuleILength and YLength the tags and keys sceResmgr_driver_8E6C62C8 replaced. */
+static inline void restoreKeys(void)
+{
+    if (g_keyState == 1) {
+        copy(g_8D40, g_savedTagI, 4);
+        copy(g_8D44, g_savedKeyI, 16);
+        copy(g_8D7C, g_savedTagY, 4);
+        copy(g_8D80, g_savedKeyY, 16);
+    } else if (g_keyState == 3) {
+        copy(g_8D54, g_savedTagI, 4);
+        copy(g_8D58, g_savedKeyI, 16);
+        copy(g_8D90, g_savedTagY, 4);
+        copy(g_8D94, g_savedKeyY, 16);
+    } else if (g_keyState == 4) {
+        copy(g_8D68, g_savedTagI, 4);
+        copy(g_8D6C, g_savedKeyI, 16);
+        copy(g_8DA4, g_savedTagY, 4);
+        copy(g_8DA8, g_savedKeyY, 16);
+    } else
+        return;
+    g_keyState = 2;
+}
+
+/* Subroutine sceUtilsGetLoadModuleCLength - Address 0x00001E50 */
+s32 sceUtilsGetLoadModuleCLength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_7F40, g_7F44, 0x5A, psp, pspSize, pNewSize, 0, g_bl8E10, 0, 9, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_7398, g_739C, 0x45, psp, pspSize, pNewSize, 0, g_742C, 0xB10, 8, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleCLengthByPolling - Address 0x00001F6C */
+s32 sceUtilsGetLoadModuleCLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_7F40, g_7F44, 0x5A, psp, pspSize, pNewSize, 1, g_bl8E10, 0, 9, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_7398, g_739C, 0x45, psp, pspSize, pNewSize, 1, g_742C, 0xB10, 8, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleDLength - Address 0x00002084 */
+s32 sceUtilsGetLoadModuleDLength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8160, g_8164, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E40, 0, 9, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8148, g_814C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E3C, 0, 6, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8100, g_8104, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E30, 0, 6, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8130, g_8134, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E38, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8118, g_811C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E34, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_80E8, g_80EC, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E2C, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_80D0, g_80D4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E28, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_80B8, g_80BC, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E24, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_80A0, g_80A4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E20, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8088, g_808C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E1C, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_7FF0, g_7FF4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E18, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_7F58, g_7F5C, 0x46, psp, pspSize, pNewSize, 0, g_bl8E14, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleDLengthByPolling - Address 0x00002488 */
+s32 sceUtilsGetLoadModuleDLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8160, g_8164, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E40, 0, 9, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8148, g_814C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E3C, 0, 6, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8100, g_8104, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E30, 0, 6, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8130, g_8134, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E38, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8118, g_811C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E34, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_80E8, g_80EC, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E2C, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_80D0, g_80D4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E28, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_80B8, g_80BC, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E24, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_80A0, g_80A4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E20, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8088, g_808C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E1C, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_7FF0, g_7FF4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E18, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_7F58, g_7F5C, 0x46, psp, pspSize, pNewSize, 1, g_bl8E14, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceResmapPrepare - Address 0x00002888 */
+s32 sceResmapPrepare(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8178, g_817C, 0x47, psp, pspSize, pNewSize, 0, g_bl8E44, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceResmapPrepareByPolling - Address 0x00002940 */
+s32 sceResmapPrepareByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8178, g_817C, 0x47, psp, pspSize, pNewSize, 1, g_bl8E44, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceDbmanSelect - Address 0x000029F4 */
+s32 sceDbmanSelect(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8210, g_8214, 0x48, psp, pspSize, pNewSize, 0, g_bl8E48, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceDbmanSelectByPolling - Address 0x00002AAC */
+s32 sceDbmanSelectByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8210, g_8214, 0x48, psp, pspSize, pNewSize, 1, g_bl8E48, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceNwman_driver_9555D68D - Address 0x00002B60 */
+s32 sceNwman_driver_9555D68D(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8340, g_8344, 0x49, psp, pspSize, pNewSize, 0, g_bl8E50, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_82A8, g_82AC, 0x49, psp, pspSize, pNewSize, 0, g_bl8E4C, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceResmgr_driver_9DC14891 - Address 0x00002C74 */
+s32 sceResmgr_driver_9DC14891(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 oldK1;
+    s32 ret;
+
+    oldK1 = pspShiftK1();
+    ret = MESGLED_ERROR_ILLEGAL_ADDR;
+    if (pspK1DynBufOk(psp, pspSize) && pspK1StaBufOk(pNewSize, 4)) {
+        ret = MESGLED_ERROR_WAIT_SEMA;
+        if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+            ret = decryptPsp(g_8358, g_835C, 0x5C, psp, pspSize, pNewSize, 0, g_bl8E54, 0, 9, NULL, NULL);
+            if (sceKernelSignalSema(g_sema, 1) != 0)
+                ret = MESGLED_ERROR_SIGNAL_SEMA;
+        }
+    }
+    pspSetK1(oldK1);
+    return ret;
+}
+
+/* The errors scePauth gives to the user: the internal error codes are not exported. */
+static inline s32 pauthError(s32 ret)
+{
+    if (ret < -299)
+        return SCE_ERROR_INVALID_FORMAT;
+    if (ret < -199)
+        return SCE_ERROR_INVALID_ARGUMENT;
+    if (ret < 0)
+        return SCE_ERROR_BUSY;
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleILength - Address 0x00002D7C */
+s32 sceUtilsGetLoadModuleILength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        return MESGLED_ERROR_WAIT_SEMA;
+    ret = decryptPsp(g_8D68, g_8D6C, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DE8, 0, 9, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8D54, g_8D58, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DE4, 0, 6, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8D40, g_8D44, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DE0, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7208, g_720C, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DDC, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_71F0, g_71F4, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DD8, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_71D8, g_71DC, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DD4, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_71C0, g_71C4, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DD0, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_71A8, g_71AC, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DCC, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7110, g_7114, 0x5D, psp, pspSize, pNewSize, 0, g_bl8DC8, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7078, g_707C, 0x4B, psp, pspSize, pNewSize, 0, g_bl8DC4, 0, 0, NULL, NULL);
+    restoreKeys();
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleILengthByPolling - Address 0x0000336C */
+s32 sceUtilsGetLoadModuleILengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        return MESGLED_ERROR_WAIT_SEMA;
+    ret = decryptPsp(g_8D68, g_8D6C, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DE8, 0, 9, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8D54, g_8D58, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DE4, 0, 6, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8D40, g_8D44, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DE0, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7208, g_720C, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DDC, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_71F0, g_71F4, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DD8, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_71D8, g_71DC, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DD4, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_71C0, g_71C4, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DD0, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_71A8, g_71AC, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DCC, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7110, g_7114, 0x5D, psp, pspSize, pNewSize, 1, g_bl8DC8, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7078, g_707C, 0x4B, psp, pspSize, pNewSize, 1, g_bl8DC4, 0, 0, NULL, NULL);
+    restoreKeys();
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleJLength - Address 0x00003958 */
+s32 sceUtilsGetLoadModuleJLength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_84E8, g_84EC, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E6C, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_84D0, g_84D4, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E68, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_84B8, g_84BC, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E64, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_84A0, g_84A4, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E60, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8408, g_840C, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E5C, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8370, g_8374, 0x4C, psp, pspSize, pNewSize, 0, g_bl8E58, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleJLengthByPolling - Address 0x00003BA4 */
+s32 sceUtilsGetLoadModuleJLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_84E8, g_84EC, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E6C, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_84D0, g_84D4, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E68, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_84B8, g_84BC, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E64, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_84A0, g_84A4, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E60, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8408, g_840C, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E5C, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8370, g_8374, 0x4C, psp, pspSize, pNewSize, 1, g_bl8E58, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleKLength - Address 0x00003DEC */
+s32 sceUtilsGetLoadModuleKLength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8500, g_8504, 0x4D, psp, pspSize, pNewSize, 0, g_bl8E70, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleKLengthByPolling - Address 0x00003EA4 */
+s32 sceUtilsGetLoadModuleKLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8500, g_8504, 0x4D, psp, pspSize, pNewSize, 1, g_bl8E70, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleLLength - Address 0x00003F58 */
+s32 sceUtilsGetLoadModuleLLength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8598, g_859C, 0x4E, psp, pspSize, pNewSize, 0, g_862C, 0x90, 8, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleLLengthByPolling - Address 0x00004018 */
+s32 sceUtilsGetLoadModuleLLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8598, g_859C, 0x4E, psp, pspSize, pNewSize, 1, g_862C, 0x90, 8, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleMLength - Address 0x000040D4 */
+s32 sceUtilsGetLoadModuleMLength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8838, g_883C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E88, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8820, g_8824, 0x60, psp, pspSize, pNewSize, 0, g_bl8E84, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8808, g_880C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E80, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_87F0, g_87F4, 0x60, psp, pspSize, pNewSize, 0, g_bl8E7C, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8758, g_875C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E78, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_86C0, g_86C4, 0x4F, psp, pspSize, pNewSize, 0, g_bl8E74, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleMLengthByPolling - Address 0x00004324 */
+s32 sceUtilsGetLoadModuleMLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8838, g_883C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E88, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8820, g_8824, 0x60, psp, pspSize, pNewSize, 1, g_bl8E84, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8808, g_880C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E80, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_87F0, g_87F4, 0x60, psp, pspSize, pNewSize, 1, g_bl8E7C, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8758, g_875C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E78, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_86C0, g_86C4, 0x4F, psp, pspSize, pNewSize, 1, g_bl8E74, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleNLength - Address 0x00004570 */
+s32 sceUtilsGetLoadModuleNLength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_89C8, g_89CC, 0x61, psp, pspSize, pNewSize, 0, g_bl8EA0, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_89B0, g_89B4, 0x61, psp, pspSize, pNewSize, 0, g_bl8E9C, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8998, g_899C, 0x61, psp, pspSize, pNewSize, 0, g_bl8E98, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8980, g_8984, 0x61, psp, pspSize, pNewSize, 0, g_bl8E94, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_88E8, g_88EC, 0x61, psp, pspSize, pNewSize, 0, g_bl8E90, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8850, g_8854, 0x50, psp, pspSize, pNewSize, 0, g_bl8E8C, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleNLengthByPolling - Address 0x000047C0 */
+s32 sceUtilsGetLoadModuleNLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_89C8, g_89CC, 0x61, psp, pspSize, pNewSize, 1, g_bl8EA0, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_89B0, g_89B4, 0x61, psp, pspSize, pNewSize, 1, g_bl8E9C, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8998, g_899C, 0x61, psp, pspSize, pNewSize, 1, g_bl8E98, 0, 4, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8980, g_8984, 0x61, psp, pspSize, pNewSize, 1, g_bl8E94, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_88E8, g_88EC, 0x61, psp, pspSize, pNewSize, 1, g_bl8E90, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8850, g_8854, 0x50, psp, pspSize, pNewSize, 1, g_bl8E8C, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceMesgd_driver_102DC8AF - Address 0x00004A0C */
+s32 sceMesgd_driver_102DC8AF(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8A78, g_8A7C, 0x51, psp, pspSize, pNewSize, 0, g_bl8EA8, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_89E0, g_89E4, 0x51, psp, pspSize, pNewSize, 0, g_bl8EA4, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceMesgd_driver_ADD0CB66 - Address 0x00004B20 */
+s32 sceMesgd_driver_ADD0CB66(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8A78, g_8A7C, 0x51, psp, pspSize, pNewSize, 1, g_bl8EA8, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_89E0, g_89E4, 0x51, psp, pspSize, pNewSize, 1, g_bl8EA4, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceWmd_driver_7A0E484C - Address 0x00004C30 */
+s32 sceWmd_driver_7A0E484C(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8C08, g_8C0C, 0x52, psp, pspSize, pNewSize, 0, g_bl8EC0, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8BF0, g_8BF4, 0x52, psp, pspSize, pNewSize, 0, g_bl8EBC, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8BD8, g_8BDC, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB8, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8BC0, g_8BC4, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB4, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8B28, g_8B2C, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB0, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8A90, g_8A94, 0x52, psp, pspSize, pNewSize, 0, g_bl8EAC, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceWmd_driver_B7CE9041 - Address 0x00004E7C */
+s32 sceWmd_driver_B7CE9041(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8C08, g_8C0C, 0x52, psp, pspSize, pNewSize, 1, g_bl8EC0, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8BF0, g_8BF4, 0x52, psp, pspSize, pNewSize, 1, g_bl8EBC, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8BD8, g_8BDC, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB8, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8BC0, g_8BC4, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB4, 0, 2, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8B28, g_8B2C, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB0, 0, 1, NULL, NULL);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8A90, g_8A94, 0x52, psp, pspSize, pNewSize, 1, g_bl8EAC, 0, 0, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleRLength - Address 0x000050C4 */
+s32 sceUtilsGetLoadModuleRLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8C48, g_8C4C, 0x65, psp, pspSize, pNewSize, 0, g_bl8EC8, 0, 3, g_8C5C, secureId);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8C20, g_8C24, 0x65, psp, pspSize, pNewSize, 0, g_bl8EC4, 0, 3, g_8C34, secureId);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsPrepareGetLoadModuleRLength - Address 0x000051FC */
+s32 sceUtilsPrepareGetLoadModuleRLength(u8 *psp, u32 pspSize, const char *secureId)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = prepareType3(g_8C48, g_8C5C, psp, pspSize, 0, g_bl8EC8, 0, secureId);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = prepareType3(g_8C20, g_8C34, psp, pspSize, 0, g_bl8EC4, 0, secureId);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleSLength - Address 0x000052EC */
+s32 sceUtilsGetLoadModuleSLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8C98, g_8C9C, 0x66, psp, pspSize, pNewSize, 0, g_bl8ED0, 0, 3, g_8CAC, secureId);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = decryptPsp(g_8C70, g_8C74, 0x66, psp, pspSize, pNewSize, 0, g_bl8ECC, 0, 3, g_8C84, secureId);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsPrepareGetLoadModuleSLength - Address 0x00005424 */
+s32 sceUtilsPrepareGetLoadModuleSLength(u8 *psp, u32 pspSize, const char *secureId)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = prepareType3(g_8C98, g_8CAC, psp, pspSize, 0, g_bl8ED0, 0, secureId);
+        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+            ret = prepareType3(g_8C70, g_8C84, psp, pspSize, 0, g_bl8ECC, 0, secureId);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleTLength - Address 0x00005514 */
+s32 sceUtilsGetLoadModuleTLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8CC0, g_8CC4, 0x65, psp, pspSize, pNewSize, 0, g_bl8ED4, 0, 5, g_8CD4, secureId);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleULength - Address 0x000055E4 */
+s32 sceUtilsGetLoadModuleULength(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8CE8, g_8CEC, 0x66, psp, pspSize, pNewSize, 0, g_bl8ED8, 0, 5, g_8CFC, secureId);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleVLength - Address 0x000056B4 */
+s32 sceUtilsGetLoadModuleVLength(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8D10, g_8D14, 0x67, psp, pspSize, pNewSize, 0, g_bl8EDC, 0, 2, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleVLengthByPolling - Address 0x00005770 */
+s32 sceUtilsGetLoadModuleVLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelPollSema(g_sema, 1) == 0) {
+        ret = decryptPsp(g_8D10, g_8D14, 0x67, psp, pspSize, pNewSize, 1, g_bl8EDC, 0, 2, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine sceUtilsGetLoadModuleWLength - Address 0x00005828 */
+s32 sceUtilsGetLoadModuleWLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+{
+    s32 ret;
+
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_72F8, g_72FC, 0x6A, psp, pspSize, pNewSize, 0, g_bl8E00, 0, 5, g_730C, secureId);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+    return ret;
+}
+
+/* Subroutine scePauth_driver_F7AA47F6 - Address 0x000058F8 */
+s32 scePauth_driver_F7AA47F6(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+{
+    s32 oldK1;
+    s32 ret;
+
+    oldK1 = pspShiftK1();
+    ret = MESGLED_ERROR_ILLEGAL_ADDR;
+    if (pspK1DynBufOk(psp, pspSize) && pspK1StaBufOk(pNewSize, 4) && pspK1StaBufOk(secureId, 0x10)) {
+        ret = MESGLED_ERROR_WAIT_SEMA;
+        if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+            ret = decryptPsp(g_7348, g_734C, 0x47, psp, pspSize, pNewSize, 0, g_bl8E08, 0, 5, g_735C, secureId);
+            if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+                ret = decryptPsp(g_7320, g_7324, 0x47, psp, pspSize, pNewSize, 0, g_bl8E04, 0, 5, g_7334, secureId);
+            if (sceKernelSignalSema(g_sema, 1) != 0)
+                ret = MESGLED_ERROR_SIGNAL_SEMA;
+        }
+    }
+    pspSetK1(oldK1);
+    return pauthError(ret);
+}
+
+/* Subroutine scePauth_driver_98B83B5D - Address 0x00005ABC */
+s32 scePauth_driver_98B83B5D(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+{
+    s32 oldK1;
+    s32 ret;
+
+    oldK1 = pspShiftK1();
+    ret = MESGLED_ERROR_ILLEGAL_ADDR;
+    if (pspK1DynBufOk(psp, pspSize) && pspK1StaBufOk(pNewSize, 4) && pspK1StaBufOk(secureId, 0x10)) {
+        ret = MESGLED_ERROR_WAIT_SEMA;
+        if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+            ret = decryptPsp(g_7370, g_7374, 0x47, psp, pspSize, pNewSize, 0, g_bl8E0C, 0, 5, g_7384, secureId);
+            if (sceKernelSignalSema(g_sema, 1) != 0)
+                ret = MESGLED_ERROR_SIGNAL_SEMA;
+        }
+    }
+    pspSetK1(oldK1);
+    return pauthError(ret);
+}
+
+/* Subroutine sceUtilsGetLoadModuleYLength - Address 0x00005C18 */
+s32 sceUtilsGetLoadModuleYLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+{
+    s32 ret;
+
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        return MESGLED_ERROR_WAIT_SEMA;
+    ret = decryptPsp(g_8DA4, g_8DA8, 0x48, psp, pspSize, pNewSize, 0, g_bl8DF8, 0, 10, g_727C, secureId);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8D90, g_8D94, 0x48, psp, pspSize, pNewSize, 0, g_bl8DF4, 0, 7, g_7268, secureId);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8D7C, g_8D80, 0x48, psp, pspSize, pNewSize, 0, g_bl8DF0, 0, 5, g_7254, secureId);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_722C, g_7230, 0x48, psp, pspSize, pNewSize, 0, g_bl8DEC, 0, 5, g_7240, secureId);
+    restoreKeys();
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+    return ret;
+}
+
+/* Subroutine sceDbsvrGetData - Address 0x00006080 */
+s32 sceDbsvrGetData(u8 out[20])
+{
+    s32 status;
+    s32 ret;
+
+    if (sceKernelWaitSema(g_semaPrng, 1, NULL) != 0)
+        return MESGLED_ERROR_WAIT_SEMA;
+    status = sceUtilsBufferCopyWithRange(g_prng, KIRK_PRN_LEN, NULL, 0, KIRK_CMD_PRN_GEN);
+    if (status == 0) {
+        copy(out, g_prng, KIRK_PRN_LEN);
+        ret = 0;
+    } else
+        ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_KEY, MESGLED_ERROR_DECRYPT_KEY);
+    if (sceKernelSignalSema(g_semaPrng, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+    return ret;
+}
+
+/* Subroutine sub_00006158 - Address 0x00006158 */
+static s32 compare(const u8 *a, const u8 *b, u32 size)
+{
+    u32 i;
+
+    for (i = 0; i < size; i++) {
+        if (a[i] != b[i])
+            return a[i] - b[i];
     }
     return 0;
 }
 
-#if 0
-sceMesgLed_driver_5C3A61FE(...) // at 0x00001E50
+/* Subroutine sceUtilsGetModuleExpireTick - Address 0x00006194 */
+s32 sceUtilsGetModuleExpireTick(u8 *psp, u32 pspSize, u64 *expireTick)
 {
-    sp = sp - 48;
-    *(s32*)(sp + 32) = s4;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 36) = ra;
-    s0 = -108; // Data ref 0x078B1AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x00000; // Data ref 0x00007F40 ... 0x380290F0 0x966B4AF9 0x0AEE3F79 0x7E8DC804
-    a1 = 0x00000; // Data ref 0x00007F44 ... 0x966B4AF9 0x0AEE3F79 0x7E8DC804 0xCF3A385F
-    a0 = a0 + 32576; // Data ref 0x00007F40 ... 0x380290F0 0x966B4AF9 0x0AEE3F79 0x7E8DC804
-    a1 = a1 + 32580; // Data ref 0x00007F44 ... 0x966B4AF9 0x0AEE3F79 0x7E8DC804 0xCF3A385F
-    a2 = 90;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    if (v0 != 0)
-        goto loc_00001F24;
-    v0 = 0x10000; // Data ref 0x00008E10 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29168); // Data ref 0x00008E10 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 9;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    a0 = 0x00000; // Data ref 0x00007398 ... 0x02000000 0xB32F8172 0xBD3D5A39 0x74108A38
-    a1 = 0x00000; // Data ref 0x0000739C ... 0xB32F8172 0xBD3D5A39 0x74108A38 0xDFB15596
-    t3 = 0x00000; // Data ref 0x0000742C ... 0x3EF1638C 0x67817D08 0x8412BCC7 0xEAF2BAF8
-    v0 = -301;
-    a0 = a0 + 29592; // Data ref 0x00007398 ... 0x02000000 0xB32F8172 0xBD3D5A39 0x74108A38
-    a1 = a1 + 29596; // Data ref 0x0000739C ... 0xB32F8172 0xBD3D5A39 0x74108A38 0xDFB15596
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t3 = t3 + 29740; // Data ref 0x0000742C ... 0x3EF1638C 0x67817D08 0x8412BCC7 0xEAF2BAF8
-    a2 = 69;
-    t2 = 0;
-    if (s0 == v0)
-        goto loc_00001F48;
+    s32 ret;
 
-loc_00001F10:
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00001F24:
-    v0 = s0;
-    ra = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00001F48:
-    v0 = 2832;
-    v1 = 8;
-    *(s32*)(sp + 0) = v0;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00001F10;
+    ret = checkPspBuffer(psp, pspSize);
+    if (ret != 0)
+        return ret;
+    /* Only the files of these two tags (of sceUtilsGetLoadModuleMLength and NLength) can expire. */
+    if (compare(g_8808, psp + 0xD0, 4) != 0 && compare(g_8998, psp + 0xD0, 4) != 0)
+        return SCE_ERROR_NOT_SUPPORTED;
+    if (cmpSigned(g_noExpireTick, psp + 0xE4, 8) == 0)
+        return SCE_ERROR_NOT_SUPPORTED;
+    copy((u8 *)expireTick, psp + 0xE4, 8);
+    return 0;
 }
 
-sceMesgLed_driver_3783B0AD(...) // at 0x00001F6C
+/* Subroutine sceResmgr_driver_8E6C62C8 - Address 0x000062BC */
+s32 sceResmgr_driver_8E6C62C8(void *data)
 {
-    sp = sp - 48;
-    *(s32*)(sp + 32) = s4;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    a1 = 1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 36) = ra;
-    s0 = -108; // Data ref 0x07C41AF9
-    v0, v1 = sceKernelPollSema(...);
-    a0 = 0x00000; // Data ref 0x00007F40 ... 0x380290F0 0x966B4AF9 0x0AEE3F79 0x7E8DC804
-    a1 = 0x00000; // Data ref 0x00007F44 ... 0x966B4AF9 0x0AEE3F79 0x7E8DC804 0xCF3A385F
-    a0 = a0 + 32576; // Data ref 0x00007F40 ... 0x380290F0 0x966B4AF9 0x0AEE3F79 0x7E8DC804
-    a1 = a1 + 32580; // Data ref 0x00007F44 ... 0x966B4AF9 0x0AEE3F79 0x7E8DC804 0xCF3A385F
-    a2 = 90;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    if (v0 != 0)
-        goto loc_0000203C;
-    v0 = 0x10000; // Data ref 0x00008E10 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29168); // Data ref 0x00008E10 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 9;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    a0 = 0x00000; // Data ref 0x00007398 ... 0x02000000 0xB32F8172 0xBD3D5A39 0x74108A38
-    a1 = 0x00000; // Data ref 0x0000739C ... 0xB32F8172 0xBD3D5A39 0x74108A38 0xDFB15596
-    t3 = 0x00000; // Data ref 0x0000742C ... 0x3EF1638C 0x67817D08 0x8412BCC7 0xEAF2BAF8
-    v0 = -301;
-    a0 = a0 + 29592; // Data ref 0x00007398 ... 0x02000000 0xB32F8172 0xBD3D5A39 0x74108A38
-    a1 = a1 + 29596; // Data ref 0x0000739C ... 0xB32F8172 0xBD3D5A39 0x74108A38 0xDFB15596
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t3 = t3 + 29740; // Data ref 0x0000742C ... 0x3EF1638C 0x67817D08 0x8412BCC7 0xEAF2BAF8
-    a2 = 69;
-    t2 = 1;
-    if (s0 == v0)
-        goto loc_00002060;
+    s32 oldK1;
+    s32 status;
+    s32 ret;
+    u32 i;
 
-loc_00002028:
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_0000203C:
-    v0 = s0;
-    ra = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00002060:
-    v0 = 2832;
-    v1 = 8;
-    *(s32*)(sp + 0) = v0;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00002028;
-}
-
-sceMesgLed_driver_2CB700EC(...) // at 0x00002084
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4; // Data ref 0x080A1AF7
-    v0, v1 = sceKernelWaitSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_0000213C;
-    v0 = 0x10000; // Data ref 0x00008E40 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29120); // Data ref 0x00008E40 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008160 ... 0x457B90F0 0x476176BA 0x72A8558B 0x6D791589
-    a1 = 0x10000; // Data ref 0x00008164 ... 0x476176BA 0x72A8558B 0x6D791589 0x0E782FD7
-    v0 = 9;
-    a0 = a0 - 32416; // Data ref 0x00008160 ... 0x457B90F0 0x476176BA 0x72A8558B 0x6D791589
-    a1 = a1 - 32412; // Data ref 0x00008164 ... 0x476176BA 0x72A8558B 0x6D791589 0x0E782FD7
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    s4 = -301;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s4)
-        goto loc_00002164;
-
-loc_00002124:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_0000213C:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00002164:
-    v0 = 0x10000; // Data ref 0x00008E3C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29124); // Data ref 0x00008E3C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008148 ... 0x457B8AF0 0x1560EC47 0xE0E32C12 0x316F224A
-    a1 = 0x10000; // Data ref 0x0000814C ... 0x1560EC47 0xE0E32C12 0x316F224A 0x3E97FA9F
-    a0 = a0 - 32440; // Data ref 0x00008148 ... 0x457B8AF0 0x1560EC47 0xE0E32C12 0x316F224A
-    a1 = a1 - 32436; // Data ref 0x0000814C ... 0x1560EC47 0xE0E32C12 0x316F224A 0x3E97FA9F
-    s5 = 6;
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E30 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29136); // Data ref 0x00008E30 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008100 ... 0x457B80F0 0x021835D4 0xA0FB6829 0xEDA5A96A
-    a1 = 0x10000; // Data ref 0x00008104 ... 0x021835D4 0xA0FB6829 0xEDA5A96A 0x9D2EFD78
-    a0 = a0 - 32512; // Data ref 0x00008100 ... 0x457B80F0 0x021835D4 0xA0FB6829 0xEDA5A96A
-    a1 = a1 - 32508; // Data ref 0x00008104 ... 0x021835D4 0xA0FB6829 0xEDA5A96A 0x9D2EFD78
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E38 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29128); // Data ref 0x00008E38 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008130 ... 0x457B0CF0 0xB1BA34AC 0x6FAE8D97 0xD6B1E8BA
-    a1 = 0x10000; // Data ref 0x00008134 ... 0xB1BA34AC 0x6FAE8D97 0xD6B1E8BA 0xA2F1DFDF
-    a0 = a0 - 32464; // Data ref 0x00008130 ... 0x457B0CF0 0xB1BA34AC 0x6FAE8D97 0xD6B1E8BA
-    a1 = a1 - 32460; // Data ref 0x00008134 ... 0xB1BA34AC 0x6FAE8D97 0xD6B1E8BA 0xA2F1DFDF
-    s5 = 2;
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E34 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29132); // Data ref 0x00008E34 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008118 ... 0x457B0BF0 0x2772947B 0x3B54CC4C 0x3746DFAE
-    a1 = 0x10000; // Data ref 0x0000811C ... 0x2772947B 0x3B54CC4C 0x3746DFAE 0x874D01AC
-    a0 = a0 - 32488; // Data ref 0x00008118 ... 0x457B0BF0 0x2772947B 0x3B54CC4C 0x3746DFAE
-    a1 = a1 - 32484; // Data ref 0x0000811C ... 0x2772947B 0x3B54CC4C 0x3746DFAE 0x874D01AC
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E2C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29140); // Data ref 0x00008E2C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000080E8 ... 0x457B0AF0 0x062FBEE8 0xB92A05B1 0xE3031818
-    a1 = 0x10000; // Data ref 0x000080EC ... 0x062FBEE8 0xB92A05B1 0xE3031818 0x267D64EB
-    a0 = a0 - 32536; // Data ref 0x000080E8 ... 0x457B0AF0 0x062FBEE8 0xB92A05B1 0xE3031818
-    a1 = a1 - 32532; // Data ref 0x000080EC ... 0x062FBEE8 0xB92A05B1 0xE3031818 0x267D64EB
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E28 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29144); // Data ref 0x00008E28 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000080D0 ... 0x457B08F0 0xAB8F60A4 0x65A5DEAB 0xD13A435D
-    a1 = 0x10000; // Data ref 0x000080D4 ... 0xAB8F60A4 0x65A5DEAB 0xD13A435D 0xEAFFC35E
-    a0 = a0 - 32560; // Data ref 0x000080D0 ... 0x457B08F0 0xAB8F60A4 0x65A5DEAB 0xD13A435D
-    a1 = a1 - 32556; // Data ref 0x000080D4 ... 0xAB8F60A4 0x65A5DEAB 0xD13A435D 0xEAFFC35E
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E24 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29148); // Data ref 0x00008E24 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000080B8 ... 0x457B06F0 0x26630715 0x3469E2DB 0x932A0856
-    a1 = 0x10000; // Data ref 0x000080BC ... 0x26630715 0x3469E2DB 0x932A0856 0xB28A4B4E
-    a0 = a0 - 32584; // Data ref 0x000080B8 ... 0x457B06F0 0x26630715 0x3469E2DB 0x932A0856
-    a1 = a1 - 32580; // Data ref 0x000080BC ... 0x26630715 0x3469E2DB 0x932A0856 0xB28A4B4E
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E20 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29152); // Data ref 0x00008E20 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000080A0 ... 0x457B05F0 0x9BC69B40 0x7F84FBA9 0x36D22172
-    a1 = 0x10000; // Data ref 0x000080A4 ... 0x9BC69B40 0x7F84FBA9 0x36D22172 0x74095596
-    a0 = a0 - 32608; // Data ref 0x000080A0 ... 0x457B05F0 0x9BC69B40 0x7F84FBA9 0x36D22172
-    a1 = a1 - 32604; // Data ref 0x000080A4 ... 0x9BC69B40 0x7F84FBA9 0x36D22172 0x74095596
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E1C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29156); // Data ref 0x00008E1C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008088 ... 0x76202403 0x7C6EACF3 0xE7230A04 0x24D8330D
-    a1 = 0x10000; // Data ref 0x0000808C ... 0x7C6EACF3 0xE7230A04 0x24D8330D 0x4A2B3973
-    a0 = a0 - 32632; // Data ref 0x00008088 ... 0x76202403 0x7C6EACF3 0xE7230A04 0x24D8330D
-    a1 = a1 - 32628; // Data ref 0x0000808C ... 0x7C6EACF3 0xE7230A04 0x24D8330D 0x4A2B3973
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E18 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29160); // Data ref 0x00008E18 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007FF0 ... 0x3ACE4DCE 0x00AE662F 0xEE660201 0x0C58C6A7
-    a1 = 0x00000; // Data ref 0x00007FF4 ... 0x00AE662F 0xEE660201 0x0C58C6A7 0x88B21201
-    v0 = 1;
-    a0 = a0 + 32752; // Data ref 0x00007FF0 ... 0x3ACE4DCE 0x00AE662F 0xEE660201 0x0C58C6A7
-    a1 = a1 + 32756; // Data ref 0x00007FF4 ... 0x00AE662F 0xEE660201 0x0C58C6A7 0x88B21201
-    a2 = 91;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002124;
-    v0 = 0x10000; // Data ref 0x00008E14 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29164); // Data ref 0x00008E14 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007F58 ... 0x03000000 0x013B4E22 0x2C3FC8DE 0x9E070025
-    a1 = 0x00000; // Data ref 0x00007F5C ... 0x013B4E22 0x2C3FC8DE 0x9E070025 0xCBBC4816
-    a0 = a0 + 32600; // Data ref 0x00007F58 ... 0x03000000 0x013B4E22 0x2C3FC8DE 0x9E070025
-    a1 = a1 + 32604; // Data ref 0x00007F5C ... 0x013B4E22 0x2C3FC8DE 0x9E070025 0xCBBC4816
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    a2 = 70;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00002124;
-}
-
-sceMesgLed_driver_308D37FF(...) // at 0x00002488
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    a1 = 1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4; // Data ref 0x08491AF9
-    v0, v1 = sceKernelPollSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_0000253C;
-    v0 = 0x10000; // Data ref 0x00008E40 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29120); // Data ref 0x00008E40 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008160 ... 0x457B90F0 0x476176BA 0x72A8558B 0x6D791589
-    a1 = 0x10000; // Data ref 0x00008164 ... 0x476176BA 0x72A8558B 0x6D791589 0x0E782FD7
-    v0 = 9;
-    a0 = a0 - 32416; // Data ref 0x00008160 ... 0x457B90F0 0x476176BA 0x72A8558B 0x6D791589
-    a1 = a1 - 32412; // Data ref 0x00008164 ... 0x476176BA 0x72A8558B 0x6D791589 0x0E782FD7
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    s4 = -301;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s4)
-        goto loc_00002564;
-
-loc_00002524:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_0000253C:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00002564:
-    v0 = 0x10000; // Data ref 0x00008E3C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29124); // Data ref 0x00008E3C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008148 ... 0x457B8AF0 0x1560EC47 0xE0E32C12 0x316F224A
-    a1 = 0x10000; // Data ref 0x0000814C ... 0x1560EC47 0xE0E32C12 0x316F224A 0x3E97FA9F
-    a0 = a0 - 32440; // Data ref 0x00008148 ... 0x457B8AF0 0x1560EC47 0xE0E32C12 0x316F224A
-    a1 = a1 - 32436; // Data ref 0x0000814C ... 0x1560EC47 0xE0E32C12 0x316F224A 0x3E97FA9F
-    s5 = 6;
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E30 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29136); // Data ref 0x00008E30 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008100 ... 0x457B80F0 0x021835D4 0xA0FB6829 0xEDA5A96A
-    a1 = 0x10000; // Data ref 0x00008104 ... 0x021835D4 0xA0FB6829 0xEDA5A96A 0x9D2EFD78
-    a0 = a0 - 32512; // Data ref 0x00008100 ... 0x457B80F0 0x021835D4 0xA0FB6829 0xEDA5A96A
-    a1 = a1 - 32508; // Data ref 0x00008104 ... 0x021835D4 0xA0FB6829 0xEDA5A96A 0x9D2EFD78
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E38 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29128); // Data ref 0x00008E38 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008130 ... 0x457B0CF0 0xB1BA34AC 0x6FAE8D97 0xD6B1E8BA
-    a1 = 0x10000; // Data ref 0x00008134 ... 0xB1BA34AC 0x6FAE8D97 0xD6B1E8BA 0xA2F1DFDF
-    a0 = a0 - 32464; // Data ref 0x00008130 ... 0x457B0CF0 0xB1BA34AC 0x6FAE8D97 0xD6B1E8BA
-    a1 = a1 - 32460; // Data ref 0x00008134 ... 0xB1BA34AC 0x6FAE8D97 0xD6B1E8BA 0xA2F1DFDF
-    s5 = 2;
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E34 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29132); // Data ref 0x00008E34 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008118 ... 0x457B0BF0 0x2772947B 0x3B54CC4C 0x3746DFAE
-    a1 = 0x10000; // Data ref 0x0000811C ... 0x2772947B 0x3B54CC4C 0x3746DFAE 0x874D01AC
-    a0 = a0 - 32488; // Data ref 0x00008118 ... 0x457B0BF0 0x2772947B 0x3B54CC4C 0x3746DFAE
-    a1 = a1 - 32484; // Data ref 0x0000811C ... 0x2772947B 0x3B54CC4C 0x3746DFAE 0x874D01AC
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E2C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29140); // Data ref 0x00008E2C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000080E8 ... 0x457B0AF0 0x062FBEE8 0xB92A05B1 0xE3031818
-    a1 = 0x10000; // Data ref 0x000080EC ... 0x062FBEE8 0xB92A05B1 0xE3031818 0x267D64EB
-    a0 = a0 - 32536; // Data ref 0x000080E8 ... 0x457B0AF0 0x062FBEE8 0xB92A05B1 0xE3031818
-    a1 = a1 - 32532; // Data ref 0x000080EC ... 0x062FBEE8 0xB92A05B1 0xE3031818 0x267D64EB
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E28 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29144); // Data ref 0x00008E28 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000080D0 ... 0x457B08F0 0xAB8F60A4 0x65A5DEAB 0xD13A435D
-    a1 = 0x10000; // Data ref 0x000080D4 ... 0xAB8F60A4 0x65A5DEAB 0xD13A435D 0xEAFFC35E
-    a0 = a0 - 32560; // Data ref 0x000080D0 ... 0x457B08F0 0xAB8F60A4 0x65A5DEAB 0xD13A435D
-    a1 = a1 - 32556; // Data ref 0x000080D4 ... 0xAB8F60A4 0x65A5DEAB 0xD13A435D 0xEAFFC35E
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E24 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29148); // Data ref 0x00008E24 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000080B8 ... 0x457B06F0 0x26630715 0x3469E2DB 0x932A0856
-    a1 = 0x10000; // Data ref 0x000080BC ... 0x26630715 0x3469E2DB 0x932A0856 0xB28A4B4E
-    a0 = a0 - 32584; // Data ref 0x000080B8 ... 0x457B06F0 0x26630715 0x3469E2DB 0x932A0856
-    a1 = a1 - 32580; // Data ref 0x000080BC ... 0x26630715 0x3469E2DB 0x932A0856 0xB28A4B4E
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E20 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29152); // Data ref 0x00008E20 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000080A0 ... 0x457B05F0 0x9BC69B40 0x7F84FBA9 0x36D22172
-    a1 = 0x10000; // Data ref 0x000080A4 ... 0x9BC69B40 0x7F84FBA9 0x36D22172 0x74095596
-    a0 = a0 - 32608; // Data ref 0x000080A0 ... 0x457B05F0 0x9BC69B40 0x7F84FBA9 0x36D22172
-    a1 = a1 - 32604; // Data ref 0x000080A4 ... 0x9BC69B40 0x7F84FBA9 0x36D22172 0x74095596
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E1C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29156); // Data ref 0x00008E1C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008088 ... 0x76202403 0x7C6EACF3 0xE7230A04 0x24D8330D
-    a1 = 0x10000; // Data ref 0x0000808C ... 0x7C6EACF3 0xE7230A04 0x24D8330D 0x4A2B3973
-    a0 = a0 - 32632; // Data ref 0x00008088 ... 0x76202403 0x7C6EACF3 0xE7230A04 0x24D8330D
-    a1 = a1 - 32628; // Data ref 0x0000808C ... 0x7C6EACF3 0xE7230A04 0x24D8330D 0x4A2B3973
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = s5;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E18 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29160); // Data ref 0x00008E18 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007FF0 ... 0x3ACE4DCE 0x00AE662F 0xEE660201 0x0C58C6A7
-    a1 = 0x00000; // Data ref 0x00007FF4 ... 0x00AE662F 0xEE660201 0x0C58C6A7 0x88B21201
-    v0 = 1;
-    a0 = a0 + 32752; // Data ref 0x00007FF0 ... 0x3ACE4DCE 0x00AE662F 0xEE660201 0x0C58C6A7
-    a1 = a1 + 32756; // Data ref 0x00007FF4 ... 0x00AE662F 0xEE660201 0x0C58C6A7 0x88B21201
-    a2 = 91;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002524;
-    v0 = 0x10000; // Data ref 0x00008E14 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29164); // Data ref 0x00008E14 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007F58 ... 0x03000000 0x013B4E22 0x2C3FC8DE 0x9E070025
-    a1 = 0x00000; // Data ref 0x00007F5C ... 0x013B4E22 0x2C3FC8DE 0x9E070025 0xCBBC4816
-    a0 = a0 + 32600; // Data ref 0x00007F58 ... 0x03000000 0x013B4E22 0x2C3FC8DE 0x9E070025
-    a1 = a1 + 32604; // Data ref 0x00007F5C ... 0x013B4E22 0x2C3FC8DE 0x9E070025 0xCBBC4816
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    a2 = 70;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00002524;
-}
-
-sceResmap_driver_E5659590(...) // at 0x00002888
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    *(s32*)(sp + 32) = ra;
-    a1 = 1; // Data ref 0x09491AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008178 ... 0x04000000 0x418EA0A3 0xC9BCE082 0xC57F229D
-    a1 = 0x10000; // Data ref 0x0000817C ... 0x418EA0A3 0xC9BCE082 0xC57F229D 0xBE9C3C9C
-    t0 = s0;
-    a0 = a0 - 32392; // Data ref 0x00008178 ... 0x04000000 0x418EA0A3 0xC9BCE082 0xC57F229D
-    a1 = a1 - 32388; // Data ref 0x0000817C ... 0x418EA0A3 0xC9BCE082 0xC57F229D 0xBE9C3C9C
-    a3 = s2;
-    t1 = s1;
-    a2 = 71;
-    t2 = 0;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00002920;
-    v0 = 0x10000; // Data ref 0x00008E44 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29116); // Data ref 0x00008E44 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00002920:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceResmap_driver_4434E59F(...) // at 0x00002940
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 32) = ra;
-    s0 = a2;
-    v0, v1 = sceKernelPollSema(...);
-    a0 = 0x10000; // Data ref 0x00008178 ... 0x04000000 0x418EA0A3 0xC9BCE082 0xC57F229D
-    a1 = 0x10000; // Data ref 0x0000817C ... 0x418EA0A3 0xC9BCE082 0xC57F229D 0xBE9C3C9C
-    t1 = s0;
-    a0 = a0 - 32392; // Data ref 0x00008178 ... 0x04000000 0x418EA0A3 0xC9BCE082 0xC57F229D
-    a1 = a1 - 32388; // Data ref 0x0000817C ... 0x418EA0A3 0xC9BCE082 0xC57F229D 0xBE9C3C9C
-    a3 = s2;
-    t0 = s1;
-    a2 = 71;
-    t2 = 1;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_000029D4;
-    v0 = 0x10000; // Data ref 0x00008E44 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29116); // Data ref 0x00008E44 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_000029D4:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceDbman_driver_B2B8C3F9(...) // at 0x000029F4
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    *(s32*)(sp + 32) = ra;
-    a1 = 1;
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008210 ... 0x05000000 0xDD5E43F3 0x41CA413A 0x56BD22C6
-    a1 = 0x10000; // Data ref 0x00008214 ... 0xDD5E43F3 0x41CA413A 0x56BD22C6 0xB31842A5
-    t0 = s0;
-    a0 = a0 - 32240; // Data ref 0x00008210 ... 0x05000000 0xDD5E43F3 0x41CA413A 0x56BD22C6
-    a1 = a1 - 32236; // Data ref 0x00008214 ... 0xDD5E43F3 0x41CA413A 0x56BD22C6 0xB31842A5
-    a3 = s2;
-    t1 = s1;
-    a2 = 72;
-    t2 = 0;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00002A8C;
-    v0 = 0x10000; // Data ref 0x00008E48 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29112); // Data ref 0x00008E48 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00002A8C:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceDbman_driver_34B53D46(...) // at 0x00002AAC
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 32) = ra;
-    s0 = a2;
-    v0, v1 = sceKernelPollSema(...);
-    a0 = 0x10000; // Data ref 0x00008210 ... 0x05000000 0xDD5E43F3 0x41CA413A 0x56BD22C6
-    a1 = 0x10000; // Data ref 0x00008214 ... 0xDD5E43F3 0x41CA413A 0x56BD22C6 0xB31842A5
-    t1 = s0;
-    a0 = a0 - 32240; // Data ref 0x00008210 ... 0x05000000 0xDD5E43F3 0x41CA413A 0x56BD22C6
-    a1 = a1 - 32236; // Data ref 0x00008214 ... 0xDD5E43F3 0x41CA413A 0x56BD22C6 0xB31842A5
-    a3 = s2;
-    t0 = s1;
-    a2 = 72;
-    t2 = 1;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00002B40;
-    v0 = 0x10000; // Data ref 0x00008E48 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29112); // Data ref 0x00008E48 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00002B40:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-#endif
-
-int sceNwman_driver_9555D68D(void *pOut, int cbIn, void *cbOut) // at 0x00002B60
-{
-    if (sceKernelWaitSema(g_93F0, 1, NULL) != 0)
-        return -108;
-    int ret = sub_00E0(g_8340, g_8344, 0x49, pOut, cbIn, cbOut, 0, g_8E50, 0, 2, 0, 0);
-    if (ret == -301) {
-        // 2C50
-        ret = sub_00E0(g_82A8, g_82AC, 0x49, pOut, cbIn, cbOut, 0, g_8E4C, 0, 0, 0, 0);
+    oldK1 = pspShiftK1();
+    if (!pspK1StaBufOk(data, 0x78)) {
+        pspSetK1(oldK1);
+        return MESGLED_ERROR_ILLEGAL_ADDR;
     }
-    // 2C18
-    if (sceKernelSignalSema(g_93F0, 1) != 0)
-        return -109;
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0) {
+        pspSetK1(oldK1);
+        return MESGLED_ERROR_WAIT_SEMA;
+    }
+
+    ret = MESGLED_ERROR_KIRK_HASH;
+    if (g_keyState != 0)
+        goto end;
+
+    copy(g_hdr, data, 0x78);
+
+    /* Hash the block with the secret g_7290. */
+    g_kirkBuf = g_buf;
+    copy(g_buf + 4, g_hdr, 0x40);
+    ((KirkSHA1Hdr *)g_buf)->dataSize = 0x50;
+    copy(g_buf + 0x44, g_7290, 0x10);
+    status = sceUtilsBufferCopyWithRange(g_buf, 0x54, g_buf, 0x54, KIRK_CMD_HASH_GEN_SHA1);
+    if (status != 0) {
+        ret = kirkError(status, MESGLED_ERROR_KIRK_HASH, MESGLED_ERROR_HASH);
+        goto end;
+    }
+
+    /* Compare it with the decrypted hash of the block. */
+    copy(g_buf2, g_buf, KIRK_SHA1_DIGEST_LEN);
+    copy(g_buf + sizeof(KirkAESHeader), g_hdr + 0x40, 0x10);
+    status = kirkDecrypt(g_buf, 0x10, 0x56, 0);
+    if (status != 0) {
+        ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_HEADER, MESGLED_ERROR_DECRYPT_HEADER);
+        goto end;
+    }
+    if (cmpSigned(g_buf, g_buf2, 0x10) != 0) {
+        ret = MESGLED_ERROR_HASH_MISMATCH;
+        goto end;
+    }
+
+    /* Check the signature of the hash. */
+    copy(g_buf, g_72B0, KIRK_ECDSA_PUBLIC_KEY_LEN);
+    copy(g_buf + 0x28, g_buf2, KIRK_SHA1_DIGEST_LEN);
+    copy(g_buf + 0x3C, g_hdr + 0x50, KIRK_ECDSA_SIG_LEN);
+    status = sceUtilsBufferCopyWithRange(NULL, 0, g_buf, 100, KIRK_CMD_SIG_VER_ECDSA);
+    ret = MESGLED_ERROR_KIRK_DECRYPT_BODY;
+    if (status != 0)
+        goto end;
+
+    /* Decrypt the tags and keys. */
+    copy(g_buf + sizeof(KirkAESHeader), g_hdr + 0x10, 0x30);
+    for (i = 0; i < 0x30; i++)
+        g_buf[sizeof(KirkAESHeader) + i] ^= g_72A0[i & 0xF];
+    status = kirkDecrypt(g_buf, 0x30, 0x56, 0);
+    if (status != 0) {
+        ret = kirkError(status, MESGLED_ERROR_KIRK_DECRYPT_HEADER, MESGLED_ERROR_DECRYPT_HEADER);
+        goto end;
+    }
+    for (i = 0; i < 0x30; i++)
+        g_buf[i] ^= g_72A0[i & 0xF];
+
+    /* Its tag says which pair of ILength and YLength it replaces. */
+    if ((s8)g_buf[0] == -0x10 && g_buf[1] > 0x8F) {
+        g_keyState = 4;
+        copy(g_savedTagI, g_8D68, 4);
+        copy(g_savedKeyI, g_8D6C, 16);
+        copy(g_savedTagY, g_8DA4, 4);
+        copy(g_savedKeyY, g_8DA8, 16);
+        copy(g_8D68, g_buf, 4);
+        copy(g_8D6C, g_buf + 4, 16);
+        copy(g_8DA4, g_buf + 0x14, 4);
+        copy(g_8DA8, g_buf + 0x18, 16);
+    } else if ((s8)g_buf[0] == -0x10 && (s8)g_buf[1] < 0) {
+        g_keyState = 3;
+        copy(g_savedTagI, g_8D54, 4);
+        copy(g_savedKeyI, g_8D58, 16);
+        copy(g_savedTagY, g_8D90, 4);
+        copy(g_savedKeyY, g_8D94, 16);
+        copy(g_8D54, g_buf, 4);
+        copy(g_8D58, g_buf + 4, 16);
+        copy(g_8D90, g_buf + 0x14, 4);
+        copy(g_8D94, g_buf + 0x18, 16);
+    } else {
+        g_keyState = 1;
+        copy(g_savedTagI, g_8D40, 4);
+        copy(g_savedKeyI, g_8D44, 16);
+        copy(g_savedTagY, g_8D7C, 4);
+        copy(g_savedKeyY, g_8D80, 16);
+        copy(g_8D40, g_buf, 4);
+        copy(g_8D44, g_buf + 4, 16);
+        copy(g_8D7C, g_buf + 0x14, 4);
+        copy(g_8D80, g_buf + 0x18, 16);
+    }
+    ret = 0;
+
+end:
+    clear(g_buf2, 0x10);
+    clear(g_buf, PSP_HEADER_SIZE);
+    clear(g_hdr, PSP_HEADER_SIZE);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+    pspSetK1(oldK1);
     return ret;
 }
-
-#if 0
-sceResmgr_driver_9DC14891(...) // at 0x00002C74 - Aliases: sceResmgr_9DC14891
-{
-    v0 = a0 + a1;
-    sp = sp - 48;
-    v0 = v0 | a0;
-    *(s32*)(sp + 20) = s1;
-    v0 = v0 | a1;
-    s1 = a0;
-    v1 = a2 + 4;
-    a0 = k1 << 11;
-    v1 = v1 | a2;
-    v0 = a0 & v0;
-    *(s32*)(sp + 32) = s4;
-    v1 = v1 & a0;
-    s4 = -110;
-    *(s32*)(sp + 28) = s3;
-    s3 = k1;
-    k1 = a0;
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    *(s32*)(sp + 16) = s0;
-    s0 = a2;
-    *(s32*)(sp + 40) = ra;
-    *(s32*)(sp + 36) = s5;
-    if ((s32)v0 < 0)
-        goto loc_00002CE0;
-    s5 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    a2 = 0;
-    if ((s32)v1 >= 0)
-        goto loc_00002D0C;
-
-loc_00002CE0:
-    v0 = s4;
-    k1 = s3;
-    ra = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00002D0C:
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s4 = -108; // Data ref 0x0B061AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008358 ... 0x0B2B90F0 0x19DFF739 0x9FEA10D7 0xB13FDB02
-    a1 = 0x10000; // Data ref 0x0000835C ... 0x19DFF739 0x9FEA10D7 0xB13FDB02 0x6B269F10
-    a0 = a0 - 31912; // Data ref 0x00008358 ... 0x0B2B90F0 0x19DFF739 0x9FEA10D7 0xB13FDB02
-    a1 = a1 - 31908; // Data ref 0x0000835C ... 0x19DFF739 0x9FEA10D7 0xB13FDB02 0x6B269F10
-    a3 = s1;
-    t0 = s2;
-    t1 = s0;
-    a2 = 92;
-    t2 = 0;
-    if (v0 != 0)
-        goto loc_00002CE0;
-    v0 = 0x10000; // Data ref 0x00008E54 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29100); // Data ref 0x00008E54 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 9;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s4 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s4 = v1;
-    goto loc_00002CE0;
-}
-
-sceMesgLed_driver_337D0DD3(...) // at 0x00002D7C
-{
-    sp = sp - 48;
-    *(s32*)(sp + 36) = s5;
-    s5 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 40) = s6;
-    *(s32*)(sp + 32) = s4; // Data ref 0x0B381AF7
-    v0, v1 = sceKernelWaitSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_00002E58;
-    v0 = 0x10000; // Data ref 0x00008DE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29208); // Data ref 0x00008DE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a1 = 0x10000; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    v0 = 9;
-    a0 = a0 - 29336; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a1 = a1 - 29332; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    s4 = -301;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s4)
-        goto loc_000030D8;
-
-loc_00002E1C:
-    t0 = 0x10000; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = *(s32*)(t0 - 29188); // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 1;
-    cond = (v1 == v0);
-    v0 = 3;
-    if (cond)
-        goto loc_00003010;
-    cond = (v1 == v0);
-    v0 = 4;
-    if (cond)
-        goto loc_00002F48;
-    cond = (v1 == v0);
-    v0 = 0x10000; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    if (cond)
-        goto loc_00002E80;
-
-loc_00002E40:
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_00002E58:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00002E80:
-    v1 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29336; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a2 = v1 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00002E90:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00002E90;
-    v0 = 0x10000; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    v1 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29332; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    a2 = v1 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00002EC0:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00002EC0;
-    v0 = 0x10000; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    v1 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29276; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    a2 = v1 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00002EF0:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00002EF0;
-    v0 = 0x10000; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    v1 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29272; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    a2 = v1 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00002F20:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00002F20;
-    v0 = 2;
-
-loc_00002F40:
-    *(s32*)(t0 - 29188) = v0; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    goto loc_00002E40;
-
-loc_00002F48:
-    a0 = 0x10000; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    v0 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = a0 - 29356; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a2 = v0 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00002F5C:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00002F5C;
-    a1 = 0x10000; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    v0 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = a1 - 29352; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    a3 = v0 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = 0;
-
-loc_00002F8C:
-    v0 = a2 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a2 = a2 + 1;
-    v0 = (u32)a2 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00002F8C;
-    v0 = 0x10000; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    v1 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29296; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    a2 = v1 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00002FBC:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00002FBC;
-    v0 = 0x10000; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    v1 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29292; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    a2 = v1 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00002FEC:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00002FEC;
-    v0 = 2;
-    goto loc_00002F40;
-
-loc_00003010:
-    a0 = 0x10000; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    v0 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = a0 - 29376; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a2 = v0 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00003024:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00003024;
-    a1 = 0x10000; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    v0 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = a1 - 29372; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    a3 = v0 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = 0;
-
-loc_00003054:
-    v0 = a2 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a2 = a2 + 1;
-    v0 = (u32)a2 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00003054;
-    v0 = 0x10000; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    v1 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29316; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    a2 = v1 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00003084:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00003084;
-    v0 = 0x10000; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    v1 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29312; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    a2 = v1 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000030B4:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000030B4;
-    v0 = 2;
-    goto loc_00002F40;
-
-loc_000030D8:
-    v0 = 0x10000; // Data ref 0x00008DE4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29212); // Data ref 0x00008DE4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a1 = 0x10000; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    v0 = 6;
-    a0 = a0 - 29356; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a1 = a1 - 29352; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0; // Data ref 0x0BD00038
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002E1C;
-    v0 = 0x10000; // Data ref 0x00008DE0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29216); // Data ref 0x00008DE0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a1 = 0x10000; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    a0 = a0 - 29376; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a1 = a1 - 29372; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    s6 = 2;
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002E1C;
-    v0 = 0x10000; // Data ref 0x00008DDC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29220); // Data ref 0x00008DDC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007208 ... 0xD9160BF0 0x37F18383 0xFCBED053 0x5232A78D
-    a1 = 0x00000; // Data ref 0x0000720C ... 0x37F18383 0xFCBED053 0x5232A78D 0xC2C20A46
-    a0 = a0 + 29192; // Data ref 0x00007208 ... 0xD9160BF0 0x37F18383 0xFCBED053 0x5232A78D
-    a1 = a1 + 29196; // Data ref 0x0000720C ... 0x37F18383 0xFCBED053 0x5232A78D 0xC2C20A46
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002E1C;
-    v0 = 0x10000; // Data ref 0x00008DD8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29224); // Data ref 0x00008DD8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x000071F0 ... 0xD9160AF0 0x16ACA910 0x7EC019AE 0x8677603B
-    a1 = 0x00000; // Data ref 0x000071F4 ... 0x16ACA910 0x7EC019AE 0x8677603B 0x63F26F01
-    a0 = a0 + 29168; // Data ref 0x000071F0 ... 0xD9160AF0 0x16ACA910 0x7EC019AE 0x8677603B
-    a1 = a1 + 29172; // Data ref 0x000071F4 ... 0x16ACA910 0x7EC019AE 0x8677603B 0x63F26F01
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002E1C;
-    v0 = 0x10000; // Data ref 0x00008DD4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29228); // Data ref 0x00008DD4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x000071D8 ... 0xD91606F0 0x36E010ED 0xF383FEC4 0xF65E7075
-    a1 = 0x00000; // Data ref 0x000071DC ... 0x36E010ED 0xF383FEC4 0xF65E7075 0xF70540A4
-    a0 = a0 + 29144; // Data ref 0x000071D8 ... 0xD91606F0 0x36E010ED 0xF383FEC4 0xF65E7075
-    a1 = a1 + 29148; // Data ref 0x000071DC ... 0x36E010ED 0xF383FEC4 0xF65E7075 0xF70540A4
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002E1C;
-    v0 = 0x10000; // Data ref 0x00008DD0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29232); // Data ref 0x00008DD0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x000071C0 ... 0xD91605F0 0x8B458CB8 0xB86EE7B6 0x53A65951
-    a1 = 0x00000; // Data ref 0x000071C4 ... 0x8B458CB8 0xB86EE7B6 0x53A65951 0x31865E7C
-    a0 = a0 + 29120; // Data ref 0x000071C0 ... 0xD91605F0 0x8B458CB8 0xB86EE7B6 0x53A65951
-    a1 = a1 + 29124; // Data ref 0x000071C4 ... 0x8B458CB8 0xB86EE7B6 0x53A65951 0x31865E7C
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002E1C;
-    v0 = 0x10000; // Data ref 0x00008DCC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29236); // Data ref 0x00008DCC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x000071A8 ... 0x8004FD03 0xE1F4AEF4 0x9CD2DD86 0xA642C57C
-    a1 = 0x00000; // Data ref 0x000071AC ... 0xE1F4AEF4 0x9CD2DD86 0xA642C57C 0x8883A095
-    a0 = a0 + 29096; // Data ref 0x000071A8 ... 0x8004FD03 0xE1F4AEF4 0x9CD2DD86 0xA642C57C
-    a1 = a1 + 29100; // Data ref 0x000071AC ... 0xE1F4AEF4 0x9CD2DD86 0xA642C57C 0x8883A095
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002E1C;
-    v0 = 0x10000; // Data ref 0x00008DC8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29240); // Data ref 0x00008DC8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007110 ... 0xC0CB167C 0x3927AA8F 0x17A29465 0xF228BF41
-    a1 = 0x00000; // Data ref 0x00007114 ... 0x3927AA8F 0x17A29465 0xF228BF41 0x0F77AA58
-    v0 = 1;
-    a0 = a0 + 28944; // Data ref 0x00007110 ... 0xC0CB167C 0x3927AA8F 0x17A29465 0xF228BF41
-    a1 = a1 + 28948; // Data ref 0x00007114 ... 0x3927AA8F 0x17A29465 0xF228BF41 0x0F77AA58
-    a2 = 93;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00002E1C;
-    v0 = 0x10000; // Data ref 0x00008DC4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29244); // Data ref 0x00008DC4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007078 ... 0x08000000 0x7591165B 0x02C5C544 0xC094766C
-    a1 = 0x00000; // Data ref 0x0000707C ... 0x7591165B 0x02C5C544 0xC094766C 0x9512F155
-    a0 = a0 + 28792; // Data ref 0x00007078 ... 0x08000000 0x7591165B 0x02C5C544 0xC094766C
-    a1 = a1 + 28796; // Data ref 0x0000707C ... 0x7591165B 0x02C5C544 0xC094766C 0x9512F155
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    a2 = 75;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00002E1C;
-}
-
-sceMesgLed_driver_792A6126(...) // at 0x0000336C
-{
-    sp = sp - 48;
-    *(s32*)(sp + 36) = s5;
-    s5 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    a1 = 1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 40) = s6;
-    *(s32*)(sp + 32) = s4; // Data ref 0x0B871AF9
-    v0, v1 = sceKernelPollSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_00003444;
-    v0 = 0x10000; // Data ref 0x00008DE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29208); // Data ref 0x00008DE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a1 = 0x10000; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    v0 = 9;
-    a0 = a0 - 29336; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a1 = a1 - 29332; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    s4 = -301;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s4)
-        goto loc_000036C4;
-
-loc_00003408:
-    t0 = 0x10000; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = *(s32*)(t0 - 29188); // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 1;
-    cond = (v1 == v0);
-    v0 = 3;
-    if (cond)
-        goto loc_000035FC;
-    cond = (v1 == v0);
-    v0 = 4;
-    if (cond)
-        goto loc_00003534;
-    cond = (v1 == v0);
-    v0 = 0x10000; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    if (cond)
-        goto loc_0000346C;
-
-loc_0000342C:
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_00003444:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_0000346C:
-    v1 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29336; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a2 = v1 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_0000347C:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_0000347C;
-    v0 = 0x10000; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    v1 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29332; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    a2 = v1 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000034AC:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000034AC;
-    v0 = 0x10000; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    v1 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29276; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    a2 = v1 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000034DC:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000034DC;
-    v0 = 0x10000; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    v1 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29272; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    a2 = v1 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_0000350C:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_0000350C;
-    v0 = 2;
-
-loc_0000352C:
-    *(s32*)(t0 - 29188) = v0; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    goto loc_0000342C;
-
-loc_00003534:
-    a0 = 0x10000; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    v0 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = a0 - 29356; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a2 = v0 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00003548:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00003548;
-    a1 = 0x10000; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    v0 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = a1 - 29352; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    a3 = v0 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = 0;
-
-loc_00003578:
-    v0 = a2 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a2 = a2 + 1;
-    v0 = (u32)a2 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00003578;
-    v0 = 0x10000; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    v1 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29296; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    a2 = v1 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000035A8:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000035A8;
-    v0 = 0x10000; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    v1 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29292; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    a2 = v1 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000035D8:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000035D8;
-    v0 = 2;
-    goto loc_0000352C;
-
-loc_000035FC:
-    a0 = 0x10000; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    v0 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = a0 - 29376; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a2 = v0 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00003610:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00003610;
-    a1 = 0x10000; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    v0 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = a1 - 29372; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    a3 = v0 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = 0;
-
-loc_00003640:
-    v0 = a2 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a2 = a2 + 1;
-    v0 = (u32)a2 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00003640;
-    v0 = 0x10000; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    v1 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29316; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    a2 = v1 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00003670:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00003670;
-    v0 = 0x10000; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    v1 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29312; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    a2 = v1 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000036A0:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000036A0;
-    v0 = 2;
-    goto loc_0000352C;
-
-loc_000036C4:
-    v0 = 0x10000; // Data ref 0x00008DE4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29212); // Data ref 0x00008DE4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a1 = 0x10000; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    v0 = 6;
-    a0 = a0 - 29356; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a1 = a1 - 29352; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0; // Data ref 0x0D4B0038
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00003408;
-    v0 = 0x10000; // Data ref 0x00008DE0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29216); // Data ref 0x00008DE0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a1 = 0x10000; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    a0 = a0 - 29376; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a1 = a1 - 29372; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    s6 = 2;
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00003408;
-    v0 = 0x10000; // Data ref 0x00008DDC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29220); // Data ref 0x00008DDC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007208 ... 0xD9160BF0 0x37F18383 0xFCBED053 0x5232A78D
-    a1 = 0x00000; // Data ref 0x0000720C ... 0x37F18383 0xFCBED053 0x5232A78D 0xC2C20A46
-    a0 = a0 + 29192; // Data ref 0x00007208 ... 0xD9160BF0 0x37F18383 0xFCBED053 0x5232A78D
-    a1 = a1 + 29196; // Data ref 0x0000720C ... 0x37F18383 0xFCBED053 0x5232A78D 0xC2C20A46
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00003408;
-    v0 = 0x10000; // Data ref 0x00008DD8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29224); // Data ref 0x00008DD8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x000071F0 ... 0xD9160AF0 0x16ACA910 0x7EC019AE 0x8677603B
-    a1 = 0x00000; // Data ref 0x000071F4 ... 0x16ACA910 0x7EC019AE 0x8677603B 0x63F26F01
-    a0 = a0 + 29168; // Data ref 0x000071F0 ... 0xD9160AF0 0x16ACA910 0x7EC019AE 0x8677603B
-    a1 = a1 + 29172; // Data ref 0x000071F4 ... 0x16ACA910 0x7EC019AE 0x8677603B 0x63F26F01
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00003408;
-    v0 = 0x10000; // Data ref 0x00008DD4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29228); // Data ref 0x00008DD4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x000071D8 ... 0xD91606F0 0x36E010ED 0xF383FEC4 0xF65E7075
-    a1 = 0x00000; // Data ref 0x000071DC ... 0x36E010ED 0xF383FEC4 0xF65E7075 0xF70540A4
-    a0 = a0 + 29144; // Data ref 0x000071D8 ... 0xD91606F0 0x36E010ED 0xF383FEC4 0xF65E7075
-    a1 = a1 + 29148; // Data ref 0x000071DC ... 0x36E010ED 0xF383FEC4 0xF65E7075 0xF70540A4
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00003408;
-    v0 = 0x10000; // Data ref 0x00008DD0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29232); // Data ref 0x00008DD0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x000071C0 ... 0xD91605F0 0x8B458CB8 0xB86EE7B6 0x53A65951
-    a1 = 0x00000; // Data ref 0x000071C4 ... 0x8B458CB8 0xB86EE7B6 0x53A65951 0x31865E7C
-    a0 = a0 + 29120; // Data ref 0x000071C0 ... 0xD91605F0 0x8B458CB8 0xB86EE7B6 0x53A65951
-    a1 = a1 + 29124; // Data ref 0x000071C4 ... 0x8B458CB8 0xB86EE7B6 0x53A65951 0x31865E7C
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00003408;
-    v0 = 0x10000; // Data ref 0x00008DCC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29236); // Data ref 0x00008DCC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x000071A8 ... 0x8004FD03 0xE1F4AEF4 0x9CD2DD86 0xA642C57C
-    a1 = 0x00000; // Data ref 0x000071AC ... 0xE1F4AEF4 0x9CD2DD86 0xA642C57C 0x8883A095
-    a0 = a0 + 29096; // Data ref 0x000071A8 ... 0x8004FD03 0xE1F4AEF4 0x9CD2DD86 0xA642C57C
-    a1 = a1 + 29100; // Data ref 0x000071AC ... 0xE1F4AEF4 0x9CD2DD86 0xA642C57C 0x8883A095
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00003408;
-    v0 = 0x10000; // Data ref 0x00008DC8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29240); // Data ref 0x00008DC8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007110 ... 0xC0CB167C 0x3927AA8F 0x17A29465 0xF228BF41
-    a1 = 0x00000; // Data ref 0x00007114 ... 0x3927AA8F 0x17A29465 0xF228BF41 0x0F77AA58
-    v0 = 1;
-    a0 = a0 + 28944; // Data ref 0x00007110 ... 0xC0CB167C 0x3927AA8F 0x17A29465 0xF228BF41
-    a1 = a1 + 28948; // Data ref 0x00007114 ... 0x3927AA8F 0x17A29465 0xF228BF41 0x0F77AA58
-    a2 = 93;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s4)
-        goto loc_00003408;
-    v0 = 0x10000; // Data ref 0x00008DC4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29244); // Data ref 0x00008DC4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007078 ... 0x08000000 0x7591165B 0x02C5C544 0xC094766C
-    a1 = 0x00000; // Data ref 0x0000707C ... 0x7591165B 0x02C5C544 0xC094766C 0x9512F155
-    a0 = a0 + 28792; // Data ref 0x00007078 ... 0x08000000 0x7591165B 0x02C5C544 0xC094766C
-    a1 = a1 + 28796; // Data ref 0x0000707C ... 0x7591165B 0x02C5C544 0xC094766C 0x9512F155
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    a2 = 75;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00003408;
-}
-
-sceMesgLed_driver_4EAB9850(...) // at 0x00003958
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4; // Data ref 0x0D021AF7
-    v0, v1 = sceKernelWaitSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_00003A10;
-    v0 = 0x10000; // Data ref 0x00008E6C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29076); // Data ref 0x00008E6C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000084E8 ... 0x7B0508F0 0x0A3E7DC9 0xC76E8154 0x74997413
-    a1 = 0x10000; // Data ref 0x000084EC ... 0x0A3E7DC9 0xC76E8154 0x74997413 0xDDE71862
-    a0 = a0 - 31512; // Data ref 0x000084E8 ... 0x7B0508F0 0x0A3E7DC9 0xC76E8154 0x74997413
-    a1 = a1 - 31508; // Data ref 0x000084EC ... 0x0A3E7DC9 0xC76E8154 0x74997413 0xDDE71862
-    s4 = 2;
-    a2 = 94;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    s5 = -301;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s5)
-        goto loc_00003A38;
-
-loc_000039F8:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_00003A10:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00003A38:
-    v0 = 0x10000; // Data ref 0x00008E68 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29080); // Data ref 0x00008E68 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000084D0 ... 0x7B0506F0 0x87D21A78 0x96A2BD24 0x36893F18
-    a1 = 0x10000; // Data ref 0x000084D4 ... 0x87D21A78 0x96A2BD24 0x36893F18 0x85929072
-    a0 = a0 - 31536; // Data ref 0x000084D0 ... 0x7B0506F0 0x87D21A78 0x96A2BD24 0x36893F18
-    a1 = a1 - 31532; // Data ref 0x000084D4 ... 0x87D21A78 0x96A2BD24 0x36893F18 0x85929072
-    a2 = 94;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_000039F8;
-    v0 = 0x10000; // Data ref 0x00008E64 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29084); // Data ref 0x00008E64 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000084B8 ... 0x7B0505F0 0x3A77862D 0xDD4FA456 0x9371163C
-    a1 = 0x10000; // Data ref 0x000084BC ... 0x3A77862D 0xDD4FA456 0x9371163C 0x43118EAA
-    a0 = a0 - 31560; // Data ref 0x000084B8 ... 0x7B0505F0 0x3A77862D 0xDD4FA456 0x9371163C
-    a1 = a1 - 31556; // Data ref 0x000084BC ... 0x3A77862D 0xDD4FA456 0x9371163C 0x43118EAA
-    a2 = 94;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_000039F8;
-    v0 = 0x10000; // Data ref 0x00008E60 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29088); // Data ref 0x00008E60 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000084A0 ... 0x0A35EA03 0x0C3848F9 0x74A78896 0x54A0654F
-    a1 = 0x10000; // Data ref 0x000084A4 ... 0x0C3848F9 0x74A78896 0x54A0654F 0xB8D976C2
-    a0 = a0 - 31584; // Data ref 0x000084A0 ... 0x0A35EA03 0x0C3848F9 0x74A78896 0x54A0654F
-    a1 = a1 - 31580; // Data ref 0x000084A4 ... 0x0C3848F9 0x74A78896 0x54A0654F 0xB8D976C2
-    a2 = 94;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_000039F8;
-    v0 = 0x10000; // Data ref 0x00008E5C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29092); // Data ref 0x00008E5C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008408 ... 0xBB67C59F 0x69737882 0xE21F870D 0xA01FD649
-    a1 = 0x10000; // Data ref 0x0000840C ... 0x69737882 0xE21F870D 0xA01FD649 0x47F8DA58
-    v0 = 1;
-    a0 = a0 - 31736; // Data ref 0x00008408 ... 0xBB67C59F 0x69737882 0xE21F870D 0xA01FD649
-    a1 = a1 - 31732; // Data ref 0x0000840C ... 0x69737882 0xE21F870D 0xA01FD649 0x47F8DA58
-    a2 = 94;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_000039F8;
-    v0 = 0x10000; // Data ref 0x00008E58 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29096); // Data ref 0x00008E58 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008370 ... 0x09000000 0xF576D788 0x0EEC6DB7 0xE6850B00
-    a1 = 0x10000; // Data ref 0x00008374 ... 0xF576D788 0x0EEC6DB7 0xE6850B00 0xC99B374A
-    a0 = a0 - 31888; // Data ref 0x00008370 ... 0x09000000 0xF576D788 0x0EEC6DB7 0xE6850B00
-    a1 = a1 - 31884; // Data ref 0x00008374 ... 0xF576D788 0x0EEC6DB7 0xE6850B00 0xC99B374A
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    a2 = 76;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_000039F8;
-}
-
-sceMesgLed_driver_4BE02A12(...) // at 0x00003BA4
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    a1 = 1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4; // Data ref 0x0E7E1AF9
-    v0, v1 = sceKernelPollSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_00003C58;
-    v0 = 0x10000; // Data ref 0x00008E6C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29076); // Data ref 0x00008E6C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000084E8 ... 0x7B0508F0 0x0A3E7DC9 0xC76E8154 0x74997413
-    a1 = 0x10000; // Data ref 0x000084EC ... 0x0A3E7DC9 0xC76E8154 0x74997413 0xDDE71862
-    a0 = a0 - 31512; // Data ref 0x000084E8 ... 0x7B0508F0 0x0A3E7DC9 0xC76E8154 0x74997413
-    a1 = a1 - 31508; // Data ref 0x000084EC ... 0x0A3E7DC9 0xC76E8154 0x74997413 0xDDE71862
-    s4 = 2;
-    a2 = 94;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    s5 = -301;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s5)
-        goto loc_00003C80;
-
-loc_00003C40:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_00003C58:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00003C80:
-    v0 = 0x10000; // Data ref 0x00008E68 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29080); // Data ref 0x00008E68 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000084D0 ... 0x7B0506F0 0x87D21A78 0x96A2BD24 0x36893F18
-    a1 = 0x10000; // Data ref 0x000084D4 ... 0x87D21A78 0x96A2BD24 0x36893F18 0x85929072
-    a0 = a0 - 31536; // Data ref 0x000084D0 ... 0x7B0506F0 0x87D21A78 0x96A2BD24 0x36893F18
-    a1 = a1 - 31532; // Data ref 0x000084D4 ... 0x87D21A78 0x96A2BD24 0x36893F18 0x85929072
-    a2 = 94;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00003C40;
-    v0 = 0x10000; // Data ref 0x00008E64 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29084); // Data ref 0x00008E64 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000084B8 ... 0x7B0505F0 0x3A77862D 0xDD4FA456 0x9371163C
-    a1 = 0x10000; // Data ref 0x000084BC ... 0x3A77862D 0xDD4FA456 0x9371163C 0x43118EAA
-    a0 = a0 - 31560; // Data ref 0x000084B8 ... 0x7B0505F0 0x3A77862D 0xDD4FA456 0x9371163C
-    a1 = a1 - 31556; // Data ref 0x000084BC ... 0x3A77862D 0xDD4FA456 0x9371163C 0x43118EAA
-    a2 = 94;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00003C40;
-    v0 = 0x10000; // Data ref 0x00008E60 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29088); // Data ref 0x00008E60 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000084A0 ... 0x0A35EA03 0x0C3848F9 0x74A78896 0x54A0654F
-    a1 = 0x10000; // Data ref 0x000084A4 ... 0x0C3848F9 0x74A78896 0x54A0654F 0xB8D976C2
-    a0 = a0 - 31584; // Data ref 0x000084A0 ... 0x0A35EA03 0x0C3848F9 0x74A78896 0x54A0654F
-    a1 = a1 - 31580; // Data ref 0x000084A4 ... 0x0C3848F9 0x74A78896 0x54A0654F 0xB8D976C2
-    a2 = 94;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00003C40;
-    v0 = 0x10000; // Data ref 0x00008E5C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29092); // Data ref 0x00008E5C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008408 ... 0xBB67C59F 0x69737882 0xE21F870D 0xA01FD649
-    a1 = 0x10000; // Data ref 0x0000840C ... 0x69737882 0xE21F870D 0xA01FD649 0x47F8DA58
-    v0 = 1;
-    a0 = a0 - 31736; // Data ref 0x00008408 ... 0xBB67C59F 0x69737882 0xE21F870D 0xA01FD649
-    a1 = a1 - 31732; // Data ref 0x0000840C ... 0x69737882 0xE21F870D 0xA01FD649 0x47F8DA58
-    a2 = 94;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00003C40;
-    v0 = 0x10000; // Data ref 0x00008E58 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29096); // Data ref 0x00008E58 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008370 ... 0x09000000 0xF576D788 0x0EEC6DB7 0xE6850B00
-    a1 = 0x10000; // Data ref 0x00008374 ... 0xF576D788 0x0EEC6DB7 0xE6850B00 0xC99B374A
-    a0 = a0 - 31888; // Data ref 0x00008370 ... 0x09000000 0xF576D788 0x0EEC6DB7 0xE6850B00
-    a1 = a1 - 31884; // Data ref 0x00008374 ... 0xF576D788 0x0EEC6DB7 0xE6850B00 0xC99B374A
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    a2 = 76;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00003C40;
-}
-
-sceMesgLed_driver_B2CDAC3F(...) // at 0x00003DEC
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    *(s32*)(sp + 32) = ra;
-    a1 = 1; // Data ref 0x0F101AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008500 ... 0x0A000000 0x5A89E480 0x7D39DB27 0xF27B7B6B
-    a1 = 0x10000; // Data ref 0x00008504 ... 0x5A89E480 0x7D39DB27 0xF27B7B6B 0xDD92DF3D
-    t0 = s0;
-    a0 = a0 - 31488; // Data ref 0x00008500 ... 0x0A000000 0x5A89E480 0x7D39DB27 0xF27B7B6B
-    a1 = a1 - 31484; // Data ref 0x00008504 ... 0x5A89E480 0x7D39DB27 0xF27B7B6B 0xDD92DF3D
-    a3 = s2;
-    t1 = s1;
-    a2 = 77;
-    t2 = 0;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00003E84;
-    v0 = 0x10000; // Data ref 0x00008E70 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29072); // Data ref 0x00008E70 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00003E84:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_B5596BE4(...) // at 0x00003EA4
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 32) = ra;
-    s0 = a2;
-    v0, v1 = sceKernelPollSema(...);
-    a0 = 0x10000; // Data ref 0x00008500 ... 0x0A000000 0x5A89E480 0x7D39DB27 0xF27B7B6B
-    a1 = 0x10000; // Data ref 0x00008504 ... 0x5A89E480 0x7D39DB27 0xF27B7B6B 0xDD92DF3D
-    t1 = s0;
-    a0 = a0 - 31488; // Data ref 0x00008500 ... 0x0A000000 0x5A89E480 0x7D39DB27 0xF27B7B6B
-    a1 = a1 - 31484; // Data ref 0x00008504 ... 0x5A89E480 0x7D39DB27 0xF27B7B6B 0xDD92DF3D
-    a3 = s2;
-    t0 = s1;
-    a2 = 77;
-    t2 = 1;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00003F38;
-    v0 = 0x10000; // Data ref 0x00008E70 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29072); // Data ref 0x00008E70 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00003F38:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_C79E3488(...) // at 0x00003F58
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    *(s32*)(sp + 32) = ra;
-    a1 = 1;
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008598 ... 0x0B000000 0xE71C010B 0x836B1531 0xCC0D263E
-    a1 = 0x10000; // Data ref 0x0000859C ... 0xE71C010B 0x836B1531 0xCC0D263E 0xCB123669
-    t3 = 0x10000; // Data ref 0x0000862C ... 0xDDC4B7FD 0x6C2C4864 0x4258FE53 0xD33A13A1
-    t0 = s0;
-    a0 = a0 - 31336; // Data ref 0x00008598 ... 0x0B000000 0xE71C010B 0x836B1531 0xCC0D263E
-    a1 = a1 - 31332; // Data ref 0x0000859C ... 0xE71C010B 0x836B1531 0xCC0D263E 0xCB123669
-    a3 = s2;
-    t1 = s1;
-    t3 = t3 - 31188; // Data ref 0x0000862C ... 0xDDC4B7FD 0x6C2C4864 0x4258FE53 0xD33A13A1
-    a2 = 78;
-    t2 = 0;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00003FF8;
-    v1 = 8;
-    v0 = 144;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 0) = v0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00003FF8:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_6BF453D3(...) // at 0x00004018
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 32) = ra;
-    s0 = a2;
-    v0, v1 = sceKernelPollSema(...);
-    a0 = 0x10000; // Data ref 0x00008598 ... 0x0B000000 0xE71C010B 0x836B1531 0xCC0D263E
-    a1 = 0x10000; // Data ref 0x0000859C ... 0xE71C010B 0x836B1531 0xCC0D263E 0xCB123669
-    t3 = 0x10000; // Data ref 0x0000862C ... 0xDDC4B7FD 0x6C2C4864 0x4258FE53 0xD33A13A1
-    t1 = s0;
-    a0 = a0 - 31336; // Data ref 0x00008598 ... 0x0B000000 0xE71C010B 0x836B1531 0xCC0D263E
-    a1 = a1 - 31332; // Data ref 0x0000859C ... 0xE71C010B 0x836B1531 0xCC0D263E 0xCB123669
-    a3 = s2;
-    t0 = s1;
-    t3 = t3 - 31188; // Data ref 0x0000862C ... 0xDDC4B7FD 0x6C2C4864 0x4258FE53 0xD33A13A1
-    a2 = 78;
-    t2 = 1;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_000040B4;
-    v1 = 8;
-    v0 = 144;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 0) = v0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_000040B4:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_21AFFAAC(...) // at 0x000040D4
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4;
-    v0, v1 = sceKernelWaitSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_0000418C;
-    v0 = 0x10000; // Data ref 0x00008E88 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29048); // Data ref 0x00008E88 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008838 ... 0xADF308F0 0x6E3962F6 0xCA4D2226 0x99166402
-    a1 = 0x10000; // Data ref 0x0000883C ... 0x6E3962F6 0xCA4D2226 0x99166402 0xB8E79A7B
-    a0 = a0 - 30664; // Data ref 0x00008838 ... 0xADF308F0 0x6E3962F6 0xCA4D2226 0x99166402
-    a1 = a1 - 30660; // Data ref 0x0000883C ... 0x6E3962F6 0xCA4D2226 0x99166402 0xB8E79A7B
-    s4 = 4;
-    a2 = 96;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    s5 = -301;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s5)
-        goto loc_000041B4;
-
-loc_00004174:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_0000418C:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_000041B4:
-    v0 = 0x10000; // Data ref 0x00008E84 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29052); // Data ref 0x00008E84 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008820 ... 0xADF306F0 0xE3D50547 0x9B811E56 0xDB062F09
-    a1 = 0x10000; // Data ref 0x00008824 ... 0xE3D50547 0x9B811E56 0xDB062F09 0xE092126B
-    a0 = a0 - 30688; // Data ref 0x00008820 ... 0xADF306F0 0xE3D50547 0x9B811E56 0xDB062F09
-    a1 = a1 - 30684; // Data ref 0x00008824 ... 0xE3D50547 0x9B811E56 0xDB062F09 0xE092126B
-    a2 = 96;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004174;
-    v0 = 0x10000; // Data ref 0x00008E80 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29056); // Data ref 0x00008E80 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008808 ... 0xADF305F0 0x5E709912 0xD06C0724 0x7EFE062D
-    a1 = 0x10000; // Data ref 0x0000880C ... 0x5E709912 0xD06C0724 0x7EFE062D 0x26110CB3
-    a0 = a0 - 30712; // Data ref 0x00008808 ... 0xADF305F0 0x5E709912 0xD06C0724 0x7EFE062D
-    a1 = a1 - 30708; // Data ref 0x0000880C ... 0x5E709912 0xD06C0724 0x7EFE062D 0x26110CB3
-    a2 = 96;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004174;
-    v0 = 0x10000; // Data ref 0x00008E7C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29060); // Data ref 0x00008E7C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000087F0 ... 0xD67B3303 0x3C4F03C9 0xD0E84FDD 0x74EDDD9A
-    a1 = 0x10000; // Data ref 0x000087F4 ... 0x3C4F03C9 0xD0E84FDD 0x74EDDD9A 0x355CDC64
-    v0 = 2;
-    a0 = a0 - 30736; // Data ref 0x000087F0 ... 0xD67B3303 0x3C4F03C9 0xD0E84FDD 0x74EDDD9A
-    a1 = a1 - 30732; // Data ref 0x000087F4 ... 0x3C4F03C9 0xD0E84FDD 0x74EDDD9A 0x355CDC64
-    a2 = 96;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004174;
-    v0 = 0x10000; // Data ref 0x00008E78 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29064); // Data ref 0x00008E78 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008758 ... 0x7F24BDCD 0x754397B2 0x5EA70C5E 0x807D5338
-    a1 = 0x10000; // Data ref 0x0000875C ... 0x754397B2 0x5EA70C5E 0x807D5338 0x68EA6BD1
-    v0 = 1;
-    a0 = a0 - 30888; // Data ref 0x00008758 ... 0x7F24BDCD 0x754397B2 0x5EA70C5E 0x807D5338
-    a1 = a1 - 30884; // Data ref 0x0000875C ... 0x754397B2 0x5EA70C5E 0x807D5338 0x68EA6BD1
-    a2 = 96;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004174;
-    v0 = 0x10000; // Data ref 0x00008E74 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29068); // Data ref 0x00008E74 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000086C0 ... 0x0C000000 0x18A54C82 0xEA6EC8D3 0xDC044117
-    a1 = 0x10000; // Data ref 0x000086C4 ... 0x18A54C82 0xEA6EC8D3 0xDC044117 0xFC01C5EA
-    a0 = a0 - 31040; // Data ref 0x000086C0 ... 0x0C000000 0x18A54C82 0xEA6EC8D3 0xDC044117
-    a1 = a1 - 31036; // Data ref 0x000086C4 ... 0x18A54C82 0xEA6EC8D3 0xDC044117 0xFC01C5EA
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    a2 = 79;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00004174;
-}
-
-sceMesgLed_driver_52B6E552(...) // at 0x00004324
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    a1 = 1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4; // Data ref 0x105D1AF9
-    v0, v1 = sceKernelPollSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_000043D8;
-    v0 = 0x10000; // Data ref 0x00008E88 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29048); // Data ref 0x00008E88 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008838 ... 0xADF308F0 0x6E3962F6 0xCA4D2226 0x99166402
-    a1 = 0x10000; // Data ref 0x0000883C ... 0x6E3962F6 0xCA4D2226 0x99166402 0xB8E79A7B
-    a0 = a0 - 30664; // Data ref 0x00008838 ... 0xADF308F0 0x6E3962F6 0xCA4D2226 0x99166402
-    a1 = a1 - 30660; // Data ref 0x0000883C ... 0x6E3962F6 0xCA4D2226 0x99166402 0xB8E79A7B
-    s4 = 4;
-    a2 = 96;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    s5 = -301;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s5)
-        goto loc_00004400;
-
-loc_000043C0:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_000043D8:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00004400:
-    v0 = 0x10000; // Data ref 0x00008E84 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29052); // Data ref 0x00008E84 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008820 ... 0xADF306F0 0xE3D50547 0x9B811E56 0xDB062F09
-    a1 = 0x10000; // Data ref 0x00008824 ... 0xE3D50547 0x9B811E56 0xDB062F09 0xE092126B
-    a0 = a0 - 30688; // Data ref 0x00008820 ... 0xADF306F0 0xE3D50547 0x9B811E56 0xDB062F09
-    a1 = a1 - 30684; // Data ref 0x00008824 ... 0xE3D50547 0x9B811E56 0xDB062F09 0xE092126B
-    a2 = 96;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_000043C0;
-    v0 = 0x10000; // Data ref 0x00008E80 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29056); // Data ref 0x00008E80 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008808 ... 0xADF305F0 0x5E709912 0xD06C0724 0x7EFE062D
-    a1 = 0x10000; // Data ref 0x0000880C ... 0x5E709912 0xD06C0724 0x7EFE062D 0x26110CB3
-    a0 = a0 - 30712; // Data ref 0x00008808 ... 0xADF305F0 0x5E709912 0xD06C0724 0x7EFE062D
-    a1 = a1 - 30708; // Data ref 0x0000880C ... 0x5E709912 0xD06C0724 0x7EFE062D 0x26110CB3
-    a2 = 96;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_000043C0;
-    v0 = 0x10000; // Data ref 0x00008E7C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29060); // Data ref 0x00008E7C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000087F0 ... 0xD67B3303 0x3C4F03C9 0xD0E84FDD 0x74EDDD9A
-    a1 = 0x10000; // Data ref 0x000087F4 ... 0x3C4F03C9 0xD0E84FDD 0x74EDDD9A 0x355CDC64
-    v0 = 2;
-    a0 = a0 - 30736; // Data ref 0x000087F0 ... 0xD67B3303 0x3C4F03C9 0xD0E84FDD 0x74EDDD9A
-    a1 = a1 - 30732; // Data ref 0x000087F4 ... 0x3C4F03C9 0xD0E84FDD 0x74EDDD9A 0x355CDC64
-    a2 = 96;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_000043C0;
-    v0 = 0x10000; // Data ref 0x00008E78 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29064); // Data ref 0x00008E78 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008758 ... 0x7F24BDCD 0x754397B2 0x5EA70C5E 0x807D5338
-    a1 = 0x10000; // Data ref 0x0000875C ... 0x754397B2 0x5EA70C5E 0x807D5338 0x68EA6BD1
-    v0 = 1;
-    a0 = a0 - 30888; // Data ref 0x00008758 ... 0x7F24BDCD 0x754397B2 0x5EA70C5E 0x807D5338
-    a1 = a1 - 30884; // Data ref 0x0000875C ... 0x754397B2 0x5EA70C5E 0x807D5338 0x68EA6BD1
-    a2 = 96;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_000043C0;
-    v0 = 0x10000; // Data ref 0x00008E74 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29068); // Data ref 0x00008E74 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000086C0 ... 0x0C000000 0x18A54C82 0xEA6EC8D3 0xDC044117
-    a1 = 0x10000; // Data ref 0x000086C4 ... 0x18A54C82 0xEA6EC8D3 0xDC044117 0xFC01C5EA
-    a0 = a0 - 31040; // Data ref 0x000086C0 ... 0x0C000000 0x18A54C82 0xEA6EC8D3 0xDC044117
-    a1 = a1 - 31036; // Data ref 0x000086C4 ... 0x18A54C82 0xEA6EC8D3 0xDC044117 0xFC01C5EA
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    a2 = 79;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_000043C0;
-}
-
-sceMesgLed_driver_C00DAD75(...) // at 0x00004570
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4; // Data ref 0x10F01AF7
-    v0, v1 = sceKernelWaitSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_00004628;
-    v0 = 0x10000; // Data ref 0x00008EA0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29024); // Data ref 0x00008EA0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000089C8 ... 0x279D08F0 0x857227C7 0xF0F7A7AB 0xCC86C14C
-    a1 = 0x10000; // Data ref 0x000089CC ... 0x857227C7 0xF0F7A7AB 0xCC86C14C 0xCA177FE3
-    a0 = a0 - 30264; // Data ref 0x000089C8 ... 0x279D08F0 0x857227C7 0xF0F7A7AB 0xCC86C14C
-    a1 = a1 - 30260; // Data ref 0x000089CC ... 0x857227C7 0xF0F7A7AB 0xCC86C14C 0xCA177FE3
-    s4 = 4;
-    a2 = 97;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    s5 = -301;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s5)
-        goto loc_00004650;
-
-loc_00004610:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_00004628:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00004650:
-    v0 = 0x10000; // Data ref 0x00008E9C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29028); // Data ref 0x00008E9C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000089B0 ... 0x279D06F0 0x089E4076 0xA13B9BDB 0x8E968A47
-    a1 = 0x10000; // Data ref 0x000089B4 ... 0x089E4076 0xA13B9BDB 0x8E968A47 0x9262F7F3
-    a0 = a0 - 30288; // Data ref 0x000089B0 ... 0x279D06F0 0x089E4076 0xA13B9BDB 0x8E968A47
-    a1 = a1 - 30284; // Data ref 0x000089B4 ... 0x089E4076 0xA13B9BDB 0x8E968A47 0x9262F7F3
-    a2 = 97;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004610;
-    v0 = 0x10000; // Data ref 0x00008E98 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29032); // Data ref 0x00008E98 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008998 ... 0x279D05F0 0xB53BDC23 0xEAD682A9 0x2B6EA363
-    a1 = 0x10000; // Data ref 0x0000899C ... 0xB53BDC23 0xEAD682A9 0x2B6EA363 0x54E1E92B
-    a0 = a0 - 30312; // Data ref 0x00008998 ... 0x279D05F0 0xB53BDC23 0xEAD682A9 0x2B6EA363
-    a1 = a1 - 30308; // Data ref 0x0000899C ... 0xB53BDC23 0xEAD682A9 0x2B6EA363 0x54E1E92B
-    a2 = 97;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004610;
-    v0 = 0x10000; // Data ref 0x00008E94 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29036); // Data ref 0x00008E94 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008980 ... 0xD66DF703 0x68574322 0x65CE412F 0xC67CA34C
-    a1 = 0x10000; // Data ref 0x00008984 ... 0x68574322 0x65CE412F 0xC67CA34C 0x60F3ACC4
-    v0 = 2;
-    a0 = a0 - 30336; // Data ref 0x00008980 ... 0xD66DF703 0x68574322 0x65CE412F 0xC67CA34C
-    a1 = a1 - 30332; // Data ref 0x00008984 ... 0x68574322 0x65CE412F 0xC67CA34C 0x60F3ACC4
-    a2 = 97;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004610;
-    v0 = 0x10000; // Data ref 0x00008E90 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29040); // Data ref 0x00008E90 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000088E8 ... 0x1BC8D12B 0xE61811AE 0xB2F1B2ED 0xBFCACCA8
-    a1 = 0x10000; // Data ref 0x000088EC ... 0xE61811AE 0xB2F1B2ED 0xBFCACCA8 0x878014A9
-    v0 = 1;
-    a0 = a0 - 30488; // Data ref 0x000088E8 ... 0x1BC8D12B 0xE61811AE 0xB2F1B2ED 0xBFCACCA8
-    a1 = a1 - 30484; // Data ref 0x000088EC ... 0xE61811AE 0xB2F1B2ED 0xBFCACCA8 0x878014A9
-    a2 = 97;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004610;
-    v0 = 0x10000; // Data ref 0x00008E8C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29044); // Data ref 0x00008E8C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008850 ... 0x0D000000 0x47A407F5 0x2529E0D7 0x95E3C8B2
-    a1 = 0x10000; // Data ref 0x00008854 ... 0x47A407F5 0x2529E0D7 0x95E3C8B2 0xE0695E3E
-    a0 = a0 - 30640; // Data ref 0x00008850 ... 0x0D000000 0x47A407F5 0x2529E0D7 0x95E3C8B2
-    a1 = a1 - 30636; // Data ref 0x00008854 ... 0x47A407F5 0x2529E0D7 0x95E3C8B2 0xE0695E3E
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    a2 = 80;
-    t2 = 0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00004610;
-}
-
-sceMesgLed_driver_F8485C9C(...) // at 0x000047C0
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    a1 = 1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4; // Data ref 0x11841AF9
-    v0, v1 = sceKernelPollSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_00004874;
-    v0 = 0x10000; // Data ref 0x00008EA0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29024); // Data ref 0x00008EA0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000089C8 ... 0x279D08F0 0x857227C7 0xF0F7A7AB 0xCC86C14C
-    a1 = 0x10000; // Data ref 0x000089CC ... 0x857227C7 0xF0F7A7AB 0xCC86C14C 0xCA177FE3
-    a0 = a0 - 30264; // Data ref 0x000089C8 ... 0x279D08F0 0x857227C7 0xF0F7A7AB 0xCC86C14C
-    a1 = a1 - 30260; // Data ref 0x000089CC ... 0x857227C7 0xF0F7A7AB 0xCC86C14C 0xCA177FE3
-    s4 = 4;
-    a2 = 97;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    s5 = -301;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s5)
-        goto loc_0000489C;
-
-loc_0000485C:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_00004874:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_0000489C:
-    v0 = 0x10000; // Data ref 0x00008E9C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29028); // Data ref 0x00008E9C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000089B0 ... 0x279D06F0 0x089E4076 0xA13B9BDB 0x8E968A47
-    a1 = 0x10000; // Data ref 0x000089B4 ... 0x089E4076 0xA13B9BDB 0x8E968A47 0x9262F7F3
-    a0 = a0 - 30288; // Data ref 0x000089B0 ... 0x279D06F0 0x089E4076 0xA13B9BDB 0x8E968A47
-    a1 = a1 - 30284; // Data ref 0x000089B4 ... 0x089E4076 0xA13B9BDB 0x8E968A47 0x9262F7F3
-    a2 = 97;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_0000485C;
-    v0 = 0x10000; // Data ref 0x00008E98 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29032); // Data ref 0x00008E98 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008998 ... 0x279D05F0 0xB53BDC23 0xEAD682A9 0x2B6EA363
-    a1 = 0x10000; // Data ref 0x0000899C ... 0xB53BDC23 0xEAD682A9 0x2B6EA363 0x54E1E92B
-    a0 = a0 - 30312; // Data ref 0x00008998 ... 0x279D05F0 0xB53BDC23 0xEAD682A9 0x2B6EA363
-    a1 = a1 - 30308; // Data ref 0x0000899C ... 0xB53BDC23 0xEAD682A9 0x2B6EA363 0x54E1E92B
-    a2 = 97;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_0000485C;
-    v0 = 0x10000; // Data ref 0x00008E94 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29036); // Data ref 0x00008E94 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008980 ... 0xD66DF703 0x68574322 0x65CE412F 0xC67CA34C
-    a1 = 0x10000; // Data ref 0x00008984 ... 0x68574322 0x65CE412F 0xC67CA34C 0x60F3ACC4
-    v0 = 2;
-    a0 = a0 - 30336; // Data ref 0x00008980 ... 0xD66DF703 0x68574322 0x65CE412F 0xC67CA34C
-    a1 = a1 - 30332; // Data ref 0x00008984 ... 0x68574322 0x65CE412F 0xC67CA34C 0x60F3ACC4
-    a2 = 97;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_0000485C;
-    v0 = 0x10000; // Data ref 0x00008E90 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29040); // Data ref 0x00008E90 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x000088E8 ... 0x1BC8D12B 0xE61811AE 0xB2F1B2ED 0xBFCACCA8
-    a1 = 0x10000; // Data ref 0x000088EC ... 0xE61811AE 0xB2F1B2ED 0xBFCACCA8 0x878014A9
-    v0 = 1;
-    a0 = a0 - 30488; // Data ref 0x000088E8 ... 0x1BC8D12B 0xE61811AE 0xB2F1B2ED 0xBFCACCA8
-    a1 = a1 - 30484; // Data ref 0x000088EC ... 0xE61811AE 0xB2F1B2ED 0xBFCACCA8 0x878014A9
-    a2 = 97;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_0000485C;
-    v0 = 0x10000; // Data ref 0x00008E8C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29044); // Data ref 0x00008E8C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008850 ... 0x0D000000 0x47A407F5 0x2529E0D7 0x95E3C8B2
-    a1 = 0x10000; // Data ref 0x00008854 ... 0x47A407F5 0x2529E0D7 0x95E3C8B2 0xE0695E3E
-    a0 = a0 - 30640; // Data ref 0x00008850 ... 0x0D000000 0x47A407F5 0x2529E0D7 0x95E3C8B2
-    a1 = a1 - 30636; // Data ref 0x00008854 ... 0x47A407F5 0x2529E0D7 0x95E3C8B2 0xE0695E3E
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    a2 = 80;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_0000485C;
-}
-#endif
-
-int sceMesgd_driver_102DC8AF(void *pOut, int cbIn, void *cbOut) // at 0x00004A0C
-{
-    if (sceKernelWaitSema(g_93F0, 1, NULL) != 0) {
-        return -108;
-    }
-    int ret = sub_00E0(g_8A78, g_8A7C, 81, pOut, cbIn, cbOut, 0, g_8EA8, 0, 2, 0, 0);
-    if (ret == -301) {
-        // 4AFC
-        ret = sub_00E0(g_89E0, g_89E4, 81, pOut, cbIn, cbOut, 0, g_8EA4, 0, 0, 0, 0);
-    }
-    // 4AC4
-    if (sceKernelSignalSema(g_93F0, 1) != 0) {
-        return -109;
-    }
-    return ret;
-}
-
-#if 0
-sceMesgd_driver_ADD0CB66(...) // at 0x00004B20
-{
-    sp = sp - 48;
-    *(s32*)(sp + 32) = s4;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    a1 = 1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 36) = ra;
-    s0 = -108; // Data ref 0x12B11AF9
-    v0, v1 = sceKernelPollSema(...);
-    a0 = 0x10000; // Data ref 0x00008A78 ... 0x63BAB403 0x21672B02 0x91AD86E7 0xDEC9BC73
-    a1 = 0x10000; // Data ref 0x00008A7C ... 0x21672B02 0x91AD86E7 0xDEC9BC73 0xA4137AC5
-    a0 = a0 - 30088; // Data ref 0x00008A78 ... 0x63BAB403 0x21672B02 0x91AD86E7 0xDEC9BC73
-    a1 = a1 - 30084; // Data ref 0x00008A7C ... 0x21672B02 0x91AD86E7 0xDEC9BC73 0xA4137AC5
-    a2 = 81;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    if (v0 != 0)
-        goto loc_00004BE8;
-    v0 = 0x10000; // Data ref 0x00008EA8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29016); // Data ref 0x00008EA8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 2;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    a0 = 0x10000; // Data ref 0x000089E0 ... 0x0E000000 0x77B757DE 0xEE62DD17 0x5D03787B
-    a1 = 0x10000; // Data ref 0x000089E4 ... 0x77B757DE 0xEE62DD17 0x5D03787B 0x59CA8644
-    v0 = -301;
-    a0 = a0 - 30240; // Data ref 0x000089E0 ... 0x0E000000 0x77B757DE 0xEE62DD17 0x5D03787B
-    a1 = a1 - 30236; // Data ref 0x000089E4 ... 0x77B757DE 0xEE62DD17 0x5D03787B 0x59CA8644
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    a2 = 81;
-    t2 = 1;
-    if (s0 == v0)
-        goto loc_00004C0C;
-
-loc_00004BD4:
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00004BE8:
-    v0 = s0;
-    ra = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00004C0C:
-    v0 = 0x10000; // Data ref 0x00008EA4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29020); // Data ref 0x00008EA4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00004BD4;
-}
-#endif
-
-int sceWmd_driver_7A0E484C(void *pOut, int cbIn, void *cbOut) // at 0x00004C30
-{
-    if (sceKernelWaitSema(g_93F0, 1, NULL) != 0) {
-        return -108;
-    }
-    int ret = sub_00E0(g_8C08, g_8C0C, 0x52, pOut, cbIn, cbOut, 0, g_8EC0, 0, 2, 0, 0);
-    if (ret == -301) {
-        // 4D10
-        ret = sub_00E0(g_8BF0, g_8BF4, 0x52, pOut, cbIn, cbOut, 0, g_8EBC, 0, 2, 0, 0);
-        if (ret == -301) {
-            ret = sub_00E0(g_8BD8, g_8BDC, 0x52, pOut, cbIn, cbOut, 0, g_8EB8, 0, 2, 0, 0);
-            if (ret == -301) {
-                ret = sub_00E0(g_8BC0, g_8BC4, 0x52, pOut, cbIn, cbOut, 0, g_8EB4, 0, 2, 0, 0);
-                if (ret == -301) {
-                    ret = sub_00E0(g_8B28, g_8B2C, 0x52, pOut, cbIn, cbOut, 0, g_8EB0, 0, 1, 0, 0);
-                    if (ret == -301) {
-                        ret = sub_00E0(g_8A90, g_8A94, 0x52, pOut, cbIn, cbOut, 0, g_8EAC, 0, 0, 0, 0);
-                    }
-                }
-            }
-        }
-    }
-    // 4CD0
-    if (sceKernelSignalSema(g_93F0, 1) != 0) {
-        return -109;
-    }
-    return ret;
-}
-
-#if 0
-sceWmd_driver_B7CE9041(...) // at 0x00004E7C
-{
-    sp = sp - 48;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    a1 = 1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    s0 = -108;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 36) = s5;
-    *(s32*)(sp + 32) = s4; // Data ref 0x13341AF9
-    v0, v1 = sceKernelPollSema(...);
-    cond = (v0 != 0);
-    v0 = s0;
-    if (cond)
-        goto loc_00004F30;
-    v0 = 0x10000; // Data ref 0x00008EC0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 28992); // Data ref 0x00008EC0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008C08 ... 0xD13B08F0 0x547ABC03 0xC4DF42FB 0xE10C1E4E
-    a1 = 0x10000; // Data ref 0x00008C0C ... 0x547ABC03 0xC4DF42FB 0xE10C1E4E 0xF35BF6DB
-    a0 = a0 - 29688; // Data ref 0x00008C08 ... 0xD13B08F0 0x547ABC03 0xC4DF42FB 0xE10C1E4E
-    a1 = a1 - 29684; // Data ref 0x00008C0C ... 0x547ABC03 0xC4DF42FB 0xE10C1E4E 0xF35BF6DB
-    s4 = 2;
-    a2 = 82;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    s5 = -301;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 == s5)
-        goto loc_00004F58;
-
-loc_00004F18:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    v0 = s0;
-
-loc_00004F30:
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00004F58:
-    v0 = 0x10000; // Data ref 0x00008EBC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 28996); // Data ref 0x00008EBC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008BF0 ... 0xD13B06F0 0xD996DBB2 0x95137E8B 0xA31C5545
-    a1 = 0x10000; // Data ref 0x00008BF4 ... 0xD996DBB2 0x95137E8B 0xA31C5545 0xAB2E7ECB
-    a0 = a0 - 29712; // Data ref 0x00008BF0 ... 0xD13B06F0 0xD996DBB2 0x95137E8B 0xA31C5545
-    a1 = a1 - 29708; // Data ref 0x00008BF4 ... 0xD996DBB2 0x95137E8B 0xA31C5545 0xAB2E7ECB
-    a2 = 82;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004F18;
-    v0 = 0x10000; // Data ref 0x00008EB8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29000); // Data ref 0x00008EB8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008BD8 ... 0xD13B05F0 0x643347E7 0xDEFE67F9 0x06E47C61
-    a1 = 0x10000; // Data ref 0x00008BDC ... 0x643347E7 0xDEFE67F9 0x06E47C61 0x6DAD6013
-    a0 = a0 - 29736; // Data ref 0x00008BD8 ... 0xD13B05F0 0x643347E7 0xDEFE67F9 0x06E47C61
-    a1 = a1 - 29732; // Data ref 0x00008BDC ... 0x643347E7 0xDEFE67F9 0x06E47C61 0x6DAD6013
-    a2 = 82;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004F18;
-    v0 = 0x10000; // Data ref 0x00008EB4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29004); // Data ref 0x00008EB4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008BC0 ... 0x1B11FD03 0x80AD3971 0xA1DC07A1 0x9759E5E4
-    a1 = 0x10000; // Data ref 0x00008BC4 ... 0x80AD3971 0xA1DC07A1 0x9759E5E4 0x48FFB3EB
-    a0 = a0 - 29760; // Data ref 0x00008BC0 ... 0x1B11FD03 0x80AD3971 0xA1DC07A1 0x9759E5E4
-    a1 = a1 - 29756; // Data ref 0x00008BC4 ... 0x80AD3971 0xA1DC07A1 0x9759E5E4 0x48FFB3EB
-    a2 = 82;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = s4;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004F18;
-    v0 = 0x10000; // Data ref 0x00008EB0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29008); // Data ref 0x00008EB0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008B28 ... 0x862648D1 0x087E2E35 0xD0A80AD6 0x01ABCFC2
-    a1 = 0x10000; // Data ref 0x00008B2C ... 0x087E2E35 0xD0A80AD6 0x01ABCFC2 0x815C6C46
-    v0 = 1;
-    a0 = a0 - 29912; // Data ref 0x00008B28 ... 0x862648D1 0x087E2E35 0xD0A80AD6 0x01ABCFC2
-    a1 = a1 - 29908; // Data ref 0x00008B2C ... 0x087E2E35 0xD0A80AD6 0x01ABCFC2 0x815C6C46
-    a2 = 82;
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    t2 = 1;
-    *(s32*)(sp + 4) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    if (v0 != s5)
-        goto loc_00004F18;
-    v0 = 0x10000; // Data ref 0x00008EAC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29012); // Data ref 0x00008EAC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008A90 ... 0x0F000000 0xA2FD7360 0x11F1CE2D 0xF57882E3
-    a1 = 0x10000; // Data ref 0x00008A94 ... 0xA2FD7360 0x11F1CE2D 0xF57882E3 0xE69DAA34
-    a0 = a0 - 30064; // Data ref 0x00008A90 ... 0x0F000000 0xA2FD7360 0x11F1CE2D 0xF57882E3
-    a1 = a1 - 30060; // Data ref 0x00008A94 ... 0xA2FD7360 0x11F1CE2D 0xF57882E3 0xE69DAA34
-    a3 = s3;
-    t0 = s2;
-    t1 = s1;
-    a2 = 82;
-    t2 = 1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00004F18;
-}
-
-sceMesgLed_driver_CED2C075(...) // at 0x000050C4
-{
-    sp = sp - 48;
-    *(s32*)(sp + 36) = s5;
-    s5 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 40) = s6;
-    s6 = 3;
-    *(s32*)(sp + 32) = s4;
-    s4 = a3;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 44) = ra;
-    s0 = -108; // Data ref 0x13C61AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008C48 ... 0xE92408F0 0x35BE8424 0xA391C5F0 0x1294A53D
-    a1 = 0x10000; // Data ref 0x00008C4C ... 0x35BE8424 0xA391C5F0 0x1294A53D 0x014CD08F
-    a0 = a0 - 29624; // Data ref 0x00008C48 ... 0xE92408F0 0x35BE8424 0xA391C5F0 0x1294A53D
-    a1 = a1 - 29620; // Data ref 0x00008C4C ... 0x35BE8424 0xA391C5F0 0x1294A53D 0x014CD08F
-    a2 = 101;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    if (v0 != 0)
-        goto loc_000051A4;
-    v1 = 0x10000; // Data ref 0x00008EC8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v1 - 28984); // Data ref 0x00008EC8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008C5C ... 0xD5F21B2A 0x0493F811 0x7FB1F79B 0x116A8FC7
-    v0 = v0 - 29604; // Data ref 0x00008C5C ... 0xD5F21B2A 0x0493F811 0x7FB1F79B 0x116A8FC7
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 12) = s4;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    a0 = 0x10000; // Data ref 0x00008C20 ... 0x89742B04 0x24C9EBD7 0x893D237E 0x472EE746
-    a1 = 0x10000; // Data ref 0x00008C24 ... 0x24C9EBD7 0x893D237E 0x472EE746 0x090DDBAD
-    v0 = -301;
-    a0 = a0 - 29664; // Data ref 0x00008C20 ... 0x89742B04 0x24C9EBD7 0x893D237E 0x472EE746
-    a1 = a1 - 29660; // Data ref 0x00008C24 ... 0x24C9EBD7 0x893D237E 0x472EE746 0x090DDBAD
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    a2 = 101;
-    t2 = 0;
-    if (s0 == v0)
-        goto loc_000051D0;
-
-loc_00005190:
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_000051A4:
-    v0 = s0;
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_000051D0:
-    v0 = 0x10000; // Data ref 0x00008EC4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 28988); // Data ref 0x00008EC4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008C34 ... 0xE9F15EFF 0xC53EC9B1 0x8267E0DB 0xA58E3A95
-    v0 = v0 - 29644; // Data ref 0x00008C34 ... 0xE9F15EFF 0xC53EC9B1 0x8267E0DB 0xA58E3A95
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 12) = s4;
-    *(s32*)(sp + 0) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00005190;
-}
-
-sceMesgIns_driver_D062B635(...) // at 0x000051FC
-{
-    sp = sp - 32;
-    *(s32*)(sp + 16) = s4;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 12) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 8) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 4) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 0) = s0;
-    *(s32*)(sp + 20) = ra;
-    s0 = -108; // Data ref 0x14641AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008C48 ... 0xE92408F0 0x35BE8424 0xA391C5F0 0x1294A53D
-    a1 = 0x10000; // Data ref 0x00008C5C ... 0xD5F21B2A 0x0493F811 0x7FB1F79B 0x116A8FC7
-    a0 = a0 - 29624; // Data ref 0x00008C48 ... 0xE92408F0 0x35BE8424 0xA391C5F0 0x1294A53D
-    a1 = a1 - 29604; // Data ref 0x00008C5C ... 0xD5F21B2A 0x0493F811 0x7FB1F79B 0x116A8FC7
-    a2 = s3;
-    a3 = s1;
-    t0 = 0;
-    t2 = 0;
-    t3 = s2;
-    if (v0 != 0)
-        goto loc_000052B4;
-    v0 = 0x10000; // Data ref 0x00008EC8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t1 = *(s32*)(v0 - 28984); // Data ref 0x00008EC8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0, v1 = sub_000019D8(...);
-    s0 = v0;
-    a0 = 0x10000; // Data ref 0x00008C20 ... 0x89742B04 0x24C9EBD7 0x893D237E 0x472EE746
-    a1 = 0x10000; // Data ref 0x00008C34 ... 0xE9F15EFF 0xC53EC9B1 0x8267E0DB 0xA58E3A95
-    v0 = -301;
-    a0 = a0 - 29664; // Data ref 0x00008C20 ... 0x89742B04 0x24C9EBD7 0x893D237E 0x472EE746
-    a1 = a1 - 29644; // Data ref 0x00008C34 ... 0xE9F15EFF 0xC53EC9B1 0x8267E0DB 0xA58E3A95
-    a2 = s3;
-    a3 = s1;
-    t3 = s2;
-    t0 = 0;
-    t2 = 0;
-    if (s0 == v0)
-        goto loc_000052D8;
-
-loc_000052A0:
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_000052B4:
-    v0 = s0;
-    ra = *(s32*)(sp + 20);
-    s4 = *(s32*)(sp + 16);
-    s3 = *(s32*)(sp + 12);
-    s2 = *(s32*)(sp + 8);
-    s1 = *(s32*)(sp + 4);
-    s0 = *(s32*)(sp + 0);
-    sp = sp + 32;
-    return (v1 << 32) | v0;
-
-loc_000052D8:
-    v0 = 0x10000; // Data ref 0x00008EC4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t1 = *(s32*)(v0 - 28988); // Data ref 0x00008EC4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0, v1 = sub_000019D8(...);
-    s0 = v0;
-    goto loc_000052A0;
-}
-
-sceMesgLed_driver_C7D1C16B(...) // at 0x000052EC
-{
-    sp = sp - 48;
-    *(s32*)(sp + 36) = s5;
-    s5 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 28) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 40) = s6;
-    s6 = 3;
-    *(s32*)(sp + 32) = s4;
-    s4 = a3;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 44) = ra;
-    s0 = -108; // Data ref 0x14A81AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008C98 ... 0x692808F0 0xF8AD6677 0x6A041D69 0x4C46FE37
-    a1 = 0x10000; // Data ref 0x00008C9C ... 0xF8AD6677 0x6A041D69 0x4C46FE37 0xDC4CE2EB
-    a0 = a0 - 29544; // Data ref 0x00008C98 ... 0x692808F0 0xF8AD6677 0x6A041D69 0x4C46FE37
-    a1 = a1 - 29540; // Data ref 0x00008C9C ... 0xF8AD6677 0x6A041D69 0x4C46FE37 0xDC4CE2EB
-    a2 = 102;
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    t2 = 0;
-    if (v0 != 0)
-        goto loc_000053CC;
-    v1 = 0x10000; // Data ref 0x00008ED0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v1 - 28976); // Data ref 0x00008ED0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008CAC ... 0x921567B6 0x8A4D3D49 0x0BF9E221 0xF364247E
-    v0 = v0 - 29524; // Data ref 0x00008CAC ... 0x921567B6 0x8A4D3D49 0x0BF9E221 0xF364247E
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 12) = s4;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    a0 = 0x10000; // Data ref 0x00008C70 ... 0xF5F12304 0x652DF0C0 0x9B56A6C6 0x820EE8B8
-    a1 = 0x10000; // Data ref 0x00008C74 ... 0x652DF0C0 0x9B56A6C6 0x820EE8B8 0xA9E2563B
-    v0 = -301;
-    a0 = a0 - 29584; // Data ref 0x00008C70 ... 0xF5F12304 0x652DF0C0 0x9B56A6C6 0x820EE8B8
-    a1 = a1 - 29580; // Data ref 0x00008C74 ... 0x652DF0C0 0x9B56A6C6 0x820EE8B8 0xA9E2563B
-    a3 = s3;
-    t0 = s1;
-    t1 = s2;
-    a2 = 102;
-    t2 = 0;
-    if (s0 == v0)
-        goto loc_000053F8;
-
-loc_000053B8:
-    a0 = *(s32*)(s5 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_000053CC:
-    v0 = s0;
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_000053F8:
-    v0 = 0x10000; // Data ref 0x00008ECC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 28980); // Data ref 0x00008ECC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008C84 ... 0x48BEEA21 0x4B22DE63 0x5381DB3A 0x92540330
-    v0 = v0 - 29564; // Data ref 0x00008C84 ... 0x48BEEA21 0x4B22DE63 0x5381DB3A 0x92540330
-    *(s32*)(sp + 4) = s6;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 12) = s4;
-    *(s32*)(sp + 0) = 0;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_000053B8;
-}
-
-sceMesgIns_driver_4A03F940(...) // at 0x00005424
-{
-    sp = sp - 32;
-    *(s32*)(sp + 16) = s4;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 12) = s3;
-    s3 = a0;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 8) = s2;
-    s2 = a2;
-    a2 = 0;
-    *(s32*)(sp + 4) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 0) = s0;
-    *(s32*)(sp + 20) = ra;
-    s0 = -108; // Data ref 0x14EE1AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008C98 ... 0x692808F0 0xF8AD6677 0x6A041D69 0x4C46FE37
-    a1 = 0x10000; // Data ref 0x00008CAC ... 0x921567B6 0x8A4D3D49 0x0BF9E221 0xF364247E
-    a0 = a0 - 29544; // Data ref 0x00008C98 ... 0x692808F0 0xF8AD6677 0x6A041D69 0x4C46FE37
-    a1 = a1 - 29524; // Data ref 0x00008CAC ... 0x921567B6 0x8A4D3D49 0x0BF9E221 0xF364247E
-    a2 = s3;
-    a3 = s1;
-    t0 = 0;
-    t2 = 0;
-    t3 = s2;
-    if (v0 != 0)
-        goto loc_000054DC;
-    v0 = 0x10000; // Data ref 0x00008ED0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t1 = *(s32*)(v0 - 28976); // Data ref 0x00008ED0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0, v1 = sub_000019D8(...);
-    s0 = v0;
-    a0 = 0x10000; // Data ref 0x00008C70 ... 0xF5F12304 0x652DF0C0 0x9B56A6C6 0x820EE8B8
-    a1 = 0x10000; // Data ref 0x00008C84 ... 0x48BEEA21 0x4B22DE63 0x5381DB3A 0x92540330
-    v0 = -301;
-    a0 = a0 - 29584; // Data ref 0x00008C70 ... 0xF5F12304 0x652DF0C0 0x9B56A6C6 0x820EE8B8
-    a1 = a1 - 29564; // Data ref 0x00008C84 ... 0x48BEEA21 0x4B22DE63 0x5381DB3A 0x92540330
-    a2 = s3;
-    a3 = s1;
-    t3 = s2;
-    t0 = 0;
-    t2 = 0;
-    if (s0 == v0)
-        goto loc_00005500;
-
-loc_000054C8:
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_000054DC:
-    v0 = s0;
-    ra = *(s32*)(sp + 20);
-    s4 = *(s32*)(sp + 16);
-    s3 = *(s32*)(sp + 12);
-    s2 = *(s32*)(sp + 8);
-    s1 = *(s32*)(sp + 4);
-    s0 = *(s32*)(sp + 0);
-    sp = sp + 32;
-    return (v1 << 32) | v0;
-
-loc_00005500:
-    v0 = 0x10000; // Data ref 0x00008ECC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t1 = *(s32*)(v0 - 28980); // Data ref 0x00008ECC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0, v1 = sub_000019D8(...);
-    s0 = v0;
-    goto loc_000054C8;
-}
-
-sceMesgLed_driver_EBB4613D(...) // at 0x00005514
-{
-    sp = sp - 48;
-    *(s32*)(sp + 32) = s4;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    a1 = 1;
-    *(s32*)(sp + 28) = s3;
-    *(s32*)(sp + 36) = ra;
-    s3 = a3; // Data ref 0x15321AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008CC0 ... 0x0DAA06F0 0xA27D26CA 0x6E24CEB9 0x97A832FD
-    a1 = 0x10000; // Data ref 0x00008CC4 ... 0xA27D26CA 0x6E24CEB9 0x97A832FD 0x19197CF4
-    t0 = s0;
-    a0 = a0 - 29504; // Data ref 0x00008CC0 ... 0x0DAA06F0 0xA27D26CA 0x6E24CEB9 0x97A832FD
-    a1 = a1 - 29500; // Data ref 0x00008CC4 ... 0xA27D26CA 0x6E24CEB9 0x97A832FD 0x19197CF4
-    a3 = s2;
-    t1 = s1;
-    a2 = 101;
-    t2 = 0;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_000055C0;
-    v0 = 0x10000; // Data ref 0x00008ED4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 28972); // Data ref 0x00008ED4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008CD4 ... 0x31203277 0x1C4B7FDF 0xC3D2D78D 0xA9F8A923
-    v1 = 5;
-    v0 = v0 - 29484; // Data ref 0x00008CD4 ... 0x31203277 0x1C4B7FDF 0xC3D2D78D 0xA9F8A923
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 12) = s3;
-    *(s32*)(sp + 0) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_000055C0:
-    v0 = s0;
-    ra = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_66B348B2(...) // at 0x000055E4
-{
-    sp = sp - 48;
-    *(s32*)(sp + 32) = s4;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    a1 = 1;
-    *(s32*)(sp + 28) = s3;
-    *(s32*)(sp + 36) = ra;
-    s3 = a3;
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008CE8 ... 0xE1ED06F0 0x664DB62D 0x4D8EA3CB 0x63B16F13
-    a1 = 0x10000; // Data ref 0x00008CEC ... 0x664DB62D 0x4D8EA3CB 0x63B16F13 0xF221CC4C
-    t0 = s0;
-    a0 = a0 - 29464; // Data ref 0x00008CE8 ... 0xE1ED06F0 0x664DB62D 0x4D8EA3CB 0x63B16F13
-    a1 = a1 - 29460; // Data ref 0x00008CEC ... 0x664DB62D 0x4D8EA3CB 0x63B16F13 0xF221CC4C
-    a3 = s2;
-    t1 = s1;
-    a2 = 102;
-    t2 = 0;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00005690;
-    v0 = 0x10000; // Data ref 0x00008ED8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 28968); // Data ref 0x00008ED8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008CFC ... 0x8A61ACA5 0xC44AD26B 0x5A3B7596 0x2F46F68C
-    v1 = 5;
-    v0 = v0 - 29444; // Data ref 0x00008CFC ... 0x8A61ACA5 0xC44AD26B 0x5A3B7596 0x2F46F68C
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 12) = s3;
-    *(s32*)(sp + 0) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00005690:
-    v0 = s0;
-    ra = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_B2D95FDF(...) // at 0x000056B4
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    *(s32*)(sp + 32) = ra;
-    a1 = 1;
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x10000; // Data ref 0x00008D10 ... 0x3C2A08F0 0x49382E1E 0x0816D4DA 0xBCF32E27
-    a1 = 0x10000; // Data ref 0x00008D14 ... 0x49382E1E 0x0816D4DA 0xBCF32E27 0x93807537
-    t0 = s0;
-    a0 = a0 - 29424; // Data ref 0x00008D10 ... 0x3C2A08F0 0x49382E1E 0x0816D4DA 0xBCF32E27
-    a1 = a1 - 29420; // Data ref 0x00008D14 ... 0x49382E1E 0x0816D4DA 0xBCF32E27 0x93807537
-    a3 = s2;
-    t1 = s1;
-    a2 = 103;
-    t2 = 0;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00005750;
-    v0 = 0x10000; // Data ref 0x00008EDC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 28964); // Data ref 0x00008EDC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 2;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00005750:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_C9ABD2F2(...) // at 0x00005770
-{
-    sp = sp - 48;
-    *(s32*)(sp + 28) = s3;
-    s3 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a1;
-    a1 = 1;
-    *(s32*)(sp + 16) = s0;
-    *(s32*)(sp + 32) = ra;
-    s0 = a2;
-    v0, v1 = sceKernelPollSema(...);
-    a0 = 0x10000; // Data ref 0x00008D10 ... 0x3C2A08F0 0x49382E1E 0x0816D4DA 0xBCF32E27
-    a1 = 0x10000; // Data ref 0x00008D14 ... 0x49382E1E 0x0816D4DA 0xBCF32E27 0x93807537
-    t1 = s0;
-    a0 = a0 - 29424; // Data ref 0x00008D10 ... 0x3C2A08F0 0x49382E1E 0x0816D4DA 0xBCF32E27
-    a1 = a1 - 29420; // Data ref 0x00008D14 ... 0x49382E1E 0x0816D4DA 0xBCF32E27 0x93807537
-    a3 = s2;
-    t0 = s1;
-    a2 = 103;
-    t2 = 1;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_00005808;
-    v0 = 0x10000; // Data ref 0x00008EDC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 28964); // Data ref 0x00008EDC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 2;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 8) = 0;
-    *(s32*)(sp + 12) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s3 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_00005808:
-    v0 = s0;
-    ra = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_91E0A9AD(...) // at 0x00005828
-{
-    sp = sp - 48;
-    *(s32*)(sp + 32) = s4;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    a1 = 1;
-    *(s32*)(sp + 28) = s3;
-    *(s32*)(sp + 36) = ra;
-    s3 = a3;
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x00000; // Data ref 0x000072F8 ... 0x407810F0 0xF1CAADAF 0xEC915995 0x4ED0271B
-    a1 = 0x00000; // Data ref 0x000072FC ... 0xF1CAADAF 0xEC915995 0x4ED0271B 0xE73DF38A
-    t0 = s0;
-    a0 = a0 + 29432; // Data ref 0x000072F8 ... 0x407810F0 0xF1CAADAF 0xEC915995 0x4ED0271B
-    a1 = a1 + 29436; // Data ref 0x000072FC ... 0xF1CAADAF 0xEC915995 0x4ED0271B 0xE73DF38A
-    a3 = s2;
-    t1 = s1;
-    a2 = 106;
-    t2 = 0;
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_000058D4;
-    v0 = 0x10000; // Data ref 0x00008E00 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29184); // Data ref 0x00008E00 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x00000; // Data ref 0x0000730C ... 0xFEF57B84 0x7AAD4DE8 0x0E2806B5 0xE181FA09
-    v1 = 5;
-    v0 = v0 + 29452; // Data ref 0x0000730C ... 0xFEF57B84 0x7AAD4DE8 0x0E2806B5 0xE181FA09
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 12) = s3;
-    *(s32*)(sp + 0) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-
-loc_000058D4:
-    v0 = s0;
-    ra = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-}
-
-scePauth_driver_F7AA47F6(...) // at 0x000058F8 - Aliases: scePauth_F7AA47F6
-{
-    v0 = a0 + a1;
-    v0 = v0 | a0;
-    v1 = k1 << 11;
-    v0 = v0 | a1;
-    sp = sp - 64;
-    v0 = v1 & v0;
-    *(s32*)(sp + 36) = s5;
-    s5 = k1;
-    k1 = v1;
-    *(s32*)(sp + 32) = s4;
-    s4 = a3;
-    *(s32*)(sp + 28) = s3;
-    s3 = a2;
-    *(s32*)(sp + 24) = s2;
-    s2 = a1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a0;
-    *(s32*)(sp + 48) = ra;
-    *(s32*)(sp + 44) = s7;
-    *(s32*)(sp + 40) = s6;
-    *(s32*)(sp + 16) = s0;
-    if ((s32)v0 < 0)
-        goto loc_00005978;
-    v0 = a2 + 4;
-    v0 = v0 | a2;
-    v0 = v0 & v1;
-    if ((s32)v0 < 0)
-    {
-        s0 = -110;
-        goto loc_0000597C;
-    }
-    v0 = a3 + 16;
-    v0 = v0 | a3;
-    v0 = v0 & v1;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    if ((s32)v0 >= 0)
-        goto loc_000059E4;
-
-loc_00005978:
-    s0 = -110;
-
-loc_0000597C:
-    v0 = (s32)s0 < (s32)-299;
-    k1 = s5;
-    if (v0 == 0)
-        goto loc_000059C0;
-    s0 = 0x80000000;
-    s0 = s0 | 0x108;
-
-loc_00005990:
-    v0 = s0;
-    ra = *(s32*)(sp + 48);
-    s7 = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 64;
-    return (v1 << 32) | v0;
-
-loc_000059C0:
-    v1 = 0x80000000;
-    v1 = v1 | 0x21;
-    a1 = (s32)s0 < (s32)0;
-    v0 = 0x80000000;
-    a0 = (s32)s0 < (s32)-199;
-    v0 = v0 | 0x1FF;
-    if (a1 != 0)
-        s0 = v1;
-    if (a0 != 0)
-        s0 = v0;
-    goto loc_00005990;
-
-loc_000059E4:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    a2 = 0; // Data ref 0x16641AF7
-    v0, v1 = sceKernelWaitSema(...);
-    s0 = -108;
-    if (v0 != 0)
-        goto loc_0000597C;
-    v0 = 0x10000; // Data ref 0x00008E08 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29176); // Data ref 0x00008E08 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007348 ... 0x2FD312F0 0x0369FBC5 0xBACF7A20 0xB8F8902C
-    a1 = 0x00000; // Data ref 0x0000734C ... 0x0369FBC5 0xBACF7A20 0xB8F8902C 0xDEF1D24D
-    v0 = 0x00000; // Data ref 0x0000735C ... 0x7BDD1EA9 0xB522BB09 0x6930A39D 0xD80E6E13
-    v0 = v0 + 29532; // Data ref 0x0000735C ... 0x7BDD1EA9 0xB522BB09 0x6930A39D 0xD80E6E13
-    a0 = a0 + 29512; // Data ref 0x00007348 ... 0x2FD312F0 0x0369FBC5 0xBACF7A20 0xB8F8902C
-    a1 = a1 + 29516; // Data ref 0x0000734C ... 0x0369FBC5 0xBACF7A20 0xB8F8902C 0xDEF1D24D
-    s7 = 5;
-    a2 = 71;
-    a3 = s1;
-    t0 = s2;
-    t1 = s3;
-    t2 = 0;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s7;
-    *(s32*)(sp + 12) = s4;
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    v0 = -301;
-    cond = (s0 == v0);
-    v0 = 0x10000; // Data ref 0x00008E04 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    if (cond)
-        goto loc_00005A70;
-
-loc_00005A58:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    goto loc_0000597C;
-
-loc_00005A70:
-    t3 = *(s32*)(v0 - 29180); // Data ref 0x00008E04 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x00007320 ... 0x2FD311F0 0x96486B3A 0x80C8A586 0x4BE66C69
-    a1 = 0x00000; // Data ref 0x00007324 ... 0x96486B3A 0x80C8A586 0x4BE66C69 0x441704F6
-    v0 = 0x00000; // Data ref 0x00007334 ... 0x7BDD1EA9 0xB522BB09 0x6930A39D 0xD80E6E13
-    v0 = v0 + 29492; // Data ref 0x00007334 ... 0x7BDD1EA9 0xB522BB09 0x6930A39D 0xD80E6E13
-    a0 = a0 + 29472; // Data ref 0x00007320 ... 0x2FD311F0 0x96486B3A 0x80C8A586 0x4BE66C69
-    a1 = a1 + 29476; // Data ref 0x00007324 ... 0x96486B3A 0x80C8A586 0x4BE66C69 0x441704F6
-    a3 = s1;
-    t0 = s2;
-    t1 = s3;
-    a2 = 71;
-    t2 = 0;
-    *(s32*)(sp + 4) = s7;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 12) = s4;
-    *(s32*)(sp + 0) = 0; // Data ref 0x165F0038
-    v0, v1 = sub_000000E0(...);
-    s0 = v0;
-    goto loc_00005A58;
-}
-
-scePauth_driver_98B83B5D(...) // at 0x00005ABC - Aliases: scePauth_98B83B5D
-{
-    v1 = a0 + a1;
-    sp = sp - 48;
-    v1 = v1 | a0;
-    *(s32*)(sp + 24) = s2;
-    v1 = v1 | a1;
-    s2 = a0;
-    v0 = a2 + 4;
-    a0 = k1 << 11;
-    v0 = v0 | a2;
-    v1 = a0 & v1;
-    *(s32*)(sp + 36) = s5;
-    v0 = v0 & a0;
-    s5 = k1;
-    *(s32*)(sp + 32) = s4;
-    k1 = a0;
-    s4 = a3;
-    *(s32*)(sp + 28) = s3;
-    s3 = a1;
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    *(s32*)(sp + 16) = s0;
-    s0 = -110;
-    *(s32*)(sp + 44) = ra;
-    *(s32*)(sp + 40) = s6;
-    if ((s32)v1 < 0)
-        goto loc_00005B40;
-    v1 = a3 + 16;
-    if ((s32)v0 < 0)
-        goto loc_00005B40;
-    v0 = v1 | a3;
-    v0 = v0 & a0;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    a2 = 0;
-    if ((s32)v0 >= 0)
-        goto loc_00005BA0;
-
-loc_00005B40:
-    v0 = 0x80000000;
-    a1 = (s32)s0 < (s32)0;
-    a2 = 0x80000000;
-    v0 = v0 | 0x21;
-    v1 = (s32)s0 < (s32)-199;
-    a0 = (s32)s0 < (s32)-299;
-    a2 = a2 | 0x1FF;
-    if (a1 != 0)
-        s0 = v0;
-    k1 = s5;
-    cond = (a0 == 0);
-    if (v1 != 0)
-        s0 = a2;
-    if (cond)
-        goto loc_00005B74;
-    s0 = 0x80000000;
-    s0 = s0 | 0x108;
-
-loc_00005B74:
-    v0 = s0;
-    ra = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 48;
-    return (v1 << 32) | v0;
-
-loc_00005BA0:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = -108; // Data ref 0x16961AF7
-    v0, v1 = sceKernelWaitSema(...);
-    a0 = 0x00000; // Data ref 0x00007370 ... 0x2FD313F0 0x16C824B0 0x1CF0E843 0x7367308C
-    a1 = 0x00000; // Data ref 0x00007374 ... 0x16C824B0 0x1CF0E843 0x7367308C 0xEF35963E
-    a0 = a0 + 29552; // Data ref 0x00007370 ... 0x2FD313F0 0x16C824B0 0x1CF0E843 0x7367308C
-    a1 = a1 + 29556; // Data ref 0x00007374 ... 0x16C824B0 0x1CF0E843 0x7367308C 0xEF35963E
-    a3 = s2;
-    t0 = s3;
-    t1 = s1;
-    a2 = 71;
-    t2 = 0;
-    if (v0 != 0)
-        goto loc_00005B40;
-    v0 = 0x10000; // Data ref 0x00008E0C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29172); // Data ref 0x00008E0C ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x00000; // Data ref 0x00007384 ... 0x7BDD1EA9 0xB522BB09 0x6930A39D 0xD80E6E13
-    v1 = 5;
-    v0 = v0 + 29572; // Data ref 0x00007384 ... 0x7BDD1EA9 0xB522BB09 0x6930A39D 0xD80E6E13
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 12) = s4;
-    *(s32*)(sp + 0) = 0;
-    v0, v1 = sub_000000E0(...);
-    a1 = 1;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = v0;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s0 = v1;
-    goto loc_00005B40;
-}
-
-sceMesgLed_driver_31D6D8AA(...) // at 0x00005C18
-{
-    sp = sp - 64;
-    *(s32*)(sp + 40) = s6;
-    s6 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 24) = s2;
-    s2 = a0;
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 20) = s1;
-    s1 = a2;
-    a2 = 0;
-    *(s32*)(sp + 16) = s0;
-    s0 = a1;
-    a1 = 1;
-    *(s32*)(sp + 32) = s4;
-    s4 = -108;
-    *(s32*)(sp + 28) = s3;
-    s3 = a3;
-    *(s32*)(sp + 48) = ra;
-    *(s32*)(sp + 44) = s7;
-    *(s32*)(sp + 36) = s5; // Data ref 0x16D01AF7
-    v0, v1 = sceKernelWaitSema(...);
-    cond = (v0 != 0);
-    v0 = s4;
-    if (cond)
-        goto loc_00005D04;
-    v0 = 0x10000; // Data ref 0x00008DF8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29192); // Data ref 0x00008DF8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 10;
-    *(s32*)(sp + 4) = v0;
-    a0 = 0x10000; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    a1 = 0x10000; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    v0 = 0x00000; // Data ref 0x0000727C ... 0x3455BA69 0x71D6C0F0 0x97DB1FE3 0x2AD27CE0
-    v0 = v0 + 29308; // Data ref 0x0000727C ... 0x3455BA69 0x71D6C0F0 0x97DB1FE3 0x2AD27CE0
-    a0 = a0 - 29276; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    a1 = a1 - 29272; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    a2 = 72;
-    a3 = s2;
-    t0 = s0;
-    t1 = s1;
-    t2 = 0;
-    *(s32*)(sp + 8) = v0;
-    s5 = -301;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 12) = s3;
-    v0, v1 = sub_000000E0(...);
-    s4 = v0;
-    if (v0 == s5)
-        goto loc_00005F88;
-
-loc_00005CC8:
-    t0 = 0x10000; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = *(s32*)(t0 - 29188); // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 1;
-    cond = (v1 == v0);
-    v0 = 3;
-    if (cond)
-        goto loc_00005EC0;
-    cond = (v1 == v0);
-    v0 = 4;
-    if (cond)
-        goto loc_00005DF8;
-    cond = (v1 == v0);
-    v0 = 0x10000; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    if (cond)
-        goto loc_00005D30;
-
-loc_00005CEC:
-    a0 = *(s32*)(s6 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s4 = v1;
-    v0 = s4;
-
-loc_00005D04:
-    ra = *(s32*)(sp + 48);
-    s7 = *(s32*)(sp + 44);
-    s6 = *(s32*)(sp + 40);
-    s5 = *(s32*)(sp + 36);
-    s4 = *(s32*)(sp + 32);
-    s3 = *(s32*)(sp + 28);
-    s2 = *(s32*)(sp + 24);
-    s1 = *(s32*)(sp + 20);
-    s0 = *(s32*)(sp + 16);
-    sp = sp + 64;
-    return (v1 << 32) | v0;
-
-loc_00005D30:
-    v1 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29336; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a2 = v1 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005D40:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005D40;
-    v0 = 0x10000; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    v1 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29332; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    a2 = v1 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005D70:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005D70;
-    v0 = 0x10000; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    v1 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29276; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    a2 = v1 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005DA0:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005DA0;
-    v0 = 0x10000; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    v1 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29272; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    a2 = v1 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005DD0:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005DD0;
-    v0 = 2;
-
-loc_00005DF0:
-    *(s32*)(t0 - 29188) = v0; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    goto loc_00005CEC;
-
-loc_00005DF8:
-    v0 = 0x10000; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    v1 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29356; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a2 = v1 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005E0C:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005E0C;
-    v0 = 0x10000; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    v1 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29352; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    a2 = v1 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005E3C:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005E3C;
-    a0 = 0x10000; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    v0 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = a0 - 29296; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    a2 = v0 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005E6C:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005E6C;
-    a1 = 0x10000; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    v0 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = a1 - 29292; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    a3 = v0 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = 0;
-
-loc_00005E9C:
-    v0 = a2 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a2 = a2 + 1;
-    v0 = (u32)a2 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005E9C;
-    v0 = 2;
-    goto loc_00005DF0;
-
-loc_00005EC0:
-    v0 = 0x10000; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    v1 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29376; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a2 = v1 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005ED4:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005ED4;
-    v0 = 0x10000; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    v1 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29372; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    a2 = v1 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005F04:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005F04;
-    a0 = 0x10000; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    v0 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = a0 - 29316; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    a2 = v0 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00005F34:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005F34;
-    a1 = 0x10000; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    v0 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = a1 - 29312; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    a3 = v0 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = 0;
-
-loc_00005F64:
-    v0 = a2 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a2 = a2 + 1;
-    v0 = (u32)a2 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00005F64;
-    v0 = 2;
-    goto loc_00005DF0;
-
-loc_00005F88:
-    v0 = 0x10000; // Data ref 0x00008DF4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29196); // Data ref 0x00008DF4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    a1 = 0x10000; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    v0 = 0x00000; // Data ref 0x00007268 ... 0x3455BA69 0x71D6C0F0 0x97DB1FE3 0x2AD27CE0
-    v1 = 7;
-    v0 = v0 + 29288; // Data ref 0x00007268 ... 0x3455BA69 0x71D6C0F0 0x97DB1FE3 0x2AD27CE0
-    a0 = a0 - 29296; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    a1 = a1 - 29292; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    a2 = 72;
-    a3 = s2;
-    t0 = s0;
-    t1 = s1;
-    t2 = 0;
-    *(s32*)(sp + 4) = v1;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 12) = s3; // Data ref 0x177C0038
-    v0, v1 = sub_000000E0(...);
-    s4 = v0;
-    if (v0 != s5)
-        goto loc_00005CC8;
-    v0 = 0x10000; // Data ref 0x00008DF0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29200); // Data ref 0x00008DF0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x10000; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    a1 = 0x10000; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    v0 = 0x00000; // Data ref 0x00007254 ... 0x3455BA69 0x71D6C0F0 0x97DB1FE3 0x2AD27CE0
-    v0 = v0 + 29268; // Data ref 0x00007254 ... 0x3455BA69 0x71D6C0F0 0x97DB1FE3 0x2AD27CE0
-    a0 = a0 - 29316; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    a1 = a1 - 29312; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    s7 = 5;
-    a2 = 72;
-    a3 = s2;
-    t0 = s0;
-    t1 = s1;
-    t2 = 0;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 0) = 0;
-    *(s32*)(sp + 4) = s7;
-    *(s32*)(sp + 12) = s3;
-    v0, v1 = sub_000000E0(...);
-    s4 = v0;
-    if (v0 != s5)
-        goto loc_00005CC8;
-    v0 = 0x10000; // Data ref 0x00008DEC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t3 = *(s32*)(v0 - 29204); // Data ref 0x00008DEC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0x00000; // Data ref 0x0000722C ... 0x2E5E10F0 0xAF5B5C9D 0x7E69D88C 0x96709F51
-    a1 = 0x00000; // Data ref 0x00007230 ... 0xAF5B5C9D 0x7E69D88C 0x96709F51 0xE8C4D5E6
-    v0 = 0x00000; // Data ref 0x00007240 ... 0x3455BA69 0x71D6C0F0 0x97DB1FE3 0x2AD27CE0
-    v0 = v0 + 29248; // Data ref 0x00007240 ... 0x3455BA69 0x71D6C0F0 0x97DB1FE3 0x2AD27CE0
-    a0 = a0 + 29228; // Data ref 0x0000722C ... 0x2E5E10F0 0xAF5B5C9D 0x7E69D88C 0x96709F51
-    a1 = a1 + 29232; // Data ref 0x00007230 ... 0xAF5B5C9D 0x7E69D88C 0x96709F51 0xE8C4D5E6
-    a3 = s2;
-    t0 = s0;
-    t1 = s1;
-    a2 = 72;
-    t2 = 0;
-    *(s32*)(sp + 4) = s7;
-    *(s32*)(sp + 8) = v0;
-    *(s32*)(sp + 12) = s3;
-    *(s32*)(sp + 0) = 0;
-    v0, v1 = sub_000000E0(...);
-    s4 = v0;
-    goto loc_00005CC8;
-}
-
-sceDbsvr_driver_94561901(...) // at 0x00006080
-{
-    sp = sp - 32;
-    *(s32*)(sp + 12) = s3;
-    s3 = 0x10000; // Data ref 0x000093F4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    *(s32*)(sp + 8) = s2;
-    s2 = a0;
-    a2 = 0;
-    a0 = *(s32*)(s3 - 27660); // Data ref 0x000093F4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(sp + 4) = s1;
-    s1 = -108;
-    *(s32*)(sp + 16) = ra;
-    *(s32*)(sp + 0) = s0; // Data ref 0x17321AF7
-    v0, v1 = sceKernelWaitSema(...);
-    cond = (v0 != 0);
-    v0 = s1;
-    if (cond)
-        goto loc_00006118;
-    s0 = 0x10000; // Data ref 0x00009340 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s0 = s0 - 27840; // Data ref 0x00009340 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 20;
-    a0 = s0;
-    a2 = 0;
-    a3 = 0;
-    t0 = 14;
-    v0, v1 = sceUtilsBufferCopyWithRange(...);
-    a1 = 0;
-    if (v0 == 0)
-        goto loc_00006134;
-    s1 = -101;
-    if ((s32)v0 < 0)
-        goto loc_00006100;
-    a0 = v0 ^ 0xC;
-    v0 = -107;
-    v1 = -104;
-    s1 = v0;
-    if (a0 != 0)
-        s1 = v1;
-
-loc_00006100:
-    a0 = *(s32*)(s3 - 27660); // Data ref 0x000093F4 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s1 = v1;
-    v0 = s1;
-
-loc_00006118:
-    ra = *(s32*)(sp + 16);
-    s3 = *(s32*)(sp + 12);
-    s2 = *(s32*)(sp + 8);
-    s1 = *(s32*)(sp + 4);
-    s0 = *(s32*)(sp + 0);
-    sp = sp + 32;
-    return (v1 << 32) | v0;
-
-loc_00006134:
-    v0 = a1 + s0;
-    a0 = *(u8*)(v0 + 0);
-    v1 = s2 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)20;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006134;
-    s1 = 0;
-    goto loc_00006100;
-}
-
-sub_00006158(...) // at 0x00006158
-{
-    t0 = 0;
-    if (a2 == 0)
-        goto loc_00006188;
-    v1 = *(u8*)(a0 + 0);
-
-loc_00006164:
-    v0 = *(u8*)(a1 + 0);
-    t0 = t0 + 1;
-    a3 = (u32)t0 < (u32)a2;
-    a0 = a0 + 1;
-    a1 = a1 + 1;
-    t1 = v1 - v0;
-    if (v1 != v0)
-        goto loc_0000618C;
-    if (a3 != 0)
-    {
-        v1 = *(u8*)(a0 + 0);
-        goto loc_00006164;
-    }
-
-loc_00006188:
-    t1 = 0;
-
-loc_0000618C:
-    v0 = t1;
-    return (v1 << 32) | v0;
-}
-
-sceMesgLed_driver_9E3C79D9(...) // at 0x00006194
-{
-    sp = sp - 16;
-    *(s32*)(sp + 8) = s2;
-    t0 = -201;
-    s2 = a2;
-    *(s32*)(sp + 0) = s0;
-    s0 = a0;
-    *(s32*)(sp + 12) = ra;
-    *(s32*)(sp + 4) = s1;
-    if (a0 == 0)
-        goto loc_00006274;
-    v0 = (u32)a1 < (u32)352;
-    t0 = -202;
-    if (v0 != 0)
-        goto loc_00006274;
-    v0 = a0 & 0x3F;
-    t0 = -203;
-    if (v0 != 0)
-        goto loc_00006274;
-    v0 = 0x220000;
-    v1 = (a0 >> 27) & 0x0000001F;
-    v0 = v0 | 0x202;
-    v0 = (s32)v0 >> v1;
-    v0 = v0 & 0x1;
-    t0 = -204;
-    if (v0 == 0)
-        goto loc_00006274;
-    s1 = a0 + 208;
-    a0 = 0x10000; // Data ref 0x00008808 ... 0xADF305F0 0x5E709912 0xD06C0724 0x7EFE062D
-    a0 = a0 - 30712; // Data ref 0x00008808 ... 0xADF305F0 0x5E709912 0xD06C0724 0x7EFE062D
-    a1 = s1;
-    a2 = 4; // Data ref 0x18401856
-    v0, v1 = sub_00006158(...);
-    cond = (v0 == 0);
-    v0 = 0x10000; // Data ref 0x00008EE0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    if (cond)
-        goto loc_00006230;
-    a0 = 0x10000; // Data ref 0x00008998 ... 0x279D05F0 0xB53BDC23 0xEAD682A9 0x2B6EA363
-    a0 = a0 - 30312; // Data ref 0x00008998 ... 0x279D05F0 0xB53BDC23 0xEAD682A9 0x2B6EA363
-    a1 = s1;
-    a2 = 4;
-    v0, v1 = sub_00006158(...);
-    t0 = 0x80000000;
-    t0 = t0 | 0x4;
-    if (v0 != 0)
-        goto loc_00006274;
-    v0 = 0x10000; // Data ref 0x00008EE0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-
-loc_00006230:
-    v0 = v0 - 28960; // Data ref 0x00008EE0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = s0 + 228;
-    t0 = 0;
-    a1 = 0;
-    a3 = *(s8*)(v0 + 0);
-
-loc_00006244:
-    a2 = *(s8*)(v1 + 0);
-    a1 = a1 + 1;
-    a0 = (s32)a1 < (s32)8;
-    v0 = v0 + 1;
-    v1 = v1 + 1;
-    if (a3 != a2)
-        goto loc_000062B4;
-    if (a0 != 0)
-    {
-        a3 = *(s8*)(v0 + 0);
-        goto loc_00006244;
-    }
-
-loc_00006264:
-    a1 = 0;
-    if (t0 != 0)
-        goto loc_00006290;
-    t0 = 0x80000000;
-    t0 = t0 | 0x4;
-
-loc_00006274:
-    ra = *(s32*)(sp + 12);
-    s2 = *(s32*)(sp + 8);
-    s1 = *(s32*)(sp + 4);
-    s0 = *(s32*)(sp + 0);
-    v0 = t0;
-    sp = sp + 16;
-    return (v1 << 32) | v0;
-
-loc_00006290:
-    v0 = s0 + a1;
-    a0 = *(u8*)(v0 + 228);
-    v1 = s2 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)8;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006290;
-    t0 = 0;
-    goto loc_00006274;
-
-loc_000062B4:
-    t0 = a3 - a2;
-    goto loc_00006264;
-}
-
-sceResmgr_driver_8E6C62C8(...) // at 0x000062BC - Aliases: sceResmgr_8E6C62C8
-{
-    v0 = a0 + 120;
-    v1 = k1 << 11;
-    v0 = v0 | a0;
-    sp = sp - 32;
-    v0 = v0 & v1;
-    *(s32*)(sp + 12) = s3;
-    s3 = k1;
-    k1 = v1;
-    *(s32*)(sp + 4) = s1;
-    s1 = -110;
-    *(s32*)(sp + 0) = s0;
-    s0 = a0;
-    *(s32*)(sp + 28) = ra;
-    *(s32*)(sp + 24) = s6;
-    *(s32*)(sp + 20) = s5;
-    *(s32*)(sp + 16) = s4;
-    *(s32*)(sp + 8) = s2;
-    if ((s32)v0 < 0)
-        goto loc_00006484;
-    s4 = 0x10000; // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    a2 = 0; // Data ref 0x18991AF7
-    v0, v1 = sceKernelWaitSema(...);
-    s1 = -108;
-    if (v0 != 0)
-        goto loc_00006484;
-    s6 = 0x10000; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = *(s32*)(s6 - 29188); // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    s1 = -102;
-    if (v0 != 0)
-        goto loc_00006410;
-    v0 = 0x10000; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 28952; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_0000633C:
-    v0 = s0 + a1;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)120;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_0000633C;
-    s2 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = s2 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    t0 = 0x10000; // Data ref 0x00008DC0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(t0 - 29248) = v1; // Data ref 0x00008DC0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 + 4;
-    a2 = v0 - 28952; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006378:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)64;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006378;
-    a0 = *(s32*)(t0 - 29248); // Data ref 0x00008DC0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 80;
-    v1 = 0x10000; // Data ref 0x00009144 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    *(s32*)(a0 + 0) = v0;
-    v0 = 0x00000; // Data ref 0x00007290 ... 0xEB6984AC 0xE3EE5119 0xF8935DFD 0x564797AB
-    a3 = v1 - 28348; // Data ref 0x00009144 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 + 29328; // Data ref 0x00007290 ... 0xEB6984AC 0xE3EE5119 0xF8935DFD 0x564797AB
-    a1 = 0;
-
-loc_000063B4:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000063B4;
-    s0 = s2 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = s0;
-    a1 = 84;
-    a2 = s0;
-    a3 = 84;
-    t0 = 11;
-    v0, v1 = sceUtilsBufferCopyWithRange(...);
-    s5 = 0x10000; // Data ref 0x00009280 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    if (v0 == 0)
-        goto loc_000064B4;
-    s1 = -102;
-    if ((s32)v0 < 0)
-        goto loc_00006410;
-    a0 = v0 ^ 0xC;
-    v1 = -105;
-
-loc_00006404:
-    v0 = -107;
-    s1 = v0;
-    if (a0 != 0)
-        s1 = v1;
-
-loc_00006410:
-    v0 = 0x10000; // Data ref 0x00009280 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = v0 - 28032; // Data ref 0x00009280 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0;
-
-loc_0000641C:
-    v1 = a0 + a1;
-    a0 = a0 + 1;
-    v0 = (u32)a0 < (u32)16;
-    *(s8*)(v1 + 0) = 0;
-    if (v0 != 0)
-        goto loc_0000641C;
-    v0 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = v0 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0;
-
-loc_0000643C:
-    v1 = a0 + a1;
-    a0 = a0 + 1;
-    v0 = (u32)a0 < (u32)336;
-    *(s8*)(v1 + 0) = 0;
-    if (v0 != 0)
-        goto loc_0000643C;
-    v0 = 0x10000; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = v0 - 28952; // Data ref 0x00008EE8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0;
-
-loc_0000645C:
-    v1 = a0 + a1;
-    a0 = a0 + 1;
-    v0 = (u32)a0 < (u32)336;
-    *(s8*)(v1 + 0) = 0;
-    if (v0 != 0)
-        goto loc_0000645C;
-    a0 = *(s32*)(s4 - 27664); // Data ref 0x000093F0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 1;
-    v0, v1 = sceKernelSignalSema(...);
-    v1 = -109;
-    if (v0 != 0)
-        s1 = v1;
-
-loc_00006484:
-    v0 = s1;
-    k1 = s3;
-    ra = *(s32*)(sp + 28);
-    s6 = *(s32*)(sp + 24);
-    s5 = *(s32*)(sp + 20);
-    s4 = *(s32*)(sp + 16);
-    s3 = *(s32*)(sp + 12);
-    s2 = *(s32*)(sp + 8);
-    s1 = *(s32*)(sp + 4);
-    s0 = *(s32*)(sp + 0);
-    sp = sp + 32;
-    return (v1 << 32) | v0;
-
-loc_000064B4:
-    a2 = s0;
-    a1 = 0;
-    a3 = s5 - 28032; // Data ref 0x00009280 ... 0x00000000 0x00000000 0x00000000 0x00000000
-
-loc_000064C0:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)20;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000064C0;
-    v0 = 0x10000; // Data ref 0x00009114 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008F28 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 28396; // Data ref 0x00009114 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v1 - 28888; // Data ref 0x00008F28 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000064F0:
-    v0 = a1 + a2;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a3;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000064F0;
-    s0 = s2 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = s0;
-    a2 = 86;
-    a1 = 16;
-    a3 = 0;
-    v0, v1 = sub_00000000(...);
-    s1 = v0;
-    a2 = s5 - 28032; // Data ref 0x00009280 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0;
-    if (v0 == 0)
-        goto loc_00006548;
-
-loc_00006534:
-    a0 = s1 ^ 0xC;
-    v1 = -106;
-    if ((s32)s1 >= 0)
-        goto loc_00006404;
-    s1 = -103;
-    goto loc_00006410;
-
-loc_00006548:
-    a1 = *(s8*)(a2 + 0);
-
-loc_0000654C:
-    v1 = *(s8*)(s0 + 0);
-    a0 = a0 + 1;
-    v0 = (s32)a0 < (s32)16;
-    a2 = a2 + 1;
-    s0 = s0 + 1;
-    if (a1 != v1)
-        goto loc_00006BC4;
-    if (v0 != 0)
-    {
-        a1 = *(s8*)(a2 + 0);
-        goto loc_0000654C;
-    }
-
-loc_0000656C:
-    v0 = 0x00000; // Data ref 0x000072B0 ... 0x81672C2E 0x80B60DB2 0x04EB997D 0xB037C35F
-    if (s1 != 0)
-        goto loc_00006BBC;
-    a3 = v0 + 29360; // Data ref 0x000072B0 ... 0x81672C2E 0x80B60DB2 0x04EB997D 0xB037C35F
-    a2 = s2 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006580:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)40;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006580;
-    v0 = 0x10000; // Data ref 0x00009280 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 28032; // Data ref 0x00009280 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = a2 + 40;
-    a1 = 0;
-
-loc_000065AC:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)20;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000065AC;
-    v0 = 0x10000; // Data ref 0x00008F38 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 28872; // Data ref 0x00008F38 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = a2 + 20;
-    a1 = 0;
-
-loc_000065D8:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a2 + a1;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)40;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000065D8;
-    s0 = s2 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a0 = 0;
-    a1 = 0;
-    a2 = s0;
-    a3 = 100;
-    t0 = 17; // Data ref 0x19041AFD
-    v0, v1 = sceUtilsBufferCopyWithRange(...);
-    s1 = -303;
-    if (v0 != 0)
-        goto loc_00006410;
-    v0 = 0x10000; // Data ref 0x00008EF8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = s0 + 20;
-    a3 = v0 - 28936; // Data ref 0x00008EF8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006628:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)48;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006628;
-    v0 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x00000; // Data ref 0x000072A0 ... 0x393A7700 0x6D47FC2A 0x7E433D16 0x50C3EFEF
-    s0 = v0 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 + 29344; // Data ref 0x000072A0 ... 0x393A7700 0x6D47FC2A 0x7E433D16 0x50C3EFEF
-    a2 = 0;
-
-loc_00006658:
-    v0 = a2 & 0xF;
-    a0 = a2 + s0;
-    v0 = v0 + a3;
-    a1 = *(u8*)(v0 + 0);
-    v1 = *(u8*)(a0 + 20);
-    a2 = a2 + 1;
-    v0 = (s32)a2 < (s32)48;
-    asm("xor        $v1, $v1, $a1");
-    *(s8*)(a0 + 20) = v1;
-    if (v0 != 0)
-        goto loc_00006658;
-    a0 = s0;
-    a1 = 48;
-    a2 = 86;
-    a3 = 0;
-    v0, v1 = sub_00000000(...);
-    s1 = v0;
-    if (v0 != 0)
-        goto loc_00006534;
-    v0 = 0x00000; // Data ref 0x000072A0 ... 0x393A7700 0x6D47FC2A 0x7E433D16 0x50C3EFEF
-    t0 = s0;
-    a3 = v0 + 29344; // Data ref 0x000072A0 ... 0x393A7700 0x6D47FC2A 0x7E433D16 0x50C3EFEF
-    a2 = 0;
-
-loc_000066AC:
-    v0 = a2 & 0xF;
-    a0 = a2 + t0;
-    v0 = v0 + a3;
-    a1 = *(u8*)(v0 + 0);
-    v1 = *(u8*)(a0 + 0);
-    a2 = a2 + 1;
-    v0 = (s32)a2 < (s32)48;
-    asm("xor        $v1, $v1, $a1");
-    *(s8*)(a0 + 0) = v1;
-    if (v0 != 0)
-        goto loc_000066AC;
-    v1 = *(u8*)(s2 - 28416); // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 240;
-    if (v1 == v0)
-    {
-        v0 = *(u8*)(t0 + 1);
-        goto loc_00006A20;
-    }
-    v1 = *(u8*)(s2 - 28416); // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-
-loc_000066E8:
-    v0 = 240;
-    s0 = s2 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    if (v1 == v0)
-        goto loc_00006884;
-    v0 = 1;
-
-loc_000066F8:
-    *(s32*)(s6 - 29188) = v0; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a2 = v1 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29376; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a1 = 0;
-
-loc_00006710:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006710;
-    v0 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    a2 = v0 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29372; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    a1 = 0;
-
-loc_00006740:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006740;
-    v0 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    a2 = v0 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29316; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    a1 = 0;
-
-loc_00006770:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006770;
-    v0 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    a2 = v0 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29312; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    a1 = 0;
-
-loc_000067A0:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000067A0;
-    v0 = 0x10000; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    v1 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29376; // Data ref 0x00008D40 ... 0xD91611F0 0x58C0B061 0xFAD95771 0x5C0E6774
-    a3 = v1 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000067D0:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000067D0;
-    v0 = 0x10000; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    v1 = 0x10000; // Data ref 0x00009104 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29372; // Data ref 0x00008D44 ... 0x58C0B061 0xFAD95771 0x5C0E6774 0xB9956E7E
-    a3 = v1 - 28412; // Data ref 0x00009104 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006800:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006800;
-    v0 = 0x10000; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    v1 = 0x10000; // Data ref 0x00009114 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29316; // Data ref 0x00008D7C ... 0x2E5E11F0 0x43E8EB75 0xD08F87F4 0x397E7F14
-    a3 = v1 - 28396; // Data ref 0x00009114 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006830:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006830;
-    v0 = 0x10000; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    v1 = 0x10000; // Data ref 0x00009118 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29312; // Data ref 0x00008D80 ... 0x43E8EB75 0xD08F87F4 0x397E7F14 0x9D04AFAD
-    a3 = v1 - 28392; // Data ref 0x00009118 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006860:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006860;
-    s1 = 0;
-    goto loc_00006410;
-
-loc_00006884:
-    v0 = *(s8*)(s0 + 1);
-    cond = ((s32)v0 >= 0);
-    v0 = 1;
-    if (cond)
-        goto loc_000066F8;
-    v0 = 3;
-    *(s32*)(s6 - 29188) = v0; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a2 = v1 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29356; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a1 = 0;
-
-loc_000068AC:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000068AC;
-    v0 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    a2 = v0 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29352; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    a1 = 0;
-
-loc_000068DC:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000068DC;
-    v0 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    a2 = v0 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29296; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    a1 = 0;
-
-loc_0000690C:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_0000690C;
-    v0 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    a2 = v0 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29292; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    a1 = 0;
-
-loc_0000693C:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_0000693C;
-    v0 = 0x10000; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    v1 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29356; // Data ref 0x00008D54 ... 0xD91680F0 0x129B222C 0x67117436 0x88D1D149
-    a3 = v1 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_0000696C:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_0000696C;
-    v0 = 0x10000; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    v1 = 0x10000; // Data ref 0x00009104 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29352; // Data ref 0x00008D58 ... 0x129B222C 0x67117436 0x88D1D149 0xD8A1F692
-    a3 = v1 - 28412; // Data ref 0x00009104 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_0000699C:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_0000699C;
-    v0 = 0x10000; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    v1 = 0x10000; // Data ref 0x00009114 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29296; // Data ref 0x00008D90 ... 0x2E5E80F0 0x43AF740F 0x39DACD75 0x61D95681
-    a3 = v1 - 28396; // Data ref 0x00009114 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000069CC:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000069CC;
-    v0 = 0x10000; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    v1 = 0x10000; // Data ref 0x00009118 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29292; // Data ref 0x00008D94 ... 0x43AF740F 0x39DACD75 0x61D95681 0x92C8163E
-    a3 = v1 - 28392; // Data ref 0x00009118 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_000069FC:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_000069FC;
-    s1 = 0;
-    goto loc_00006410;
-
-loc_00006A20:
-    v0 = (u32)v0 < (u32)144;
-    v1 = *(u8*)(s2 - 28416); // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    if (v0 != 0)
-        goto loc_000066E8;
-    v0 = 4;
-    *(s32*)(s6 - 29188) = v0; // Data ref 0x00008DFC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v0 = 0x10000; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a2 = v1 - 27704; // Data ref 0x000093C8 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v0 - 29336; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a1 = 0;
-
-loc_00006A48:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006A48;
-    v0 = 0x10000; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    a2 = v0 - 27700; // Data ref 0x000093CC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29332; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    a1 = 0;
-
-loc_00006A78:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006A78;
-    v0 = 0x10000; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    a2 = v0 - 27684; // Data ref 0x000093DC ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29276; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    a1 = 0;
-
-loc_00006AA8:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006AA8;
-    v0 = 0x10000; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    v1 = 0x10000; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    a2 = v0 - 27680; // Data ref 0x000093E0 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a3 = v1 - 29272; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    a1 = 0;
-
-loc_00006AD8:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006AD8;
-    v0 = 0x10000; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    v1 = 0x10000; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29336; // Data ref 0x00008D68 ... 0xD91690F0 0x57E26142 0xB5424994 0x080D6DAA
-    a3 = v1 - 28416; // Data ref 0x00009100 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006B08:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006B08;
-    v0 = 0x10000; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    v1 = 0x10000; // Data ref 0x00009104 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29332; // Data ref 0x00008D6C ... 0x57E26142 0xB5424994 0x080D6DAA 0x4BF7243D
-    a3 = v1 - 28412; // Data ref 0x00009104 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006B38:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006B38;
-    v0 = 0x10000; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    v1 = 0x10000; // Data ref 0x00009114 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29276; // Data ref 0x00008DA4 ... 0x2E5E90F0 0x4C8FE467 0xB17DA008 0x72A7515F
-    a3 = v1 - 28396; // Data ref 0x00009114 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006B68:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)4;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006B68;
-    v0 = 0x10000; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    v1 = 0x10000; // Data ref 0x00009118 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a2 = v0 - 29272; // Data ref 0x00008DA8 ... 0x4C8FE467 0xB17DA008 0x72A7515F 0x7E2DA898
-    a3 = v1 - 28392; // Data ref 0x00009118 ... 0x00000000 0x00000000 0x00000000 0x00000000
-    a1 = 0;
-
-loc_00006B98:
-    v0 = a1 + a3;
-    a0 = *(u8*)(v0 + 0);
-    v1 = a1 + a2;
-    a1 = a1 + 1;
-    v0 = (u32)a1 < (u32)16;
-    *(s8*)(v1 + 0) = a0;
-    if (v0 != 0)
-        goto loc_00006B98;
-    s1 = 0;
-    goto loc_00006410;
-
-loc_00006BBC:
-    s1 = -302;
-    goto loc_00006410;
-
-loc_00006BC4:
-    s1 = a1 - v1;
-    goto loc_0000656C;
-}
-#endif
