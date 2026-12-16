@@ -1,0 +1,22 @@
+# Copyright (C) 2026 The uOFW team
+# See the file COPYING for copying permission.
+
+PSP_BEGIN_EXPORTS
+
+PSP_EXPORT_START(syslib, 0x0000, 0x8000)
+PSP_EXPORT_VAR_HASH(module_info)
+PSP_EXPORT_VAR_HASH(module_sdk_version)
+PSP_EXPORT_END
+
+PSP_EXPORT_START(sceAudiocodec, 0x0011, 0x4001)
+PSP_EXPORT_FUNC_HASH(sceAudiocodecReleaseEDRAM)
+PSP_EXPORT_FUNC_HASH(sceAudiocodecGetEDRAM)
+PSP_EXPORT_FUNC_NID(sceAudiocodec_3DD7EE1A, 0x3DD7EE1A)
+PSP_EXPORT_FUNC_HASH(sceAudiocodecAlcExtendParameter)
+PSP_EXPORT_FUNC_HASH(sceAudiocodecInit)
+PSP_EXPORT_FUNC_HASH(sceAudiocodecDecode)
+PSP_EXPORT_FUNC_HASH(sceAudiocodecGetInfo)
+PSP_EXPORT_FUNC_HASH(sceAudiocodecCheckNeedMem)
+PSP_EXPORT_END
+
+PSP_END_EXPORTS
