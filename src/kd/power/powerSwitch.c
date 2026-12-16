@@ -156,12 +156,10 @@ typedef struct {
     s32 pllOutSelect; // 20480 (0x5000)
     s32 powerDownCounter; // 20484 (0x5004)
     /* Contains resume data required to successfully resume the system from suspension. */
-    ScePowerResumeInfo resumeInfo; // 20488 (0x5008) - 20696
-    u32 unk20520[44]; // 20520 -- TODO: This might not actually be an array but choosing one for convenience for now
-    u32 unk20696; // 20696
+    ScePowerResumeInfo resumeInfo; // 20488 (0x5008) - 20700
     u32 unk20700; // 20700 (0x50DC)
     u32 unk20704[8]; // 20704 -- TODO: This might not actually be an array but choosing one for convenience for now
-} ScePowerResume; // Size: 0x5100 - 20736 (TODO: Confirm)
+} ScePowerResume; // Size: 0x5100 - 20736
 
 const ScePowerHandlers g_PowerHandler = 
 {
