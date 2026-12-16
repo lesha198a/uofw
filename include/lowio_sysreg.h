@@ -68,6 +68,11 @@ s32 sceSysregUartClkDisable(s32);
 s32 sceSysregUartIoEnable(s32);
 s32 sceSysregUartIoDisable(s32);
 
+s32 sceSysregSircsClkEnable(void);
+s32 sceSysregSircsClkDisable(void);
+s32 sceSysregSircsIoEnable(void);
+s32 sceSysregSircsIoDisable(void);
+
 s32 sceSysregGpioIoDisable(s32);
 
 s32 sceClkcSetCpuFrequency(float cpuFrequency);
