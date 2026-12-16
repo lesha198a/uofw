@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef CODEC_H
+#define CODEC_H
+
 /**
  * @author artart78
  * @version 6.60
@@ -26,3 +29,4 @@ int sceCodecSelectVolumeTable(int arg0);
 int sceCodec_driver_E61A4623(void);
 int sceCodec_driver_FC355DE0(void);
 
+#endif /* CODEC_H */

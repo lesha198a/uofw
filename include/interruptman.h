@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef INTERRUPTMAN_H
+#define INTERRUPTMAN_H
+
 #include "common_header.h"
 #include "loadcore.h"
 
@@ -158,3 +161,4 @@ void sceKernelCpuResumeIntrWithSync(s32 intr);
 s32 sceKernelIsIntrContext(void);
 int sceKernelCallUserIntrHandler(int, int, int, int, int, int);
 
+#endif /* INTERRUPTMAN_H */

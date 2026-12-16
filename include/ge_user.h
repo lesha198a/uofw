@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef GE_USER_H
+#define GE_USER_H
+
 /**
  * @author artart78
  * @version 6.60
@@ -588,3 +591,4 @@ int sceGeUnsetCallback(int cbId);
 
 /** @} */
 
+#endif /* GE_USER_H */

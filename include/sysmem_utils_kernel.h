@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef SYSMEM_UTILS_KERNEL_H
+#define SYSMEM_UTILS_KERNEL_H
+
 #include "common_header.h"
 
 int UtilsForKernel_6C6887EE(void *outBuf, int outSize, void *inBuf, void **end);
@@ -34,3 +37,4 @@ int UtilsForKernel_39FFB756(int);
 
 int UtilsForKernel_A6B0A6B8(void);
 
+#endif /* SYSMEM_UTILS_KERNEL_H */

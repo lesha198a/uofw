@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef DISPLAY_H
+#define DISPLAY_H
+
 #include "common_header.h"
 
 /** Framebuffer pixel formats. */
@@ -30,3 +33,4 @@ int sceDisplayGetCurrentHcount(void);
 int sceDisplayGetAccumulatedHcount(void);
 int sceDisplayAdjustAccumulatedHcount(int arg0);
 
+#endif /* DISPLAY_H */

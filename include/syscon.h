@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef SYSCON_H
+#define SYSCON_H
+
 /**
  * @author artart78
  * @version 6.60
@@ -1581,3 +1584,4 @@ s32 sceSysconGetDigitalKey(s8 *key);
 
 /** @} */
 
+#endif /* SYSCON_H */

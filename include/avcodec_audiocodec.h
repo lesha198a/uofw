@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef AVCODEC_AUDIOCODEC_H
+#define AVCODEC_AUDIOCODEC_H
+
 #include "common_header.h"
 
 typedef struct
@@ -66,4 +69,4 @@ s32 sceAudiocodecAlcExtendParameter(SceAudiocodecCodec *info, s32 codec, s32 *si
 s32 sceAudiocodecGetEDRAM(SceAudiocodecCodec *info, s32 codec);
 s32 sceAudiocodecReleaseEDRAM(SceAudiocodecCodec *info);
 
-
+#endif /* AVCODEC_AUDIOCODEC_H */

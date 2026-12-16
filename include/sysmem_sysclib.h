@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef SYSMEM_SYSCLIB_H
+#define SYSMEM_SYSCLIB_H
+
 #include <stdarg.h>
 
 #include "common_header.h"
@@ -53,3 +56,4 @@ char *strrchr(char *s, int c);
 char *strpbrk(char *s, const char *accept);
 char *strstr(char *haystack, const char *needle);
 
+#endif /* SYSMEM_SYSCLIB_H */

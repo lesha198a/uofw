@@ -2,6 +2,9 @@
    See the file COPYING for copying permission.
 */
 
+#ifndef DMACMAN_H
+#define DMACMAN_H
+
 #include "common_header.h"
 
 typedef struct PL080_CHREGS PL080_CHREGS, *PPL080_CHREGS;
@@ -85,3 +88,4 @@ sceKernelDmaOperation *sceKernelDmaOpAlloc(void);
 s32 sceKernelDmaOpFree(sceKernelDmaOperation*);
 int sceKernelDmaOpConcatenate(sceKernelDmaOperation*, void*);
 
+#endif /* DMACMAN_H */
