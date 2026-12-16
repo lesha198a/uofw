@@ -34,9 +34,9 @@ void *g_pSm1Ops;
 // 14428
 void (*kprintf_putchar_handler)(short*, int);
 // 1442C
-int (*debug_write_handler)();
+int (*debug_write_handler)(SceUID fd, const void *data, SceSize size);
 // 14430
-int (*debug_read_handler)();
+int (*debug_read_handler)(SceUID fd, void *data, SceSize size);
 
 int DipswSet(int reg, int val);
 void SetIsDvdMode(void);
@@ -729,29 +729,29 @@ int _CheckDebugHandler(void *ptr, u32 size)
     return ret;
 }
 
-int sceKernelDebugWrite()
+int sceKernelDebugWrite(SceUID fd, const void *data, SceSize size)
 {
-    int (*func)() = debug_write_handler;
+    int (*func)(SceUID, const void *, SceSize) = debug_write_handler;
     if (func == NULL)
         return SCE_ERROR_KERNEL_ERROR;
-    return func();
+    return func(fd, data, size);
 }
 
-int sceKernelRegisterDebugWrite(int (*func)())
+int sceKernelRegisterDebugWrite(int (*func)(SceUID fd, const void *data, SceSize size))
 {
     debug_write_handler = func;
     return 0;
 }
 
-int sceKernelDebugRead()
+int sceKernelDebugRead(SceUID fd, void *data, SceSize size)
 {
-    int (*func)() = debug_read_handler;
+    int (*func)(SceUID, void *, SceSize) = debug_read_handler;
     if (func == NULL)
         return SCE_ERROR_KERNEL_ERROR;
-    return func();
+    return func(fd, data, size);
 }
 
-int sceKernelRegisterDebugRead(int (*func)())
+int sceKernelRegisterDebugRead(int (*func)(SceUID fd, void *data, SceSize size))
 {
     debug_read_handler = func;
     return 0;
