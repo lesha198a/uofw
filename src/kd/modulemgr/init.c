@@ -69,7 +69,7 @@ u32 sceKernelBootFrom(void)
         return SCE_INIT_BOOT_MS; //0x00004CE8 | 0x00004D50
         
     case SCE_EXEC_FILE_APITYPE_MS4:
-        if (strncmp(sceKernelInitFileName(), "flash3:", strlen("flash3:")) == 0) // 0x00004D58 & 0x00004D6C & 0x00004D7C
+        if (strncmp(sceKernelInitFileName(), "flash3:", sizeof("flash3:") - 1) == 0) // 0x00004D58 & 0x00004D6C & 0x00004D7C
             return SCE_INIT_BOOT_FLASH3;
         return SCE_INIT_BOOT_MS;
         
@@ -118,7 +118,7 @@ u32 InitForKernel_9D33A110(void)
         return SCE_INIT_BOOT_MS; //0x00004E30
         
     case SCE_EXEC_FILE_APITYPE_MS4: 
-        if (strncmp(sceKernelInitFileName(), "flash3:", strlen("flash3:")) == 0) // 0x00004F14 & 0x00004F28 & 0x00004F38
+        if (strncmp(sceKernelInitFileName(), "flash3:", sizeof("flash3:") - 1) == 0) // 0x00004F14 & 0x00004F28 & 0x00004F38
             return SCE_INIT_BOOT_FLASH3;
         return SCE_INIT_BOOT_MS;
         
