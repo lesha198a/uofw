@@ -71,7 +71,7 @@ PSP_EXPORT_FUNC_NID(QueryIntrHandlerInfoForUser, 0xD2E8363F)
 PSP_EXPORT_FUNC_NID(sceKernelReleaseSubIntrHandler, 0xD61E6961)
 PSP_EXPORT_FUNC_NID(sceKernelRegisterUserSpaceIntrStack, 0xEEE43F47)
 PSP_EXPORT_FUNC_NID(sceKernelEnableSubIntr, 0xFB8E22EC)
-PSP_EXPORT_FUNC_NID(sceKernelIsSubInterruptOccured, 0xD938A4EC)
+PSP_EXPORT_FUNC_NID(sceKernelIsSubInterruptOccured, 0xFC4374B8)
 PSP_EXPORT_END
 
 PSP_END_EXPORTS
