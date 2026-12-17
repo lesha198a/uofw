@@ -8,7 +8,7 @@ PSP_EXPORT_VAR_HASH(module_info)
 PSP_EXPORT_VAR_HASH(module_sdk_version)
 PSP_EXPORT_END
 
-PSP_EXPORT_START(LflashFatfmt, 0x0011, 0x0001)
+PSP_EXPORT_START(LflashFatfmt, 0x0011, 0x0009)
 PSP_EXPORT_FUNC_HASH(sceLflashFatfmtStartFatfmt)
 PSP_EXPORT_END
 
