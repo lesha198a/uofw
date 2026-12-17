@@ -9,8 +9,8 @@ DEBUG = 0
 INSTALLER = 1
 
 LIBS = -lSysMemForKernel -lsceSuspendForKernel -lKDebugForKernel -lInterruptManagerForKernel \
-       -lSysclibForKernel -lThreadManForKernel -lInitForKernel -lStdioForKernel -lIoFileMgrForUser \
-       -lModuleMgrForKernel -lModuleMgrForUser -lUtilsForKernel -lLoadCoreForKernel -lLoadExecForKernel
+       -lSysclibForKernel -lThreadManForKernel -lInitForKernel -lStdioForKernel -lIoFileMgrForKernel \
+       -lModuleMgrForKernel -lUtilsForKernel -lLoadCoreForKernel -lLoadExecForKernel
 
 include $(ROOT_DIR)/lib/build.mak
 
