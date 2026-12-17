@@ -10,7 +10,8 @@ SCE_MODULE_STOP("sceMlnBridge_msapp_driver_C41F1B67");
 SCE_SDK_VERSION(SDK_VERSION);
 
 // Headers
-extern s32 sceRtcGetCurrentSecureTick(u64 *tick);	//sceRtc_driver_CEEF238F
+/* sceRtcGetCurrentSecureTick, imported under its second sceRtc_driver NID */
+extern s32 sceRtc_driver_CEEF238F(u64 *tick);
 extern s32 sceDve_driver_253B69B6(u32, u32, u32);
 
 typedef struct {
@@ -138,7 +139,7 @@ s32 sceMlnBridge_msapp_3811BA77(u64 *tick) {
     
     //0x128
     if (pspK1StaBufOk(tick, 8) >= 0) {
-        res = sceRtcGetCurrentSecureTick(tick);
+        res = sceRtc_driver_CEEF238F(tick);
     }
     
     //0x138
