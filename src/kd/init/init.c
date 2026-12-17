@@ -618,7 +618,7 @@ static void StopInit(const char *str __attribute__((unused)), s32 line __attribu
     else
         HW(HW_RAM_SIZE) |= RAM_TYPE_32_MB;
     
-    memset((void *)HWPTR(HW_RESET_VECTOR), 0, HW_RESET_VECTOR_SIZE);
+    sceKernelMemset32((void *)HWPTR(HW_RESET_VECTOR), 0, HW_RESET_VECTOR_SIZE);
     memcpy((void *)HWPTR(HW_RESET_VECTOR), initClearMem, INIT_CLEAR_MEM_SIZE);
     g_MemClearFunc = (void (*)(void *, u32))HWPTR(HW_RESET_VECTOR);
     g_MemClearFunc(g_MemBase, g_MemSize);
@@ -806,7 +806,7 @@ static void InitThreadEntry(SceSize args, void *argp)
                 void *argp = (void *)gameInfo->param_opnssmp_ver; // TODO: suspicious
                 SceIoStat stat;
                 if (argp != NULL && sceIoGetstat((char *)opnssmpFile, &stat) >= SCE_ERROR_OK) {
-                    SceUID modId = sceKernelLoadModule((char *)opnssmpFile, 0, NULL);
+                    SceUID modId = sceKernelLoadModuleForKernel((char *)opnssmpFile, 0, NULL);
                     if (modId >= SCE_ERROR_OK) {
                         if (sceKernelStartModule(modId, sizeof argp, &argp, &modStatus1, NULL) < SCE_ERROR_OK) {
                             sceKernelUnloadModule(modId);
