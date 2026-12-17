@@ -57,7 +57,8 @@ PSP_EXPORT_FUNC_NID(sceKernelExitGameWithStatus, 0x2AC9954B)
 # sceKernelSafetyCheck1 according to ps3 NIDs, but doesn't match SHA1
 PSP_EXPORT_FUNC_NID(LoadExecForUser_362A956B, 0x362A956B)
 PSP_EXPORT_FUNC_NID(sceKernelRegisterExitCallback, 0x4AC57943)
-PSP_EXPORT_FUNC_NID(sceKernelLoadExecNpDrm, 0xAA5FC85B)
+# NID of sceKernelLoadExecNpDrm before 6.xx was 0xAA5FC85B
+PSP_EXPORT_FUNC_NID(sceKernelLoadExecNpDrm, 0x8ADA38D3)
 PSP_EXPORT_FUNC_NID(sceKernelLoadExec, 0xBD2F1094)
 PSP_EXPORT_FUNC_NID(LoadExecForUser_D1FB50DC, 0xD1FB50DC)
 PSP_EXPORT_END
