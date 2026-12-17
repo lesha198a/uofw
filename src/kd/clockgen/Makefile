@@ -6,6 +6,6 @@ OBJS = clockgen.o
 
 #DEBUG = 1
 
-LIBS = -lThreadManForUser -lsceSysEventForKernel -lsceI2c_driver
+LIBS = -lThreadManForKernel -lsceSysEventForKernel -lsceI2c_driver
 
 include $(ROOT_DIR)/lib/build.mak
