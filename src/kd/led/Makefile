@@ -5,7 +5,7 @@ TARGET = led
 OBJS = led.o
 
 LIBS = -lSysMemForKernel -lsceSuspendForKernel -lsceSysEventForKernel -lSysclibForKernel -lsceSyscon_driver \
-       -lsceGpio_driver -lInterruptManager
+       -lsceGpio_driver -lInterruptManagerForKernel
        
 
 include $(ROOT_DIR)/lib/build.mak
