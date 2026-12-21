@@ -20,6 +20,12 @@
 #define SCE_ERROR_USBSTOR_NOT_REGISTERED        0x80243105 /* the handler is not registered */
 #define SCE_ERROR_USBSTOR_BUSY                  0x80243106 /* the driver is in a state where handlers can't change */
 #define SCE_ERROR_USBSTOR_NO_MEMORY             0x8024310A /* returned by usbstorboot when it can't get its buffers */
+#define SCE_ERROR_USBSTOR_FAILED                0x80243101 /* invalid command wrapper, or the driver can't start */
+#define SCE_ERROR_USBSTOR_INVALID_DIRECTION     0x80243107 /* the data of the command goes the other way */
+#define SCE_ERROR_USBSTOR_TIMEOUT               0x80243108 /* a transfer timed out */
+#define SCE_ERROR_USBSTOR_ABORTED               0x80243109 /* a transfer was aborted */
+#define SCE_ERROR_USBSTOR_UNSUPPORTED_REQUEST   0x8024310B /* unknown control request */
+#define SCE_ERROR_USBSTOR_INVALID_STATE         0x8024310C /* the subclass can only be set while starting */
 
 /* Returned by a command handler for a command it does not handle: the driver then asks the next handler. */
 #define SCE_USBSTOR_CMD_NOT_HANDLED             (-3)
@@ -53,5 +59,17 @@ s32 sceUsbstor_internal_2CAFEFF1(SceUsbstorHandler *handler);
 s32 sceUsbstorSendData(void *buf, SceSize size, u32 timeout);
 /* Receives size bytes of data of the current command from the host into buf, waiting at most timeout microseconds. */
 s32 sceUsbstorRecvData(void *buf, SceSize size, u32 timeout);
+
+/* Returns the OR of the unk2 bytes of all the registered handlers. */
+s32 sceUsbstorGetStatus(void);
+/*
+ * Copies at most len bytes of a string of the INQUIRY data of a LUN (id 0: 8 bytes, 1: 16, 2: 4, 3: 128 raw bytes)
+ * to str. Returns the number of bytes copied or a SCE_ERROR_USBSTOR_* error.
+ */
+s32 sceUsbstorGetString(u32 lun, s32 id, char *str, SceSize len);
+/* Returns the USB interface subclass. */
+s32 sceUsbstorGetSubClass(void);
+/* Sets the USB interface subclass (0-6). Only allowed from a handler's start function. */
+s32 sceUsbstorSetSubClass(u32 subClass);
 
 #endif /* USBSTOR_H */
