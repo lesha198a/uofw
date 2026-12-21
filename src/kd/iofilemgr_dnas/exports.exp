@@ -1,0 +1,13 @@
+PSP_BEGIN_EXPORTS
+
+PSP_EXPORT_START(syslib, 0x0000, 0x8000)
+PSP_EXPORT_FUNC_HASH(module_start)
+PSP_EXPORT_FUNC_HASH(module_stop)
+PSP_EXPORT_FUNC_HASH(module_reboot_phase)
+# module_reboot_before is module_stop
+PSP_EXPORT_FUNC_NID(module_stop, 0x2F064FA6)
+PSP_EXPORT_VAR_HASH(module_info)
+PSP_EXPORT_VAR_HASH(module_sdk_version)
+PSP_EXPORT_END
+
+PSP_END_EXPORTS
