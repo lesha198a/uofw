@@ -1,0 +1,10 @@
+#!/bin/sh
+# Clean + full rebuild of the top-level MODULES (same as CI's `make -k`), report pass/fail + warnings.
+D=$(dirname "$0")
+LOG=/tmp/uofw-full-build.log
+"$D/psp" sh -c 'make clean >/dev/null 2>&1; make -k 2>&1' > $LOG 2>&1
+grep -nE ": warning:" $LOG | sort -u | head -40
+if grep -qE ": error:|\*\*\*|undefined reference" $LOG; then
+    grep -nE ": error:|\*\*\*|undefined reference" $LOG | head -40; echo "BUILD FAILED (log: $LOG)"; exit 1
+fi
+echo "BUILD OK ($(grep -c ': warning:' $LOG) warning lines; log: $LOG)"

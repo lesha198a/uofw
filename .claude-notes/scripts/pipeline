@@ -1,0 +1,167 @@
+#!/bin/bash
+# pipeline <fwmodule> kd/<dir> STAGE...   (run from anywhere; works in the repo the script lives in)
+# Stages (in this order for a new module; "all" = prep plan draft gate fixbuild):
+#   prep    modprep: manifest.md/json + brief.md (no model)
+#   plan    Sonnet re-planner -> .claude-notes/pipeline/<m>/plan.json, plan.md, scaffolding; plancheck
+#           (one retry in the same session with plancheck's output if it fails)
+#   draft   Sonnet re-drafter, one session per planned file, batches in order (DRAFT_JOBS=N files in parallel)
+#   gate    build + coverage + modcheck -> report.md (no model)
+#   fixbuild only if the last gate says BUILD FAILED: Sonnet re-drafter fixes the build from report.md (undefined
+#           symbols -> lib, libmap), gate again; at most 2 tries. Nothing to do when the build is clean.
+#   match   Sonnet re-matcher on the non-exact functions of the last gate (report.md is kept as report-draft.md),
+#           then gate again
+#   review  (skipped while the build fails) Opus: reads report.md/plan.md/run reports, checks the one-sided diffs, writes review.md (no edits)
+#   cost    sesscost over the runs of this module
+#   audit   permission denials of every run + tool calls that touched DENY (the main repo, in a pilot)
+# Every model run is saved as .claude-notes/pipeline/<m>/runs/<stage>[-<file>].json (+ .txt = its final answer).
+# Optional .claude-notes/pipeline.conf (sh): WORK=<firmware work dir>, DENY=<dir the sessions must not read>.
+set -e
+R=$(cd "$(dirname "$0")/../.." && pwd)
+S=$R/.claude-notes/scripts
+m=$1; d=${2#src/}; shift 2 || { sed -n '2,15p' "$0"; exit 1; }
+[ $# -gt 0 ] || { sed -n '2,15p' "$0"; exit 1; }
+WORK=$HOME/dev/psp-fw/work; DENY=
+SONNET=claude-sonnet-5-6; OPUS=claude-opus-5-6   # override in pipeline.conf
+[ -f "$R/.claude-notes/pipeline.conf" ] && . "$R/.claude-notes/pipeline.conf"
+P=$R/.claude-notes/pipeline/$m; mkdir -p "$P/runs"
+cd "$R"
+
+ALLOW=(Read Edit Write Grep Glob "Bash(.claude-notes/scripts/*)" "Bash(FWDIFF_SEM=1 .claude-notes/scripts/*)"
+       "Bash(FNMATCH_FULL=1 .claude-notes/scripts/*)" "Bash(grep *)" "Bash(ls *)" "Bash(cat *)" "Bash(head *)"
+       "Bash(tail *)" "Bash(wc *)" "Bash(file *)" "Bash(diff *)" "Bash(sed -n *)" "Bash(git diff*)" "Bash(git status*)")
+DENYT=(Agent WebFetch WebSearch "Bash(git log*)" "Bash(git show*)" "Bash(git commit*)" "Bash(git checkout*)"
+       "Bash(git reset*)" "Bash(git stash*)" "Bash(rm -rf*)")
+if [ -n "$DENY" ]; then DENYT+=("Read(/$DENY/**)" "Grep(/$DENY/**)" "Glob(/$DENY/**)" "Edit(/$DENY/**)"); fi
+
+# claude_run NAME MODEL AGENT PROMPT [extra args]: one headless session, JSON saved, final text printed
+claude_run() {
+    local name=$1 model=$2 agent=$3 prompt=$4; shift 4
+    local a=(-p --output-format json --model "$model" --strict-mcp-config --permission-mode acceptEdits
+             --add-dir "$WORK" --add-dir "$HOME/dev/psp-fw/660" --allowedTools "${ALLOW[@]}"
+             --disallowedTools "${DENYT[@]}")
+    [ -n "$agent" ] && a+=(--agent "$agent")
+    echo ">>> $name ($model${agent:+, $agent}) started $(date +%T)" >&2
+    claude "${a[@]}" "$@" -- "$prompt" > "$P/runs/$name.json" < /dev/null || true
+    python3 -I -c '
+import json, sys
+j = json.load(open(sys.argv[1]))
+open(sys.argv[2], "w").write(j.get("result") or "")
+print(">>> %s: %s, %s turns, %.0fs, $%.2f, %d denied, session %s" % (sys.argv[3], j.get("subtype"),
+      j.get("num_turns"), (j.get("duration_ms") or 0) / 1000, j.get("total_cost_usd") or 0,
+      len(j.get("permission_denials") or []), j.get("session_id")), file=sys.stderr)
+' "$P/runs/$name.json" "$P/runs/$name.txt" "$name" || echo ">>> $name: no JSON result" >&2
+}
+sid() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("session_id",""))' "$1"; }
+
+CTX="Module: firmware module $m, source directory src/$d (build path kd/${d#kd/}). Firmware work dir: $WORK
+(manifest.md, brief.md, $m.dis, $m.ghidra.c are in $WORK/$m/). Pipeline directory: .claude-notes/pipeline/$m/.
+Work only inside this repository and the firmware work dir; never read other checkouts of uOFW.
+Bash already runs in the repository root: no cd, no python/heredoc scripts, no files in /tmp, no for loops; one
+command per call (pipes are fine). Edit files with the Edit/Write tools only."
+
+for st in "$@"; do
+case $st in
+all) "$0" "$m" "$d" prep plan draft gate fixbuild ;;
+prep)
+    "$S/modprep" "$m" "$d" | tail -1 ;;
+plan)
+    claude_run plan "$SONNET" re-planner "$CTX
+Plan this module (Stage 1): write plan.json, plan.md and the scaffolding as your instructions say, then run
+.claude-notes/scripts/plancheck $m until it prints PLAN OK. Take SCE_MODULE_INFO, the PSP_EXPORT_START lines and
+LIBS from manifest.md's Scaffolding section exactly as printed there."
+    if ! "$S/plancheck" "$m" > "$P/runs/plancheck.txt"; then
+        cat "$P/runs/plancheck.txt"
+        claude_run plan-fix "$SONNET" re-planner "plancheck still fails:
+$(cat "$P/runs/plancheck.txt")
+Fix plan.json / the scaffolding until .claude-notes/scripts/plancheck $m prints PLAN OK." --resume "$(sid "$P/runs/plan.json")"
+        "$S/plancheck" "$m" || { echo "plan stage FAILED" >&2; exit 1; }
+    else cat "$P/runs/plancheck.txt"; fi ;;
+draft)
+    files=$(python3 -I -c 'import json,sys; [print(f["name"]) for f in json.load(open(sys.argv[1]))["files"]]' "$P/plan.json")
+    for f in $files; do
+        batches=$(python3 -I -c '
+import json, sys
+p = json.load(open(sys.argv[1])); f = sys.argv[2]
+r = [x for x in p["files"] if x["name"] == f][0]; s, e = int(r["start"], 16), int(r["end"], 16)
+fn = p["functions"]
+bs = p.get("batches") or [sorted(fn, key=lambda k: int(k, 16))]
+n = 0
+for b in bs:
+    b = [k for k in b if s <= int(k, 16) < e]
+    if b:
+        n += 1
+        print("batch %d: %s" % (n, ", ".join("%s %s" % (k, fn[k]["name"]) for k in b)))
+' "$P/plan.json" "$f")
+        echo "$f" >&2
+        ( claude_run "draft-${f%.c}" "$SONNET" re-drafter "$CTX
+Write the functions of src/$d/$f (Stage 2), batch after batch in this order, building after each batch:
+$batches" ) &
+        while [ "$(jobs -r | wc -l)" -ge "${DRAFT_JOBS:-1}" ]; do sleep 5; done
+    done
+    wait ;;
+gate)
+    "$S/gate" "$m" "$d" || true ;;
+fixbuild)
+    for try in 1 2; do
+        head -1 "$P/report.md" | grep -q 'BUILD FAILED' || { echo "fixbuild: build is clean"; break; }
+        claude_run "fixbuild-$try" "$SONNET" re-drafter "$CTX
+The module does not build. .claude-notes/pipeline/$m/report.md has the errors, the lib/*.a that defines each
+undefined symbol, and libmap's check of Makefile LIBS. Fix the build only (Makefile LIBS, includes, prototypes,
+typos); don't change what any function does. Use an existing lib/*.a before generating stubs (mkstubs), and say
+in your answer what you changed and why. Run .claude-notes/scripts/build $d until it is clean."
+        "$S/gate" "$m" "$d" || true
+    done ;;
+match)
+    cp "$P/report.md" "$P/report-draft.md"
+    funcs=$(sed -n 's/^==== //p' "$P/modcheck.txt" | tr '\n' ' ')
+    [ -n "$funcs" ] || { echo "nothing to match"; continue; }
+    claude_run match "$SONNET" re-matcher "$CTX
+Make these functions of src/$d closer to the original (Stage 3b), at most 8 attempts each, biggest first:
+$funcs
+The last gate report is .claude-notes/pipeline/$m/report.md."
+    "$S/gate" "$m" "$d" || true ;;
+review)
+    if head -1 "$P/report.md" | grep -q 'BUILD FAILED'; then
+        echo "review skipped: the build fails (run fixbuild, or fix it by hand, then gate)" >&2; continue
+    fi
+    claude_run review "$OPUS" "" "$CTX
+You are the reviewer (Stage 4) of a module written by Sonnet sessions from the 6.60 firmware. Don't edit any
+source. Read .claude-notes/idioms.md, then .claude-notes/pipeline/$m/report.md, plan.md and the final answers
+in .claude-notes/pipeline/$m/runs/*.txt (open questions). For every function listed under 'Non-exact functions
+with instructions only on one side', and every function a drafter was unsure of: read its semantic diff in
+.claude-notes/pipeline/$m/diffs.md (already made by the gate; rerun .claude-notes/scripts/oldbuild ${d} and
+FWDIFF_SEM=1 .claude-notes/scripts/fwdiff $m src/$d FUNC only for a function missing there) and the C,
+and decide whether the difference changes behaviour. Also check K1 handling of USER-CALLABLE exports, error
+codes, struct offsets and the plan's names. A prxcmp difference in the report is a fix to name (exports.exp line,
+SCE_MODULE_INFO). Every fix you list must name the file and the exact change; check lib/ with
+.claude-notes/scripts/libmap before proposing a new stub library. Clean up with .claude-notes/scripts/psp make -s -C src/$d clean.
+Write .claude-notes/pipeline/$m/review.md: one line per checked function (OK / BUG: what, address / UNSURE: why),
+then the fixes to make, then an overall verdict (ready to commit / needs fixes) in one line." ;;
+cost)
+    python3 -I "$S/sesscost.py" "$P/runs" ;;
+audit)
+    # what the sessions were refused, and any tool call that touched DENY (e.g. through Bash cat)
+    python3 -I - "$P/runs" "$DENY" <<'PY'
+import glob, json, os, sys
+runs, deny = sys.argv[1], sys.argv[2]
+for p in sorted(glob.glob(runs + '/*.json'), key=os.path.getmtime):
+    j = json.load(open(p))
+    for d in j.get('permission_denials') or []:
+        print('%s: denied %s %s' % (os.path.basename(p), d.get('tool_name'), json.dumps(d.get('tool_input'))[:150]))
+    t = glob.glob(os.path.expanduser('~/.claude/projects/*/%s.jsonl' % j.get('session_id', '-')))
+    if not t or not deny:
+        continue
+    for l in open(t[0], errors='replace'):
+        e = json.loads(l)
+        m = e.get('message') or {}
+        if e.get('type') == 'assistant' and isinstance(m.get('content'), list):
+            for c in m['content']:
+                s = json.dumps(c.get('input', '')) if c.get('type') == 'tool_use' else ''
+                if deny + '/' in s or s.endswith(deny + '"'):
+                    print('%s: TOUCHED %s %s' % (os.path.basename(p), c.get('name'), s[:150]))
+print('audit done')
+PY
+    ;;
+*) echo "unknown stage $st" >&2; exit 1 ;;
+esac
+done

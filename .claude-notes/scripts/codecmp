@@ -1,0 +1,26 @@
+#!/bin/sh
+# Verify a change does not alter generated code: compare built PRX/ELF of modules between a git ref and the worktree.
+# Usage: .claude-notes/scripts/codecmp <ref> kd/foo [kd/bar ...]
+# Builds <ref> in a temporary worktree, then the current tree, and diffs `psp-objdump -d` of each .elf
+# plus a byte compare of the .prx. Exit 0 if all identical.
+ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel); D=$(cd "$(dirname "$0")" && pwd)
+REF=$1; shift
+TMP=$ROOT/.claude-notes/tmp-codecmp
+rm -rf "$TMP"; git -C "$ROOT" worktree prune; git -C "$ROOT" worktree add -q --detach "$TMP" "$REF" || exit 2
+run() { docker run --rm -u "$(id -u):$(id -g)" -v "$1:/src" -w /src -e ROOT_DIR=/src uofw-build:local sh -c "$2"; }
+rc=0
+for m in "$@"; do
+    for t in "$TMP" "$ROOT"; do
+        run "$t" "make -C utils >/dev/null 2>&1; make -C src/$m clean >/dev/null 2>&1; make -C src/$m >/dev/null 2>&1" || echo "build failed in $t for $m"
+    done
+    for elf in "$ROOT"/src/$m/*.elf; do
+        b=$(basename "$elf" .elf)
+        run "$ROOT" "psp-objdump -d src/$m/$b.elf" | sed 1,3d > /tmp/codecmp-new.txt
+        run "$TMP" "psp-objdump -d src/$m/$b.elf" | sed 1,3d > /tmp/codecmp-old.txt
+        if cmp -s "$TMP/src/$m/$b.prx" "$ROOT/src/$m/$b.prx"; then echo "$m/$b.prx: IDENTICAL"
+        elif diff -q /tmp/codecmp-old.txt /tmp/codecmp-new.txt >/dev/null; then echo "$m/$b: text identical, prx bytes differ (data/strings/relocs)"; rc=1
+        else echo "$m/$b: CODE DIFFERS"; diff /tmp/codecmp-old.txt /tmp/codecmp-new.txt | head -60; rc=1; fi
+    done
+done
+git -C "$ROOT" worktree remove --force "$TMP"
+exit $rc

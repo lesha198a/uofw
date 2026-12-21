@@ -1,0 +1,40 @@
+#!/bin/bash
+# prxcmp kd/<mod> [orig-name]: build the module (normal compiler), then diff prxtool -f (module info, exports,
+# imports; addresses stripped) of the built PRX against the 6.60 original, then `make clean`.
+# Exit 0 identical, 1 different, 2 no comparison. GP, import flags and link order are printed as notes only.
+# orig-name defaults to the Makefile TARGET; the original is looked up in F0/kd and F0/vsh/module.
+set -e
+R=$(cd "$(dirname "$0")/../.." && pwd)
+P=~/dev/psp-fw/tools
+mod=$1
+tgt=$(sed -n 's/^TARGET *= *//p' "$R/src/$mod/Makefile" | tr -d '\r')
+name=${2:-$tgt}
+orig=
+for d in kd vsh/module; do [ -f ~/dev/psp-fw/660/F0/$d/$name.prx ] && orig=~/dev/psp-fw/660/F0/$d/$name.prx; done
+[ -n "$orig" ] || { echo "no original $name.prx" >&2; exit 1; }
+"$R/.claude-notes/scripts/psp" make -s -C "src/$mod" >/dev/null 2>&1 || "$R/.claude-notes/scripts/build" "$mod"
+# prxtool prints everything on stderr: keep it, drop the banner and the file name (until 2026-12-17 this used
+# 2>/dev/null, so both sides were empty and every module came out "identical")
+norm() { $P/prxtool/prxtool -n $P/niddb_660.xml -f "$1" 2>&1 | grep -v '^\s*$' \
+    | grep -v -e '^PRXTool v' -e '^Built: ' -e '^Loaded PRX ' | sed 's/\[0x[0-9A-Fa-f]*\]//'; }
+a=$(norm "$orig"); b=$(norm "$R/src/$mod/$tgt.prx" 2>/dev/null)
+# counted: module info (minus GP, which follows the data layout) and the exports/imports as sets (prxnorm.py sets:
+# NID and library order dropped, import flags dropped: they come from the shared stub libs in lib/). Printed as notes,
+# not counted: GP, import flags, and library/NID order (link order) when only that differs.
+N="$R/.claude-notes/scripts/prxnorm.py"
+rc=0; TMPDIR_P=$(mktemp -d)
+if ! echo "$a" | grep -q '^Exports:' || ! echo "$b" | grep -q '^Exports:'; then
+    echo "prxcmp: FAILED, prxtool printed no module info (built PRX missing?)"; rc=2
+elif diff <(echo "$a" | python3 -I "$N" sets) <(echo "$b" | python3 -I "$N" sets) > "$TMPDIR_P/d"; then
+    echo "prxcmp: identical"
+else echo "prxcmp: DIFFERENT (< original, > built)"; grep '^[<>]' "$TMPDIR_P/d"; rc=1; fi
+if [ $rc = 0 ]; then
+    diff <(echo "$a" | grep '^GP:') <(echo "$b" | grep '^GP:') | grep '^[<>]' | sed 's/^/note: /'
+    fl() { grep '^Import ' | sed 's/^Import [0-9]*, //' | sort; }
+    diff <(echo "$a" | fl) <(echo "$b" | fl) | grep -q '^[<>]' && echo "note: import flags differ (stub libs)"
+    diff -q <(echo "$a" | python3 -I "$N" order) <(echo "$b" | python3 -I "$N" order) >/dev/null \
+        || echo "note: library/NID order differs (link order)"
+fi
+rm -rf "$TMPDIR_P"
+"$R/.claude-notes/scripts/psp" make -s -C "src/$mod" clean >/dev/null 2>&1
+exit $rc

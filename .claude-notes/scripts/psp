@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run any command inside the pspdev docker image with the repo mounted at /src.
+# Usage: .claude-notes/scripts/psp make -C src/kd/audio
+ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+exec docker run --rm -u "$(id -u):$(id -g)" -v "$ROOT:/src" -v "$HOME/dev/psp-fw/660:/fw:ro" -w /src -e ROOT_DIR=/src uofw-build:local "$@"

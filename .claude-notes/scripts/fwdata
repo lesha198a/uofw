@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Dump a range of a firmware module's memory image as C byte arrays.
+
+Usage: fwdata <module> START END [--split ADDR,...] [--const] [--names ADDR=name,...]
+
+The range is cut at every address the disassembly (~/dev/psp-fw/work/<module>/<module>.dis, made by fwmod)
+has a "Data ref" to, plus the --split addresses. Each piece becomes
+    static [const] u8 g_XXXX[size] = { ... }; // 0xXXXX
+Printable NUL-terminated pieces are printed as a string comment too.
+Addresses are module virtual addresses (file offset = segment offset + vaddr - segment vaddr).
+"""
+import os
+import re
+import struct
+import sys
+
+
+def segments(data):
+    phoff, = struct.unpack_from('<I', data, 0x1C)
+    phnum, = struct.unpack_from('<H', data, 0x2C)
+    segs = []
+    for i in range(phnum):
+        p_type, off, vaddr, paddr, filesz, memsz = struct.unpack_from('<6I', data, phoff + i * 32)
+        if p_type == 1:
+            segs.append((vaddr, off, filesz, memsz))
+    return segs
+
+
+def read(data, segs, addr, size):
+    out = bytearray()
+    for a in range(addr, addr + size):
+        for vaddr, off, filesz, memsz in segs:
+            if vaddr <= a < vaddr + memsz:
+                out.append(data[off + a - vaddr] if a - vaddr < filesz else 0)
+                break
+        else:
+            raise SystemExit('fwdata: address 0x%X outside the loaded segments' % a)
+    return bytes(out)
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) < 3:
+        raise SystemExit(__doc__)
+    mod, start, end = args[0], int(args[1], 16), int(args[2], 16)
+    split, const, names = set(), False, {}
+    i = 3
+    while i < len(args):
+        if args[i] == '--split':
+            split |= {int(x, 16) for x in args[i + 1].split(',') if x}
+            i += 2
+        elif args[i] == '--const':
+            const = True
+            i += 1
+        elif args[i] == '--names':
+            for kv in args[i + 1].split(','):
+                k, v = kv.split('=')
+                names[int(k, 16)] = v
+            i += 2
+        else:
+            raise SystemExit('fwdata: unknown argument ' + args[i])
+    fw = os.path.expanduser('~/dev/psp-fw/660/F0')
+    path = None
+    for sub in ('kd', 'vsh/module'):
+        p = os.path.join(fw, sub, mod + '.prx')
+        if os.path.exists(p):
+            path = p
+    if path is None:
+        raise SystemExit('fwdata: no %s.prx under %s' % (mod, fw))
+    data = open(path, 'rb').read()
+    segs = segments(data)
+    dis = os.path.expanduser('~/dev/psp-fw/work/%s/%s.dis' % (mod, mod))
+    refs = set()
+    if os.path.exists(dis):
+        for m in re.finditer(r'Data ref 0x([0-9A-Fa-f]{8})', open(dis).read()):
+            refs.add(int(m.group(1), 16))
+    else:
+        sys.stderr.write('fwdata: %s missing (run fwmod), splitting at --split only\n' % dis)
+    cuts = sorted({a for a in refs | split if start < a < end} | {start, end})
+    for a, b in zip(cuts, cuts[1:]):
+        blob = read(data, segs, a, b - a)
+        name = names.get(a, 'g_%04X' % a)
+        text = ''
+        nul = blob.find(b'\0')
+        if nul > 0 and all(32 <= c < 127 for c in blob[:nul]) and not any(blob[nul:]):
+            text = ' "%s"' % blob[:nul].decode()
+        print('static %su8 %s[%d] = { // 0x%04X%s' % ('const ' if const else '', name, b - a, a, text))
+        for j in range(0, len(blob), 16):
+            print('    ' + ', '.join('0x%02X' % c for c in blob[j:j + 16]) + ',')
+        print('};')
+
+
+main()

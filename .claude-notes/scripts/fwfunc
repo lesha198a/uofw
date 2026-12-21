@@ -1,0 +1,3 @@
+#!/bin/sh
+# Show functions of a module prepared by fwmod (compact Ghidra C + asm). See fwfunc.py for usage.
+exec python3 -I "$(dirname "$0")/fwfunc.py" "$@"

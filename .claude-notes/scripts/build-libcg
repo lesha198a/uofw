@@ -1,0 +1,12 @@
+#!/bin/sh
+# Build libcg's threadman branch checkout (.claude-notes/tmp-libcg) in the uofw-build container.
+# Usage: build-libcg [matching] [make args]   -> errors/warnings + prx. Always cleans first (both modes share the .o).
+#   matching: MATCHING=1 with the GCC 3.3.6 replica + patched gas from build-oldgcc (via scripts/oldcc).
+T=$HOME/dev/src/uofw/.claude-notes/tmp-libcg; S=$HOME/dev/src/uofw/.claude-notes/scripts
+M=
+if [ "$1" = matching ]; then shift; M='MATCHING=1 OLDGCC=/oldgcc/musl MATCHING_CC="/s/oldcc /oldgcc/musl"'; fi
+docker run --rm -u "$(id -u):$(id -g)" -v "$T:/src" -v "$S:/s:ro" -v "$HOME/dev/psp-fw/oldgcc:/oldgcc:ro" \
+    -v "$HOME/dev/psp-fw/660:/fw:ro" -w /src -e ROOT_DIR=/src uofw-build:local sh -c "
+    make -C utils >/dev/null 2>&1; make -C src/kd/threadman clean >/dev/null 2>&1
+    make -k -C src/kd/threadman $M $* 2>&1 | grep -E ': (error|warning)|Error [0-9]|undefined reference' | head -60
+    ls -l src/kd/threadman/threadman.prx 2>&1"

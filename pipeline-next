@@ -1,0 +1,70 @@
+#!/bin/bash
+# ./pipeline-next          run the next target of .claude-notes/pipeline-queue through the pipeline, up to review
+# ./pipeline-next -n       only say what it would run (no model sessions)
+# ./pipeline-next -l       state of every target in the queue
+# ./pipeline-next -m       also run the match stage (re-matcher + gate) before the review
+#
+# The target is the first queue line whose source dir is not in MODULES of the committed top Makefile and that
+# is not waiting for you. Its remaining stages come from what .claude-notes/pipeline/<m>/ already holds:
+#   nothing          prep plan draft gate fixbuild review cost
+#   plan.json        draft gate fixbuild review cost
+#   BUILD FAILED     fixbuild review cost         (once; after 2 failed fixbuilds the target waits for you)
+#   report.md        review cost
+#   review.md        waits for you: apply review.md, commit (adds it to MODULES), and the queue moves on
+# One target per run. Full pipeline docs: .claude-notes/scripts/pipeline, .claude-notes/pilot.md. Local only.
+set -e
+R=$(cd "$(dirname "$0")" && pwd)
+Q=$R/.claude-notes/pipeline-queue
+PD=$R/.claude-notes/pipeline
+DRY=; LIST=; MATCH=
+for a in "$@"; do
+    case $a in
+    -n) DRY=1 ;; -l) LIST=1 ;; -m) MATCH=1 ;;
+    *) sed -n '2,14p' "$0"; exit 1 ;;
+    esac
+done
+cd "$R"
+BUILT=" $(git show HEAD:Makefile | sed -n '/^MODULES/,/^$/p' | tr -d '\\' | sed 's/MODULES *=//' | tr -s ' \n' '  ') "
+
+# state <m> <dir>: prints "done", "wait:<why>" or "run:<stages>"
+state() {
+    local m=$1 d=$2 p=$PD/$1
+    case $BUILT in *" $d "*) echo done; return ;; esac
+    if [ -f "$p/review.md" ]; then
+        echo "wait:review.md ($(grep -i -m1 -o 'verdict:.*' "$p/review.md" | cut -c1-60))"
+    elif [ -f "$p/report.md" ] && head -1 "$p/report.md" | grep -q 'BUILD FAILED'; then
+        if [ -f "$p/runs/fixbuild-2.json" ]; then echo "wait:build still fails after fixbuild (report.md)"
+        else echo "run:fixbuild review cost"; fi
+    elif [ -f "$p/report.md" ]; then echo "run:${MATCH:+match }review cost"
+    elif [ -f "$p/plan.json" ]; then echo "run:draft gate fixbuild ${MATCH:+match }review cost"
+    else echo "run:prep plan draft gate fixbuild ${MATCH:+match }review cost"; fi
+}
+
+target=
+while read -r m d _; do
+    case $m in ''|\#*) continue ;; esac
+    s=$(state "$m" "$d")
+    if [ -n "$LIST" ]; then printf '%-28s %-34s %s\n' "$m" "$d" "${s#run:}"; continue; fi
+    case $s in
+    done) ;;
+    wait:*) echo "skip $m: ${s#wait:}" ;;
+    run:*) target="$m $d"; stages=${s#run:}; break ;;
+    esac
+done < "$Q"
+[ -n "$LIST" ] && exit 0
+[ -n "$target" ] || { echo "queue empty: every target is done or waiting for you"; exit 0; }
+set -- $target
+echo "next: $1 ($2), stages: $stages"
+[ -n "$DRY" ] && exit 0
+
+exec 9> "$R/.claude-notes/.pipeline-next.lock"
+flock -n 9 || { echo "another ./pipeline-next is running" >&2; exit 1; }
+rc=0
+"$R/.claude-notes/scripts/pipeline" "$1" "$2" $stages || rc=$?
+
+echo
+echo "== $1: $(state "$1" "$2" | sed 's/^run:/next stages: /; s/^wait://')"
+[ -f "$PD/$1/report.md" ] && echo "report: $(head -1 "$PD/$1/report.md")"
+[ -f "$PD/$1/review.md" ] && echo "review: $(grep -i -m1 'verdict' "$PD/$1/review.md" | cut -c1-160)"
+echo "files:  .claude-notes/pipeline/$1/ (report.md, review.md, runs/)   source: src/$2"
+exit $rc

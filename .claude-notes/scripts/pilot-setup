@@ -1,0 +1,57 @@
+#!/bin/bash
+# pilot-setup <fwmodule> kd/<dir> <commit> [dest]
+# Prepares a blind re-run of an already finished module through the pipeline:
+#   - dest (default ~/dev/src/uofw-pilot/<fwmodule>): `git archive <commit>` of this repo, as a fresh one-commit
+#     git repo (no history, so `git log` can't show the finished module). Use the parent of the module's commit.
+#   - copies .claude-notes/scripts + idioms.md + Dockerfile and .claude/agents (copies, not symlinks: the scripts
+#     find the repo from their own location). LOG.md, modules.md, open-questions.md are NOT copied (they
+#     describe finished modules).
+#   - a separate firmware work dir ~/dev/psp-fw/work-pilot/<fwmodule> (dis/ghidra copied, no brief/manifest from
+#     the main repo's sources); the copied scripts are retargeted to it.
+#   - .claude-notes/pipeline.conf: WORK and DENY (= this repo, blocked for the pilot sessions' file tools).
+#   - runs modprep there.
+# Then: cd <dest> && .claude-notes/scripts/pipeline <fwmodule> kd/<dir> plan draft gate [match] review cost
+set -e
+SRC=$(cd "$(dirname "$0")/../.." && pwd)
+m=$1; d=${2#src/}; c=$3
+[ -n "$c" ] || { sed -n '2,13p' "$0"; exit 1; }
+dest=${4:-$HOME/dev/src/uofw-pilot/$m}
+W=$HOME/dev/psp-fw/work-pilot
+[ -e "$dest" ] && { echo "$dest exists; remove it first" >&2; exit 1; }
+mkdir -p "$dest"
+git -C "$SRC" archive "$c" | tar -x -C "$dest"
+cd "$dest"
+git init -q
+git add -A
+git -c user.name=pilot -c user.email=pilot@localhost commit -qm "pilot base: snapshot of $(git -C "$SRC" rev-parse --short "$c")"
+printf '.claude-notes/\n.claude/\nCLAUDE.md\n' >> .git/info/exclude
+
+mkdir -p .claude-notes/scripts .claude/agents
+cp "$SRC/.claude-notes/idioms.md" "$SRC/.claude-notes/Dockerfile" .claude-notes/
+find "$SRC/.claude-notes/scripts" -maxdepth 1 -type f -exec cp -p {} .claude-notes/scripts/ \;
+cp "$SRC"/.claude/agents/*.md .claude/agents/
+# retarget the firmware work dir
+sed -i "s#psp-fw/work\\([/'\"]\\)#psp-fw/work-pilot\\1#g" .claude-notes/scripts/fwdata \
+    .claude-notes/scripts/fwdiff .claude-notes/scripts/fwmod .claude-notes/scripts/modbrief.py \
+    .claude-notes/scripts/modprep.py
+sed -i "s#^WORK = FW + '/work'#WORK = FW + '/work-pilot'#; s#psp-fw/work/#psp-fw/work-pilot/#" .claude-notes/scripts/reidx.py
+sed -i 's#^W=\$FW/work/\$m#W=$FW/work-pilot/$m#' .claude-notes/scripts/fwmod
+sed -i 's#^W=\$HOME/dev/psp-fw/work/\$m#W=$HOME/dev/psp-fw/work-pilot/$m#' .claude-notes/scripts/fwdiff
+grep -n "psp-fw/work[^-]" .claude-notes/scripts/* | grep -v "^[^:]*:[0-9]*:\s*#" | grep -v "pilot-setup:\|pipeline:\|libcg" && echo "WARNING: unretargeted work paths above" >&2
+printf 'WORK=%s\nDENY=%s\n' "$W" "$SRC" > .claude-notes/pipeline.conf
+
+# CLAUDE.md for the pilot: the main one minus the notes that describe finished modules
+sed -e '/LOG.md/d' -e '/modules.md/d' -e '/open-questions.md/d' "$SRC/CLAUDE.md" \
+    | sed "s#~/dev/psp-fw/work/#$W/#g" > CLAUDE.md
+
+# firmware work dir: only what fwmod made from the firmware (nothing derived from the main repo's sources)
+mkdir -p "$W"
+rm -rf "${W:?}/$m"; mkdir "$W/$m"
+for f in "$m.dis.orig" "$m.ghidra.c" "$m.impexp" syms.txt ghidra.log; do
+    [ -f "$HOME/dev/psp-fw/work/$m/$f" ] && cp "$HOME/dev/psp-fw/work/$m/$f" "$W/$m/"
+done
+[ -f "$W/$m/$m.dis.orig" ] || { echo "no $m.dis.orig: run modprep $m in the main repo first" >&2; exit 1; }
+cp "$W/$m/$m.dis.orig" "$W/$m/$m.dis"
+.claude-notes/scripts/modprep "$m" "$d" | tail -1
+echo "pilot ready: $dest"
+echo "  cd $dest && .claude-notes/scripts/pipeline $m $d plan draft gate"

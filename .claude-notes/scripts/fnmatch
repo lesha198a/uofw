@@ -1,0 +1,23 @@
+#!/bin/bash
+# fnmatch kd/<mod> FUNC... : one matching iteration on the named functions (the loop the re-matcher agent runs).
+#   oldbuild (GCC 3.3.6 replica) -> fwcmp lines of FUNC... + module totals -> FWDIFF_SEM=1 fwdiff of each non-EXACT FUNC.
+# FNMATCH_FULL=1: full fwdiff instead of the register-blind one. Leaves old-compiler objects: `make clean` the module
+# afterwards (modcheck does). The original module name is the Makefile TARGET (override: FNMATCH_ORIG=name).
+set -e
+R=$(cd "$(dirname "$0")/../.." && pwd); S=$R/.claude-notes/scripts
+mod=$1; shift
+[ -n "$mod" ] && [ $# -gt 0 ] || { echo "usage: $0 kd/<mod> FUNC..." >&2; exit 1; }
+tgt=$(sed -n 's/^TARGET *= *//p' "$R/src/$mod/Makefile")
+name=${FNMATCH_ORIG:-$tgt}
+orig=
+for d in kd vsh/module; do [ -f ~/dev/psp-fw/660/F0/$d/$name.prx ] && orig=~/dev/psp-fw/660/F0/$d/$name.prx; done
+[ -n "$orig" ] || { echo "no original $name.prx" >&2; exit 1; }
+cd "$R"
+errs=$("$S/oldbuild" "$mod" 2>&1) || true
+[ -f "src/$mod/$tgt.elf" ] || { echo "BUILD FAILED"; echo "$errs" | head -30; exit 1; }
+cmp=$(python3 -I "$S/fwcmp.py" "$orig" "src/$mod/$tgt.elf" "src/$mod")
+echo "$cmp" | grep -E "^[0-9A-F]{8} ($(IFS="|"; echo "$*")) " || true
+echo "$cmp" | tail -2
+todo=$(echo "$cmp" | awk -v L="$*" 'BEGIN{n=split(L,a," "); for(i=1;i<=n;i++) w[a[i]]=1} /^[0-9A-F]{8} / && ($2 in w) && $3 != "EXACT" {print $2}')
+[ -z "$todo" ] && exit 0
+if [ -n "$FNMATCH_FULL" ]; then "$S/fwdiff" "$name" "src/$mod" $todo; else FWDIFF_SEM=1 "$S/fwdiff" "$name" "src/$mod" $todo; fi

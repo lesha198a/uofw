@@ -1,0 +1,8 @@
+#!/bin/sh
+# MATCHING_CC for libcg's MATCHING=1 build, run inside the uofw-build container with ~/dev/psp-fw/oldgcc mounted at
+# /oldgcc:  oldcc <compiler dir> <gcc args...>  (compiler dir holds cc1, xgcc and the patched gas as `as`).
+# Allegrex builtins and -march=allegrex come from the GCC 3.3.6 replica; the patched gas assembles.
+# (-msplit-addresses, needed to match, is in threadman's MATCHING_CFLAGS on branch claude/libcg-threadman.)
+# GCC 3.3 lacks __builtin_offsetof (4.0+): the classic null-pointer form folds to the same constant.
+d=$1; shift
+exec "$d/xgcc" -B"$d/" -nostdinc '-D__builtin_offsetof(t,m)=((unsigned int)&((t *)0)->m)' "$@"

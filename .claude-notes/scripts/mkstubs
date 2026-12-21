@@ -1,0 +1,24 @@
+#!/bin/sh
+# Generate import stub libraries lib/lib<Lib>.a from a module's exports.exp ('make exp' in the container),
+# copy the requested ones into lib/ and remove every generated file again.
+# Usage: .claude-notes/scripts/mkstubs kd/me_wrapper sceMeAudio_driver sceMeMemory_driver
+# Check the export versions/attributes in exports.exp against the firmware first (prxtool -f): the stub's
+# IMPORT_START flags come from them.
+set -e
+ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+mod=$1; shift
+[ -n "$mod" ] && [ $# -gt 0 ] || { echo "usage: $0 kd/<module> <Lib>..." >&2; exit 1; }
+dir="src/$mod"
+before=$(cd "$ROOT/$dir" && ls)
+"$ROOT/.claude-notes/scripts/psp" sh -c "cd $dir && make exp >/dev/null"
+for lib in "$@"; do
+    f="$ROOT/$dir/lib$lib.a"
+    [ -f "$f" ] || { echo "no $dir/lib$lib.a generated (library not in exports.exp?)" >&2; continue; }
+    cp "$f" "$ROOT/lib/"
+    grep -h "IMPORT_START" "$ROOT/$dir/$lib.S" | sed "s|^|lib/lib$lib.a: |"
+done
+# remove what 'make exp' created (Makefile.exp, *.S, *.o, *.a) but nothing that was there before
+cd "$ROOT/$dir"
+for f in $(ls); do
+    echo "$before" | grep -qx "$f" || rm -f "$f"
+done

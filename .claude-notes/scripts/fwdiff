@@ -1,0 +1,12 @@
+#!/bin/sh
+# Side-by-side disassembly diff of functions: original 6.60 module vs a built ELF.
+# Usage: fwdiff <module> <srcdir> NAME...   (srcdir holds the sources and <module>.elf; run fwmod <module> first)
+#   e.g. fwdiff threadman .claude-notes/tmp-libcg/src/kd/threadman sceKernelStartThread
+# FWDIFF_ALL=1 shows equal runs in full; FWDIFF_SEM=1 hides hunks that differ only in registers/branch targets. Both sides are disassembled from offset 0 (branch targets are function-relative), jal targets are named from
+# the original's prxtool listing / the built ELF's symbols. Lines are aligned with difflib.
+S=$(cd "$(dirname "$0")" && pwd); m=$1; src=$(cd "$2" && pwd); shift 2
+W=$HOME/dev/psp-fw/work/$m; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
+python3 -I "$S/fwcmp.py" "$HOME/dev/psp-fw/660/F0/kd/$m.prx" "$src/$m.elf" "$src" -d "$W/$m.dis" -x "$D" -v "$@" >/dev/null
+docker run --rm -u "$(id -u):$(id -g)" -v "$D:/d" uofw-build:local sh -c '
+    for f in /d/*.bin; do psp-objdump -D -b binary -m mips:allegrex -EL "$f" > "${f%.bin}.txt"; done'
+for n in "$@"; do python3 -I "$S/fwdiff.py" "$D" "$n" "$W/$m.dis"; done

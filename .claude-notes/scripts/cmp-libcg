@@ -1,0 +1,5 @@
+#!/bin/sh
+# Compare libcg's threadman build (.claude-notes/tmp-libcg) to 6.60 threadman.prx function by function.
+# Usage: cmp-libcg [-v NAME...]   (build first: build-libcg matching)
+T=$HOME/dev/src/uofw/.claude-notes/tmp-libcg/src/kd/threadman
+exec python3 -I "$(dirname "$0")/fwcmp.py" "$HOME/dev/psp-fw/660/F0/kd/threadman.prx" "$T/threadman.elf" "$T" -d "$HOME/dev/psp-fw/work/threadman/threadman.dis" "$@"

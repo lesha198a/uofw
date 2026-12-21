@@ -1,0 +1,31 @@
+#!/bin/sh
+# Build a module of this tree with the GCC 3.3.6 replica (build-oldgcc) instead of the pspdev GCC, to compare its
+# code with the original (fwcmp.py / fwdiff): normal build, then every C object of OBJS is recompiled with the old
+# compiler and the ELF/PRX relinked. Flags = libcg threadman's MATCHING_CFLAGS (see tmp-libcg threadman Makefile).
+# Usage: .claude-notes/scripts/oldbuild kd/audiocodec [-DFOO ...extra cc flags]
+# The Makefile's own -D flags (in CFLAGS) are passed on, and sources in a `vpath` directory are found.
+# Leaves the old-compiler .o/.elf/.prx in src/<module>; a later normal build does not notice (the .o are newer):
+# run `make -C src/<module> clean` (or rebuild-check) afterwards.
+ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel); S=$ROOT/.claude-notes/scripts
+mod=$1; shift
+[ -n "$mod" ] || { echo "usage: $0 kd/<module> [cc flags]" >&2; exit 1; }
+FLAGS='-O2 -G0 -g -ffunction-sections -msplit-addresses -mabi=eabi -mgp32 -mlong32 -msingle-float'
+FLAGS="$FLAGS -fno-merge-constants -fno-optimize-sibling-calls -frename-registers -march=allegrex -fno-builtin"
+FLAGS="$FLAGS -I/src/include -I/src/include/common"
+docker run --rm -u "$(id -u):$(id -g)" -v "$ROOT:/src" -v "$S:/s:ro" -v "$HOME/dev/psp-fw/oldgcc:/oldgcc:ro" \
+    -w /src -e ROOT_DIR=/src uofw-build:local sh -c "
+    make -C utils >/dev/null 2>&1; make -C src/$mod clean >/dev/null 2>&1
+    make -C src/$mod 2>&1 | grep -E ': (error|warning)|Error [0-9]' | grep -v 'entry symbol module_start'
+    cd src/$mod || exit 1
+    db=\$(make -s -p -n 2>/dev/null)
+    # the module's own -D flags (CFLAGS += -DFOO), and sources found through vpath (e.g. sircs uses ../irda)
+    defs=\$(echo \"\$db\" | sed -n 's/^CFLAGS *:\?= *//p' | tr ' ' '\\n' | grep '^-D' | sort -u | tr '\\n' ' ')
+    vp=\$(sed -n 's/^vpath  *[^ ]*  *//p' Makefile)
+    for o in \$(echo \"\$db\" | sed -n 's/^OBJS *:\?= *//p' | head -1); do
+        c=\${o%.o}.c
+        for d in \$vp; do [ -f \$c ] || c=\$d/\${o%.o}.c; done
+        [ -f \$c ] || continue
+        /s/oldcc /oldgcc/musl -c \$c -o \$o $FLAGS \$defs $* || exit 1
+    done
+    rm -f *.elf *.prx; make 2>&1 | grep -E ': (error|warning)|Error [0-9]' | grep -v 'entry symbol module_start'
+    ls *.prx"

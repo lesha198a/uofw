@@ -1,0 +1,30 @@
+#!/bin/bash
+# modcheck kd/<mod> [orig-name]: the whole check of a module against the 6.60 original, in one go:
+#   1. oldbuild (GCC 3.3.6 replica) + fwcmp.py: per-function match stats
+#   2. FWDIFF_SEM=1 fwdiff of every non-EXACT function, only the "register-blind" summary lines
+#      (anything other than equivalent layout/register choices shows up as an "only in" instruction to read)
+#   3. make clean, then prxcmp (module info / exports / imports of a normal build vs the original)
+# orig-name defaults to the Makefile TARGET (looked up in F0/kd and F0/vsh/module).
+# Full diffs afterwards: FWDIFF_SEM=1 fwdiff <name> src/<mod> FUNC (after oldbuild again).
+set -e
+R=$(cd "$(dirname "$0")/../.." && pwd)
+S=$R/.claude-notes/scripts
+mod=$1
+[ -n "$mod" ] || { echo "usage: $0 kd/<mod> [orig-name]" >&2; exit 1; }
+tgt=$(sed -n 's/^TARGET *= *//p' "$R/src/$mod/Makefile")
+name=${2:-$tgt}
+orig=
+for d in kd vsh/module; do [ -f ~/dev/psp-fw/660/F0/$d/$name.prx ] && orig=~/dev/psp-fw/660/F0/$d/$name.prx; done
+[ -n "$orig" ] || { echo "no original $name.prx" >&2; exit 1; }
+cd "$R"
+"$S/oldbuild" "$mod" >/dev/null
+cmp=$(python3 -I "$S/fwcmp.py" "$orig" "src/$mod/$tgt.elf" "src/$mod")
+echo "$cmp" | tail -3
+echo "exact: $(echo "$cmp" | awk '/^[0-9A-F]{8} / && $3 == "EXACT" {printf "%s ", $2}')"
+funcs=$(echo "$cmp" | awk '/^[0-9A-F]{8} / && $3 != "EXACT" {print $2}')
+echo "== register-blind summaries (non-exact functions)"
+[ -z "$funcs" ] || FWDIFF_SEM=1 "$S/fwdiff" "$name" "src/$mod" $funcs 2>&1 | grep "^====\|register-blind" \
+    | sed 's/: orig @.*//'
+"$S/psp" make -s -C "src/$mod" clean >/dev/null 2>&1
+echo "== prxcmp"
+"$S/prxcmp" "$mod" "$name"

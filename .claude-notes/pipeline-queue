@@ -1,0 +1,77 @@
+# Targets of ./pipeline-next, in order: <firmware module> <source dir>. Edit freely (reorder, comment out).
+# Done = the source dir is in MODULES of the committed top Makefile. Smallest first (PRX size in bytes).
+# Left out on purpose: syscon (built at top level), lowio (written by hand, WIP), threadman (libcg branch),
+# pops (1.1 MB).
+# Entries marked "old draft" replace a source dir that already exists in git (not built).
+mpegbase_260 kd/mpegbase                        # 6756 (copy also inside avcodec)
+amctrl kd/amctrl                                # 8270, old draft
+dmacman kd/dmacman                              # 8998, old draft
+pspnet_adhoc_transfer_int kd/pspnet_adhoc_transfer_int  # 10620
+hpremote_01g kd/hpremote                        # 11146
+pspnet_resolver kd/pspnet_resolver              # 11780
+psheet kd/psheet                                # 12514, old draft
+libmp3 kd/libmp3                                # 12748
+np_campaign kd/np_campaign                      # 13000
+sc_sascore kd/sc_sascore                        # 13006
+memab kd/memab                                  # 13224
+pspnet_wispr kd/pspnet_wispr                    # 13520
+libdnas_core kd/libdnas_core                    # 14056
+codepage kd/codepage                            # 14590
+umdcache kd/umdcache                            # 15310
+libupdown kd/libupdown                          # 15712
+np_auth kd/np_auth                              # 15982
+openpsid kd/openpsid                            # 16512, old draft
+libdnas kd/libdnas                              # 16984
+display_01g kd/display                          # 17192, old draft
+libgameupdate kd/libgameupdate                  # 17378
+ifhandle kd/ifhandle                            # 17492
+usbpspcm kd/usbpspcm                            # 18418
+npdrm kd/npdrm                                  # 18444, old draft
+ata kd/ata                                      # 18598
+pspnet_adhoc_download kd/pspnet_adhoc_download  # 19722
+pspnet_adhoc_auth kd/pspnet_adhoc_auth          # 20200
+libaudiocodec2 kd/libaudiocodec2                # 20490
+pspnet_adhoc_matching kd/pspnet_adhoc_matching  # 21152
+popsman kd/popsman                              # 21192
+mediasync kd/mediasync                          # 21770
+usbdmb kd/usbdmb                                # 22284
+np kd/np                                        # 23432
+usb1seg kd/usb1seg                              # 23542
+usbstorms kd/usbstorms                          # 24540
+usbgps kd/usbgps                                # 25176
+pspnet_adhocctl kd/pspnet_adhocctl              # 28858
+msaudio kd/msaudio                              # 29536
+vshbridge kd/vshbridge                          # 29612
+registry kd/registry                            # 30572, old draft
+usbstormgr kd/usbstormgr                        # 31262
+semawm kd/semawm                                # 32222
+libmp4 kd/libmp4                                # 33792
+pspnet_adhoc kd/pspnet_adhoc                    # 34362
+mpeg kd/mpeg                                    # 35142
+umd9660 kd/umd9660                              # 35754
+np9660 kd/np9660                                # 39634
+pspnet_upnp kd/pspnet_upnp                      # 43284
+usb kd/usb                                      # 43402
+mgvideo kd/mgvideo                              # 46514
+mpeg_vsh kd/mpeg_vsh                            # 46570
+impose_01g kd/impose                            # 46794
+np_commerce2 kd/np_commerce2                    # 47526
+pspnet kd/pspnet                                # 51078
+lfatfs kd/lfatfs                                # 51474, old draft
+utility kd/utility                              # 51958
+mgr kd/mgr                                      # 55924
+fatms kd/fatms                                  # 56828
+libasfparser kd/libasfparser                    # 56882
+msstor kd/msstor                                # 67428
+umdman kd/umdman                                # 69828, old draft
+mlnbridge kd/mlnbridge                          # 71512
+np_service kd/np_service                        # 78256
+pspnet_apctl kd/pspnet_apctl                    # 80394
+np_commerce2_regcam kd/np_commerce2_regcam      # 101608
+libhttp kd/libhttp                              # 110470
+wlan kd/wlan                                    # 110520, old draft
+np_commerce2_store kd/np_commerce2_store        # 115220
+mp4msv kd/mp4msv                                # 162470
+libssl kd/libssl                                # 199050
+np_matching2 kd/np_matching2                    # 203490
+pspnet_inet kd/pspnet_inet                      # 222560

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Prepare a 6.60 firmware module for RE work.
+# Usage: .claude-notes/scripts/fwmod <module> [kd|vsh/module]   e.g. fwmod threadman
+# Output in ~/dev/psp-fw/work/<module>/:
+#   <m>.dis        prxtool disassembly with 6.60 NID names (addresses = uOFW "Address 0x..." comments)
+#   <m>.impexp     imports/exports (NID [addr] - name)
+#   syms.txt       exported/imported function addresses -> names (fed to Ghidra)
+#   <m>.ghidra.c   Ghidra+Allegrex decompilation of every function ("// ==== name @ 0xADDR" headers)
+#   gproj/         the Ghidra project (open in the GUI if needed)
+set -e
+m=$1; dir=${2:-kd}
+FW=$HOME/dev/psp-fw; P=$FW/tools; G=$HOME/apps/ghidra_12.1.4_PUBLIC
+export JAVA_HOME=$HOME/apps/jdk-21.0.12.1+1
+prx=$FW/660/F0/$dir/$m.prx
+[ -f "$prx" ] || { echo "no $prx (model-specific? try e.g. ${m}_01g)"; exit 1; }
+W=$FW/work/$m; mkdir -p "$W"; cd "$W"
+$P/prxtool/prxtool -n $P/niddb_660.xml -w -o $m.dis "$prx" >/dev/null 2>&1
+$P/prxtool/prxtool -n $P/niddb_660.xml -f "$prx" > $m.impexp 2>&1
+awk '/^Functions:/{f=1;next} /^Variables:|^Export|^Import/{f=0} f && /^0x[0-9A-F]{8} \[0x/{print substr($2,2,10), $4}' \
+    $m.impexp | sort -u > syms.txt
+rm -rf gproj; mkdir gproj
+$G/support/analyzeHeadless gproj $m -import "$prx" -scriptPath $P/ghidra \
+    -postScript DumpDecomp.java "$W/syms.txt" "$W/$m.ghidra.c" > ghidra.log 2>&1
+echo "$W: $(grep -c '^; Subroutine' $m.dis) subroutines, $(grep -c '^// ====' $m.ghidra.c) decompiled," \
+     "$(grep -c 'halt_baddata' $m.ghidra.c) bad-data"

@@ -1,0 +1,30 @@
+#!/bin/bash
+# ./schedule-pipeline [-d DAYS] [-h HOURS] [-m MINUTES] [-- pipeline-next args]   run ./pipeline-next once, later
+# ./schedule-pipeline -l          list the scheduled runs
+# ./schedule-pipeline -c UNIT     cancel one (UNIT as printed by -l)
+# Uses a systemd user timer: survives closing the terminal, not a reboot. Output: .claude-notes/scheduled/<unit>.log
+set -e
+R=$(cd "$(dirname "$0")" && pwd)
+usage() { sed -n '2,5p' "$0"; exit 1; }
+d=0; h=0; m=0
+while getopts d:h:m:lc: o; do
+    case $o in
+    d) d=$OPTARG ;; h) h=$OPTARG ;; m) m=$OPTARG ;;
+    l) exec systemctl --user list-timers --all 'pipeline-next-*' ;;
+    c) systemctl --user stop "${OPTARG%.timer}.timer"; echo "cancelled ${OPTARG%.timer}"; exit ;;
+    *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+for n in "$d" "$h" "$m"; do [[ $n =~ ^[0-9]+$ ]] || usage; done
+s=$(((10#$d * 24 + 10#$h) * 3600 + 10#$m * 60))
+[ "$s" -gt 0 ] || usage
+at=$(date -d "@$(($(date +%s) + s))" '+%F %T')
+u=pipeline-next-$(date +%Y%m%d-%H%M%S)
+mkdir -p "$R/.claude-notes/scheduled"
+log=$R/.claude-notes/scheduled/$u.log
+systemd-run --user --quiet --collect --unit="$u" --on-calendar="$at" --timer-property=AccuracySec=1s \
+    --working-directory="$R" --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
+    -p StandardOutput="append:$log" -p StandardError="append:$log" "$R/pipeline-next" "$@"
+echo "scheduled $u at $at"
+echo "log: $log"

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Try to build every module under src/kd that has a Makefile; print OK/FAIL and whether it is in the top Makefile.
+ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel); D=$(dirname "$0")
+"$D/psp" make -C utils >/dev/null 2>&1
+for mk in "$ROOT"/src/kd/*/Makefile; do
+    m=$(basename "$(dirname "$mk")")
+    in=no; grep -q "kd/$m\b" "$ROOT/Makefile" && in=yes
+    if "$D/psp" make -C "src/kd/$m" >/dev/null 2>&1; then r=OK; else r=FAIL; fi
+    printf '%-18s %-5s top-makefile=%s\n' "$m" "$r" "$in"
+done

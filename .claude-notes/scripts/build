@@ -1,0 +1,14 @@
+#!/bin/sh
+# Build the whole tree (default) or given modules (paths relative to src/), e.g.:
+#   .claude-notes/scripts/build            -> make -k (all MODULES in top Makefile)
+#   .claude-notes/scripts/build kd/np_core -> make -C src/kd/np_core (errors/warnings only)
+D=$(dirname "$0")
+if [ $# -eq 0 ]; then exec "$D/psp" make -k; fi
+"$D/psp" make -C utils >/dev/null || exit 1
+rc=0
+for m in "$@"; do
+    echo "=== $m"
+    if ! "$D/psp" make -C "src/$m" > /tmp/uofw-mod.log 2>&1; then rc=1; echo "FAILED: $m"; fi
+    grep -E "error|warning" /tmp/uofw-mod.log | grep -v '^psp-gcc' | head -40
+done
+exit $rc

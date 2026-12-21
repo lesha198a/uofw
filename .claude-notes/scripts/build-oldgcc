@@ -1,0 +1,32 @@
+#!/bin/sh
+# Build the matching toolchain for libcg's MATCHING=1 threadman inside the uofw-build container (Alpine/musl):
+#   ~/dev/psp-fw/oldgcc/gcc-3.3.6-src   libcg/psp-gcc branch allegrex-v3.3.6-replica + generated parser files
+#                                        (c-parse.[cy], gengtype-*) from the official gcc-core-3.3.6 tarball
+#   ~/dev/psp-fw/oldgcc/binutils-src    pspdev/binutils-gdb allegrex-v2.44, gas patched: Allegrex has COP0
+#                                        interlocks, move = addu (what libcg's unpublished binutils 2.14 does)
+# Output: ~/dev/psp-fw/oldgcc/musl/{as,cc1,xgcc}; use with .claude-notes/scripts/oldcc (mounted at /oldgcc).
+# Headers: musl/include = GCC 3.3 ginclude (stddef/stdarg/...) + a minimal ILP32 stdint.h (made by hand).
+set -e
+O=$HOME/dev/psp-fw/oldgcc
+# The container has no bison/flex: gas's itbl parser is generated once by a host build (~/dev/psp-fw/oldgcc/bbuild).
+mkdir -p "$O/musl/bbuild/gas"
+cp -n "$O"/bbuild/gas/itbl-parse.[ch] "$O"/bbuild/gas/itbl-lex.c "$O/musl/bbuild/gas/"
+docker run --rm -u "$(id -u):$(id -g)" -v "$O:/oldgcc" -w /oldgcc uofw-build:local sh -ec '
+  mkdir -p musl/bbuild musl/gbuild
+  cd /oldgcc/musl/bbuild
+  [ -x gas/as-new ] || { ../../binutils-src/configure --target=psp --disable-nls --disable-werror --disable-gdb \
+      --disable-sim --disable-gprofng --disable-gold --disable-ld MAKEINFO=true >cfg.log 2>&1
+      make -j8 all-gas MAKEINFO=true >mk.log 2>&1; }
+  cp gas/as-new ../as
+  # mipsel-elf: the replica has no PSP target, -march=allegrex selects the processor. --with-as so that
+  # configure finds a .loc-capable gas (HAVE_AS_DWARF2_DEBUG_LINE), as libcg describes the original cc1.
+  cd /oldgcc/musl/gbuild
+  [ -f Makefile ] || CC="gcc -std=gnu89 -fcommon -w -fno-strict-aliasing -O1" ../../gcc-3.3.6-src/configure \
+      --target=mipsel-elf --enable-languages=c --disable-nls --disable-multilib --with-newlib \
+      --with-gnu-as --with-as=/oldgcc/musl/as >cfg.log 2>&1
+  make all-libiberty >mk1.log 2>&1
+  make -C gcc cc1 xgcc cpp CFLAGS="-std=gnu89 -fcommon -w -fno-strict-aliasing -O1" >mk2.log 2>&1
+  cp gcc/cc1 gcc/xgcc gcc/cpp ../
+  grep -c "HAVE_AS_DWARF2_DEBUG_LINE 1" gcc/auto-host.h || echo "WARNING: cc1 not configured for .loc"
+'
+ls -l "$O/musl/as" "$O/musl/cc1" "$O/musl/xgcc"
