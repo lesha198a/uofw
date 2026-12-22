@@ -69,7 +69,7 @@ s32 sceMpegBaseCscVme(void *dst, void *dst2, s32 frameWidth, SceMpegBaseYCrCbBuf
 s32 sceMpegBaseCscAvcRange(void *dst, void *dst2, SceMpegBaseCscRange *range, s32 frameWidth,
     SceMpegBaseYCrCbBuffer *src);
 s32 sceMpegBaseCscInit(s32 frameWidth);
-s32 sceMpegbase_0530BE4E(s16 mode);
+s32 sceMpegbase_0530BE4E(s32 mode);
 s32 sceMpegbase_AC9E717E(s32 frameWidth, const SceMpegBaseCscMatrix *matrix);
 
 #endif /* AVCODEC_MPEGBASE_H */
