@@ -472,7 +472,7 @@ s32 mpegBaseCscSetup(s16 mode, s32 frameWidth, const void *matrix)
 }
 
 /* Subroutine sceMpegbase_0530BE4E - Address 0x00003AE0 */
-s32 sceMpegbase_0530BE4E(s16 mode)
+s32 sceMpegbase_0530BE4E(s32 mode)
 {
     g_mpegBaseCscMode = mode;
     return SCE_ERROR_OK;
