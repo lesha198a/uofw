@@ -5,6 +5,7 @@
 /* lowio, DDR: init/end and the PLL clock change. */
 
 #include <common_imp.h>
+#include <dmacman.h>
 #include <interruptman.h>
 #include <lowio_ddr.h>
 #include <lowio_sysreg.h>
@@ -12,9 +13,6 @@
 #include <sysmem_utils_kernel.h>
 
 #include "lowio_int.h"
-
-/* No header yet. */
-s32 sceKernelDmaRegisterDdrFlush(s32 (*func)(s32));
 
 /* ddr_sp.S: the PLL change code, run from a copy at DDR_PLL_STUB_ADDR. */
 extern u8 ddrChangePllStub[];
