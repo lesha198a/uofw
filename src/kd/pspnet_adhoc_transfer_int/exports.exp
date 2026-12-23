@@ -1,0 +1,37 @@
+PSP_BEGIN_EXPORTS
+
+PSP_EXPORT_START(syslib, 0x0000, 0x8000)
+PSP_EXPORT_VAR_HASH(module_info)
+PSP_EXPORT_VAR_HASH(module_sdk_version)
+PSP_EXPORT_END
+
+PSP_EXPORT_START(sceNetAdhocTransInt, 0x0011, 0x0001)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferSocketAbortParent, 0x0B1F77E1)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferRequestSession, 0x0CAE4A7B)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferDeleteChild, 0x24F04EF8)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferGetChildRequest, 0x40D77905)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferAbortRequestSession, 0x48381015)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferTermChild, 0x541E3EAB)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferInitParent, 0x552E0C4F)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferStopChild, 0x645E312A)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferStartParent, 0x658833CC)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferCreateParent, 0x69F19666)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferRecvParent, 0x6D8B0D00)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferSocketAbortChild, 0x6F595DFA)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferInitChild, 0x75DAEB6B)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferGetMallocStatChild, 0x7CFB68C9)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferAbortReplySession, 0x83FA2BBA)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferGetParentList, 0x8897358A)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferSendChild, 0x97D389A3)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferSendParent, 0x9C6EE447)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferStartChild, 0xA64B28F7)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferTermParent, 0xA735B9B2)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferReplySession, 0xAD0E88C6)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferGetMallocStatParent, 0xB0975880)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferStopParent, 0xCD469448)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferCreateChild, 0xCD9F1D46)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferRecvChild, 0xD438691D)
+PSP_EXPORT_FUNC_NID(sceNetAdhocTransferDeleteParent, 0xE3707672)
+PSP_EXPORT_END
+
+PSP_END_EXPORTS

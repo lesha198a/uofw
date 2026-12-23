@@ -13,6 +13,17 @@
 
 #include <common/types.h>
 
+/* sceNet */
+
+/**
+ * Gets the MAC address of this PSP.
+ *
+ * @param addr Receives the 6 bytes of the address.
+ *
+ * @return 0 on success, otherwise < 0.
+ */
+s32 sceNetGetLocalEtherAddr(u8 *addr);
+
 /* sceNet_lib */
 
 /**

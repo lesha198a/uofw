@@ -21,6 +21,9 @@ typedef struct {
 	s32 id; // 16
 } SceLwMutex;
 
+s32 sceKernelCreateLwMutex(SceLwMutex *mutex, const char *name, SceUInt attr, s32 initCount, void *opt);
+s32 sceKernelDeleteLwMutex(SceLwMutex *mutex);
+
 s32 _sceKernelLockLwMutexCB(SceLwMutex *mutex, s32 count, SceUInt *timeout);
 s32 _sceKernelLockLwMutex(SceLwMutex *mutex, s32 count, SceUInt *timeout);
 s32 _sceKernelUnlockLwMutex(SceLwMutex *mutex, s32 count);

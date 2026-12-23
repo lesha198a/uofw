@@ -5,7 +5,7 @@ export ROOT_DIR
 MODULES=debug syscon \
 kd/amctrl kd/audio kd/audiocodec kd/avcodec kd/cert_loader kd/chkreg kd/chnnlsv kd/clockgen kd/codec kd/ctrl kd/dmacman kd/exceptionman kd/g729 kd/ge kd/http_storage kd/idstorage \
 kd/init kd/interruptman kd/iofilemgr kd/iofilemgr_dnas kd/irda kd/isofs kd/led kd/lflash_fatfmt kd/libaac kd/libatrac3plus kd/libparse_http kd/libparse_uri kd/loadcore kd/loadexec kd/lowio kd/mcctrl kd/mediaman kd/memlmd kd/mesg_led \
-kd/me_wrapper kd/mlnbridge_msapp kd/np_inst kd/modulemgr kd/mpegbase kd/power kd/pspnet_adhoc_discover kd/rtc kd/sircs kd/sysmem kd/systimer kd/usbacc kd/usbcam \
+kd/me_wrapper kd/mlnbridge_msapp kd/np_inst kd/modulemgr kd/mpegbase kd/power kd/pspnet_adhoc_discover kd/pspnet_adhoc_transfer_int kd/rtc kd/sircs kd/sysmem kd/systimer kd/usbacc kd/usbcam \
 kd/usbmic kd/usbstor kd/usbstorboot kd/usersystemlib kd/vaudio kd/videocodec kd/vshbridge_msapp kd/wlanfirm
 
 all: $(MODULES)
