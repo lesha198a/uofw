@@ -13,6 +13,10 @@
 
 /* SAS driver specific error codes. */
 
+#define	SCE_SAS_ERROR_GRAIN			            (0x80420001)
+#define	SCE_SAS_ERROR_MAX_VOICES		        (0x80420002)
+#define	SCE_SAS_ERROR_OUTPUT_MODE		        (0x80420003)
+#define	SCE_SAS_ERROR_SAMPLE_RATE		        (0x80420004)
 #define	SCE_SAS_ERROR_ADDRESS			        (0x80420005)
 
 #define	SCE_SAS_ERROR_VOICE_INDEX		        (0x80420010)
@@ -22,6 +26,7 @@
 #define	SCE_SAS_ERROR_ADPCM_SIZE		        (0x80420014)
 #define	SCE_SAS_ERROR_LOOP_MODE			        (0x80420015)
 #define	SCE_SAS_ERROR_INVALID_STATE		        (0x80420016)
+#define	SCE_SAS_ERROR_WAVE_VAL			        (0x80420017)
 #define	SCE_SAS_ERROR_VOLUME_VAL		        (0x80420018)
 #define	SCE_SAS_ERROR_ADSR_VAL			        (0x80420019)
 #define	SCE_SAS_ERROR_PCM_SIZE			        (0x8042001a)
