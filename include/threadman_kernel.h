@@ -250,6 +250,7 @@ int sceKernelReferAlarmStatus(SceUID alarmid, SceKernelAlarmInfo *info);
 
 /* System time. */
 int sceKernelSysClock2USec(SceKernelSysClock *clock, u32 *sec, u32 *usec);
+int sceKernelGetSystemTime(SceKernelSysClock *clock);
 
 /* Callbacks */
 typedef s32 (*SceKernelCallbackFunction)(s32 arg1, s32 arg2, void *arg);

@@ -40,6 +40,17 @@ u32 sceNetRand(void);
  */
 s32 sceNetMemcmp(const void *s1, const void *s2, SceSize n);
 
+/* Like strlen(), strcpy(), strncpy() and strchr(). */
+SceSize sceNetStrlen(const char *s);
+char *sceNetStrcpy(char *dst, const char *src);
+char *sceNetStrncpy(char *dst, const char *src, SceSize n);
+char *sceNetStrchr(const char *s, s32 c);
+
+/**
+ * Looks up the character type flags of a character (bit 0: upper case letter).
+ */
+s32 sceNetLook_ctype_table(s32 c);
+
 /* sceNetIfhandle_lib */
 
 /**
