@@ -18,6 +18,8 @@
 #define SCE_HTTP_ERROR_BUSY                     0x80431021
 #define SCE_HTTP_ERROR_OUT_OF_MEMORY            0x80431022
 #define SCE_HTTP_ERROR_NOT_FOUND                0x80431025
+#define SCE_HTTP_ERROR_NETWORK                  0x80431063  /* Details: sceHttpGetNetworkErrno(). */
+#define SCE_HTTP_ERROR_SSL                      0x80431075  /* Details: sceHttpsGetSslError(). */
 #define SCE_HTTP_ERROR_INSUFFICIENT_HEAPSIZE    0x80431077
 #define SCE_HTTP_ERROR_BEFORE_COOKIE_LOAD       0x80431078
 #define SCE_HTTP_ERROR_INVALID_ID               0x80431100
