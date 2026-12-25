@@ -50,3 +50,14 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+
+The mbuf code of src/kd/ifhandle (mbuf.c, mbuf2.c, mbuf_int.h) and include/net/mbuf.h is derived from NetBSD 1.5
+(sys/kern/uipc_mbuf.c, sys/kern/uipc_mbuf2.c and sys/sys/mbuf.h). The licenses are at the top of these files:
+Copyright (c) 1982, 1986, 1988, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1996, 1997, 1999 The NetBSD Foundation, Inc.  All rights reserved.
+Copyright (c) 1996 Matt Thomas.  All rights reserved.
+Copyright (C) 1999 WIDE Project.  All rights reserved.
+
+This product includes software developed by the University of California, Berkeley and its contributors.
+This product includes software developed by the NetBSD Foundation, Inc. and its contributors.

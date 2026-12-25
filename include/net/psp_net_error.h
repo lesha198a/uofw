@@ -104,9 +104,14 @@
 
 /* PSP network specific error codes. */
 
-/* 0x00 common (uOFW name) */
+/* 0x00 common (uOFW names) */
+#define SCE_NET_ERROR_INVALID_ARG                   0x80410003
+#define SCE_NET_ERROR_NO_REQUEST                    0x80410004 /* No interface to attach/detach. */
 
 #define SCE_NET_ERROR_INSUFFICIENT_STACK            0x80410005
+
+/* 0x01 pspnet (uOFW name) */
+#define SCE_NET_CORE_ERROR_INVALID_ARG              0x80410103
 
 /* 0x04 psp_net_resolver (uOFW names, except ID_NOT_FOUND, ALREADY_STOPPED and NO_HOST) */
 
