@@ -7,7 +7,7 @@ Modules  ██████████████████████░�
 Size     ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  21.2%  1100 / 5195 KiB
 ```
 
-6.60 kernel modules whose source builds, by count and by size of the original PRX. 10 more are incomplete.
+6.60 kernel modules whose source builds, by count and by size of the original PRX. 11 more are incomplete.
 
 <details>
 <summary>All modules</summary>
@@ -107,7 +107,7 @@ Size     ████████░░░░░░░░░░░░░░░�
 | pspnet_adhoc_transfer_int | [`src/kd/pspnet_adhoc_transfer_int`](src/kd/pspnet_adhoc_transfer_int) | 10620 | ✅ builds |
 | pspnet_adhocctl |  | 28858 | ⬜ to do |
 | pspnet_apctl |  | 80394 | ⬜ to do |
-| pspnet_inet |  | 222560 | ⬜ to do |
+| pspnet_inet | [`src/kd/pspnet_inet`](src/kd/pspnet_inet) | 222560 | 🚧 incomplete |
 | pspnet_resolver | [`src/kd/pspnet_resolver`](src/kd/pspnet_resolver) | 11780 | ✅ builds |
 | pspnet_upnp |  | 43284 | ⬜ to do |
 | pspnet_wispr | [`src/kd/pspnet_wispr`](src/kd/pspnet_wispr) | 13520 | ✅ builds |
