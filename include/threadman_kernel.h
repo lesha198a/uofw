@@ -70,8 +70,8 @@ int sceKernelWaitThreadEnd(SceUID thid, SceUInt *timeout);
 int sceKernelWaitThreadEndCB(SceUID thid, SceUInt *timeout);
 s32 sceKernelReleaseWaitThread(SceUID thid);
 int sceKernelSuspendAllUserThreads(void);
-int sceKernelSuspendDispatchThread(void);
-int sceKernelResumeDispatchThread(int state);
+s32 sceKernelSuspendDispatchThread(void);
+s32 sceKernelResumeDispatchThread(s32 state);
 
 s32 sceKernelExtendKernelStack(SceSize size, s32 (*func)(void *), void *arg);
 
