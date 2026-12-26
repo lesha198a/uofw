@@ -10,6 +10,8 @@
 #ifndef LIB_HTTP_H
 #define	LIB_HTTP_H
 
+#include <common/types.h>
+
 /* lib_http specific error codes. */
 
 #define SCE_HTTP_ERROR_BEFORE_INIT              0x80431001
@@ -37,6 +39,26 @@
 #define SCE_HTTP_ERROR_PARSE_URI_OUT_OF_MEMORY      0x80433022
 #define SCE_HTTP_ERROR_PARSE_URI_INVALID_URL        0x80433060
 #define SCE_HTTP_ERROR_PARSE_URI_INVALID_VALUE      0x804331FE
+
+/* libhttp functions. */
+
+s32 sceHttpCreateTemplate(const char *userAgent, s32 httpVer, s32 autoProxyConf);
+s32 sceHttpDeleteTemplate(s32 templateId);
+s32 sceHttpCreateConnectionWithURL(s32 templateId, const char *url, s32 keepAlive);
+s32 sceHttpDeleteConnection(s32 connectionId);
+s32 sceHttpCreateRequestWithURL(s32 connectionId, s32 method, const char *url, u64 contentLength);
+s32 sceHttpDeleteRequest(s32 requestId);
+s32 sceHttpAbortRequest(s32 requestId);
+s32 sceHttpSendRequest(s32 requestId, const void *data, u32 size);
+s32 sceHttpReadData(s32 requestId, void *data, u32 size);
+s32 sceHttpGetStatusCode(s32 requestId, s32 *statusCode);
+s32 sceHttpGetContentLength(s32 requestId, u64 *contentLength);
+s32 sceHttpDeleteHeader(s32 id, const char *name);
+s32 sceHttpSetConnectTimeOut(s32 id, u32 usec);
+s32 sceHttpSetSendTimeOut(s32 id, u32 usec);
+s32 sceHttpSetRecvTimeOut(s32 id, u32 usec);
+s32 sceHttpsEnableOptionPrivate(s32 id, u32 flags);
+s32 sceHttpsDisableOptionPrivate(s32 id, u32 flags);
 
 #endif	/* LIB_HTTP_H */
 

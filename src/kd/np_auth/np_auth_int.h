@@ -124,7 +124,7 @@ s32 sceHttpGetContentLength(s32 requestId, u64 *contentLength);
 s32 sceHttpSetConnectTimeOut(s32 id, u32 usec);
 s32 sceHttpSetSendTimeOut(s32 id, u32 usec);
 s32 sceHttpSetRecvTimeOut(s32 id, u32 usec);
-s32 sceHttpsDisableOptionPrivate(s32 id, s32 arg1);
-s32 sceHttpsEnableOptionPrivate(s32 id, s32 arg1);
+s32 sceHttpsDisableOptionPrivate(s32 id, u32 flags);
+s32 sceHttpsEnableOptionPrivate(s32 id, u32 flags);
 
 #endif /* NP_AUTH_INT_H */

@@ -123,8 +123,8 @@ s32 sceHttpGetStatusCode(s32 requestId, s32 *statusCode);
 s32 sceHttpSetConnectTimeOut(s32 id, u32 usec);
 s32 sceHttpSetRecvTimeOut(s32 id, u32 usec);
 s32 sceHttpSetSendTimeOut(s32 id, u32 usec);
-s32 sceHttpsEnableOptionPrivate(s32 id, s32 arg1);
-s32 sceHttpsDisableOptionPrivate(s32 id, s32 arg1);
+s32 sceHttpsEnableOptionPrivate(s32 id, u32 flags);
+s32 sceHttpsDisableOptionPrivate(s32 id, u32 flags);
 
 s32 sceNetAtoi(const char *s);
 u32 sceNetStrtoul(const char *s, char **end, s32 base);
