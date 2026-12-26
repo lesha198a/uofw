@@ -20,9 +20,7 @@
 SCE_MODULE_INFO("sceNetAdhocTransInt_Library", SCE_MODULE_ATTR_EXCLUSIVE_LOAD | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 1);
 SCE_SDK_VERSION(SDK_VERSION);
 
-/* Error codes of pspnet_adhoc and pspnet_adhoc_matching which are checked here (names unconfirmed). */
-#define ADHOC_ERROR_SOCKET_ALERTED          0x80410708
-#define ADHOC_ERROR_CONNECTION_REFUSED      0x80410718
+/* Error codes of pspnet_adhoc_matching which are checked here (names unconfirmed). */
 #define MATCHING_ERROR_UNKNOWN_TARGET       0x8041080C
 #define MATCHING_ERROR_TARGET_NOT_READY     0x8041080D
 
@@ -121,7 +119,7 @@ static s32 adhocTransferPtpSend(s32 *ptpId, u8 *peerAddr, u32 size, void *arg,
         ret = sceNetAdhocPtpConnect(id, 5000000, 0);
         if (ret >= 0)
             break;
-        if (ret != (s32)ADHOC_ERROR_CONNECTION_REFUSED)
+        if (ret != (s32)SCE_NET_ADHOC_ERROR_CONNECTION_REFUSED)
             goto error;
         if (retry <= 0)
             goto error;
@@ -425,7 +423,7 @@ s32 sceNetAdhocTransferSendParent(u32 size, void *arg, SceNetAdhocTransferSendCa
 
     ret = adhocTransferPtpSend(&g_parent->ptpId, g_parent->peerAddr, size, arg, callback);
     g_parent->state = TRANSFER_STATE_DONE;
-    if (ret == (s32)ADHOC_ERROR_SOCKET_ALERTED)
+    if (ret == (s32)SCE_NET_ADHOC_ERROR_SOCKET_ALERTED)
         ret = SCE_NET_ADHOC_TRANSFER_ERROR_ABORTED;
     return ret;
 }
@@ -446,7 +444,7 @@ s32 sceNetAdhocTransferRecvParent(void *buf, s32 bufSize, void *arg, SceNetAdhoc
 
     ret = adhocTransferPtpRecv(&g_parent->ptpId, g_parent->peerAddr, buf, bufSize, arg, callback);
     g_parent->state = TRANSFER_STATE_DONE;
-    if (ret == (s32)ADHOC_ERROR_SOCKET_ALERTED)
+    if (ret == (s32)SCE_NET_ADHOC_ERROR_SOCKET_ALERTED)
         ret = SCE_NET_ADHOC_TRANSFER_ERROR_ABORTED;
     return ret;
 }
@@ -840,7 +838,7 @@ s32 sceNetAdhocTransferSendChild(u32 size, void *arg, SceNetAdhocTransferSendCal
 
     ret = adhocTransferPtpSend(&g_child->ptpId, g_child->peerAddr, size, arg, callback);
     g_child->state = TRANSFER_STATE_DONE;
-    if (ret == (s32)ADHOC_ERROR_SOCKET_ALERTED)
+    if (ret == (s32)SCE_NET_ADHOC_ERROR_SOCKET_ALERTED)
         ret = SCE_NET_ADHOC_TRANSFER_ERROR_ABORTED;
     return ret;
 }
@@ -861,7 +859,7 @@ s32 sceNetAdhocTransferRecvChild(void *buf, s32 bufSize, void *arg, SceNetAdhocT
 
     ret = adhocTransferPtpRecv(&g_child->ptpId, g_child->peerAddr, buf, bufSize, arg, callback);
     g_child->state = TRANSFER_STATE_DONE;
-    if (ret == (s32)ADHOC_ERROR_SOCKET_ALERTED)
+    if (ret == (s32)SCE_NET_ADHOC_ERROR_SOCKET_ALERTED)
         ret = SCE_NET_ADHOC_TRANSFER_ERROR_ABORTED;
     return ret;
 }

@@ -30,10 +30,6 @@ SCE_MODULE_INFO("sceNetAdhocDownload_Library", SCE_MODULE_ATTR_EXCLUSIVE_LOAD | 
                 1, 4);
 SCE_SDK_VERSION(SDK_VERSION);
 
-/* Errors of pspnet_adhoc.prx (uOFW names). */
-#define ADHOC_ERROR_SOCKET_ALERTED          0x80410708
-#define ADHOC_ERROR_CONNECTION_REFUSED      0x80410718
-
 /* The memory partitions a pool or a worker's stack can be in. */
 #define USER_PARTITION                      2
 #define VSHELL_PARTITION                    5
@@ -416,7 +412,7 @@ s32 sceNetAdhocDownloadSend(s32 totalSize, void *arg, SceNetAdhocDownloadSendHan
         res = sceNetAdhocPtpConnect(ptpId, PTP_TIMEOUT, 0);
         if (res >= 0)
             break;
-        if (res != (s32)ADHOC_ERROR_CONNECTION_REFUSED || retries-- <= 0)
+        if (res != (s32)SCE_NET_ADHOC_ERROR_CONNECTION_REFUSED || retries-- <= 0)
             goto end;
         g_server->ptpId = 0;
         sceNetAdhocPtpClose(ptpId, 0);
@@ -454,7 +450,7 @@ s32 sceNetAdhocDownloadSend(s32 totalSize, void *arg, SceNetAdhocDownloadSendHan
 
 end:
     g_server->state = SERVER_STATE_DONE;
-    if (res == (s32)ADHOC_ERROR_SOCKET_ALERTED)
+    if (res == (s32)SCE_NET_ADHOC_ERROR_SOCKET_ALERTED)
         res = SCE_NET_ADHOC_DOWNLOAD_ERROR_ABORTED;
     g_server->ptpId = 0;
     if (ptpId >= 0)
@@ -921,7 +917,7 @@ s32 sceNetAdhocDownloadRecv(void *buf, s32 bufSize, void *arg, SceNetAdhocDownlo
 
 end:
     g_client->state = CLIENT_STATE_DONE;
-    if (res == (s32)ADHOC_ERROR_SOCKET_ALERTED)
+    if (res == (s32)SCE_NET_ADHOC_ERROR_SOCKET_ALERTED)
         res = SCE_NET_ADHOC_DOWNLOAD_ERROR_ABORTED;
     g_client->ptpId = 0;
     if (ptpId >= 0)
@@ -1740,7 +1736,7 @@ static s32 WorkerSend(s32 workerId)
         res = sceNetAdhocPtpConnect(ptpId, PTP_TIMEOUT, 0);
         if (res >= 0)
             break;
-        if (res != (s32)ADHOC_ERROR_CONNECTION_REFUSED || retries-- <= 0)
+        if (res != (s32)SCE_NET_ADHOC_ERROR_CONNECTION_REFUSED || retries-- <= 0)
             goto end;
         worker->ptpId = -1;
         sceNetAdhocPtpClose(ptpId, 0);
