@@ -441,7 +441,7 @@ s16 sceCtrlGetSuspendingExtraSamples(void);
  * 
  * @return 0 on success.
  */
-s32 sceCtrlSetSuspendingExtraSamples(s16 suspendSamples);
+s32 sceCtrlSetSuspendingExtraSamples(u32 suspendSamples);
 
 /**
  * Sets up internal controller buffers to receive external input data. Each input mode has its own
@@ -570,7 +570,7 @@ s32 sceCtrlReadLatch(SceCtrlLatch *pLatch);
  * @endcode
  */
 
-s32 sceCtrlPeekBufferPositive(SceCtrlData *pData, u8 nBufs);
+s32 sceCtrlPeekBufferPositive(SceCtrlData *pData, s32 nBufs);
 
 /**
  * @brief Retrieves controller state data by polling (negative logic).
@@ -602,7 +602,7 @@ s32 sceCtrlPeekBufferPositive(SceCtrlData *pData, u8 nBufs);
  * }
  * @endcode
  */
-s32 sceCtrlPeekBufferNegative(SceCtrlData *pData, u8 nBufs);
+s32 sceCtrlPeekBufferNegative(SceCtrlData *pData, s32 nBufs);
 
 /**
  * @brief Retrieves controller state data by blocking (positive logic).
@@ -618,7 +618,7 @@ s32 sceCtrlPeekBufferNegative(SceCtrlData *pData, u8 nBufs);
  * 
  * @return The number of read internal controller buffers on success.
  */
-s32 sceCtrlReadBufferPositive(SceCtrlData *pData, u8 nBufs);
+s32 sceCtrlReadBufferPositive(SceCtrlData *pData, s32 nBufs);
 
 /**
  * @brief Retrieves controller state data by blocking (negative logic).
@@ -634,7 +634,7 @@ s32 sceCtrlReadBufferPositive(SceCtrlData *pData, u8 nBufs);
  * 
  * @return The number of read internal controller buffers on success.
  */
-s32 sceCtrlReadBufferNegative(SceCtrlData *pData, u8 nBufs);
+s32 sceCtrlReadBufferNegative(SceCtrlData *pData, s32 nBufs);
 
 /**
  * @brief Retrieves controller state data by polling (positive logic) with support for wireless controllers.
@@ -653,7 +653,7 @@ s32 sceCtrlReadBufferNegative(SceCtrlData *pData, u8 nBufs);
  * 
  * @return The number of read internal controller buffers on success.
  */
-s32 sceCtrlPeekBufferPositive2(u32 port, SceCtrlData2 *pData, u8 nBufs);
+s32 sceCtrlPeekBufferPositive2(u32 port, SceCtrlData2 *pData, s32 nBufs);
 
 /**
  * @brief Retrieves controller state data by polling (negative logic) with support for wireless controllers.
@@ -672,7 +672,7 @@ s32 sceCtrlPeekBufferPositive2(u32 port, SceCtrlData2 *pData, u8 nBufs);
  * 
  * @return The number of read internal controller buffers on success.
  */
-s32 sceCtrlPeekBufferNegative2(u32 port, SceCtrlData2 *pData, u8 nBufs);
+s32 sceCtrlPeekBufferNegative2(u32 port, SceCtrlData2 *pData, s32 nBufs);
 
 /**
  * @brief Retrieves controller state data by blocking (positive logic) with support for wireless controllers.
@@ -691,7 +691,7 @@ s32 sceCtrlPeekBufferNegative2(u32 port, SceCtrlData2 *pData, u8 nBufs);
  * 
  * @return The number of read internal controller buffers on success.
  */
-s32 sceCtrlReadBufferPositive2(u32 port, SceCtrlData2 *pData, u8 nBufs);
+s32 sceCtrlReadBufferPositive2(u32 port, SceCtrlData2 *pData, s32 nBufs);
 
 /**
  * @brief Retrieves controller state data by blocking (negative logic) with support for wireless controllers.
@@ -710,7 +710,7 @@ s32 sceCtrlReadBufferPositive2(u32 port, SceCtrlData2 *pData, u8 nBufs);
  * 
  * @return The number of read internal controller buffers on success.
  */
-s32 sceCtrlReadBufferNegative2(u32 port, SceCtrlData2 *pData, u8 nBufs);
+s32 sceCtrlReadBufferNegative2(u32 port, SceCtrlData2 *pData, s32 nBufs);
 
 /**
  * Disables a rapid-fire button event.

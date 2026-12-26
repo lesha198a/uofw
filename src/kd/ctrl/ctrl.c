@@ -496,7 +496,7 @@ static s32 _sceCtrlTimerIntr(s32 timerId, u32 count, void *common, u32 arg4);
 static s32 _sceCtrlSysconCmdIntr1(SceSysconPacket *sysPacket, void *argp);
 static s32 _sceCtrlSysconCmdIntr2(SceSysconPacket *packet, void *argp);
 static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY);
-static s32 _sceCtrlReadBuf(SceCtrlData2 *data, u8 nBufs, u32 arg3, u8 mode);
+static s32 _sceCtrlReadBuf(SceCtrlData2 *data, s32 nBufs, u32 arg3, u8 mode);
 
 /* 
  * The controller module's manager. Keeps track of every important
@@ -783,7 +783,7 @@ s32 sceCtrlSetSamplingCycle(u32 cycle)
         sceSTimerStopCount(g_ctrl.timerID);
     }
     else if (cycle < CTRL_BUFFER_UPDATE_MIN_CUSTOM_CYCLES || cycle > CTRL_BUFFER_UPDATE_MAX_CUSTOM_CYCLES) {
-             return SCE_ERROR_INVALID_VALUE;
+        prevCycle = SCE_ERROR_INVALID_VALUE;
     }
     else {
         prevCycle = g_ctrl.updateCycle;
@@ -890,7 +890,7 @@ s16 sceCtrlGetSuspendingExtraSamples(void)
     return g_ctrl.suspendSamples;
 }
 
-s32 sceCtrlSetSuspendingExtraSamples(s16 suspendSamples) 
+s32 sceCtrlSetSuspendingExtraSamples(u32 suspendSamples) 
 {
     if (suspendSamples > CTRL_MAX_EXTRA_SUSPEND_SAMPLES)
         return SCE_ERROR_INVALID_VALUE;
@@ -994,42 +994,42 @@ s32 sceCtrlReadLatch(SceCtrlLatch *pLatch)
     return readLatchCount;
 }
 
-s32 sceCtrlPeekBufferPositive(SceCtrlData *pData, u8 nBufs) 
+s32 sceCtrlPeekBufferPositive(SceCtrlData *pData, s32 nBufs) 
 {
 	return _sceCtrlReadBuf((SceCtrlData2 *)pData, nBufs, SCE_CRTL_PORT_PSP, PEEK_BUFFER_POSITIVE);
 }
 
-s32 sceCtrlPeekBufferNegative(SceCtrlData *pData, u8 nBufs)
+s32 sceCtrlPeekBufferNegative(SceCtrlData *pData, s32 nBufs)
 {
 	return _sceCtrlReadBuf((SceCtrlData2 *)pData, nBufs, SCE_CRTL_PORT_PSP, PEEK_BUFFER_NEGATIVE);
 }
 
-s32 sceCtrlReadBufferPositive(SceCtrlData *pData, u8 nBufs)
+s32 sceCtrlReadBufferPositive(SceCtrlData *pData, s32 nBufs)
 {
 	return _sceCtrlReadBuf((SceCtrlData2 *)pData, nBufs, SCE_CRTL_PORT_PSP, READ_BUFFER_POSITIVE);
 }
 
-s32 sceCtrlReadBufferNegative(SceCtrlData *pData, u8 nBufs)
+s32 sceCtrlReadBufferNegative(SceCtrlData *pData, s32 nBufs)
 {
 	return _sceCtrlReadBuf((SceCtrlData2 *)pData, nBufs, SCE_CRTL_PORT_PSP, READ_BUFFER_NEGATIVE);
 }
 
-s32 sceCtrlPeekBufferPositive2(u32 port, SceCtrlData2 *pData, u8 nBufs)
+s32 sceCtrlPeekBufferPositive2(u32 port, SceCtrlData2 *pData, s32 nBufs)
 {
 	return _sceCtrlReadBuf(pData, nBufs, port, PEEK_BUFFER_POSITIVE_EXTRA);
 }
 
-s32 sceCtrlPeekBufferNegative2(u32 port, SceCtrlData2 *pData, u8 nBufs)
+s32 sceCtrlPeekBufferNegative2(u32 port, SceCtrlData2 *pData, s32 nBufs)
 {
 	return _sceCtrlReadBuf(pData, nBufs, port, PEEK_BUFFER_NEGATIVE_EXTRA);
 }
 
-s32 sceCtrlReadBufferPositive2(u32 port, SceCtrlData2 *pData, u8 nBufs)
+s32 sceCtrlReadBufferPositive2(u32 port, SceCtrlData2 *pData, s32 nBufs)
 {
 	return _sceCtrlReadBuf(pData, nBufs, port, READ_BUFFER_POSITIVE_EXTRA);
 }
 
-s32 sceCtrlReadBufferNegative2(u32 port, SceCtrlData2 *pData, u8 nBufs)
+s32 sceCtrlReadBufferNegative2(u32 port, SceCtrlData2 *pData, s32 nBufs)
 {
 	return _sceCtrlReadBuf(pData, nBufs, port, READ_BUFFER_NEGATIVE_EXTRA);
 }
@@ -1315,7 +1315,7 @@ static s32 _sceCtrlVblankIntr(s32 subIntNm, void *arg)
      * choice (and not the custom user timer handler).
      */
     if (g_ctrl.updateCycle == 0) {      
-        if (g_ctrl.sysconStatus.busy.intr1 == SCE_FALSE && g_ctrl.pollMode == SCE_CTRL_POLL_ACTIVE) {
+        if (g_ctrl.sysconStatus.busy.intr1 == SCE_FALSE && g_ctrl.pollMode != SCE_CTRL_POLL_INACTIVE) {
             g_ctrl.sysconStatus.busy.intr1 = SCE_TRUE;     
             
             /* Specify the requested controller device input data. */
@@ -1374,7 +1374,7 @@ static s32 _sceCtrlTimerIntr(s32 timerId, u32 count, void *common, u32 arg4)
      * (and not the VBlank interrupt handler).
      */
     if (g_ctrl.updateCycle != 0) {
-        if ((g_ctrl.sysconStatus.busy.intr1 == SCE_FALSE) && (g_ctrl.pollMode == SCE_CTRL_POLL_ACTIVE)) {
+        if ((g_ctrl.sysconStatus.busy.intr1 == SCE_FALSE) && (g_ctrl.pollMode != SCE_CTRL_POLL_INACTIVE)) {
             g_ctrl.sysconStatus.busy.intr1 = SCE_TRUE;
 
             /* Specify the requested controller device input data. */
@@ -2039,19 +2039,19 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
  * 
  * Returns the number of read internal controller data buffers.
  */
-static s32 _sceCtrlReadBuf(SceCtrlData2 *pData, u8 nBufs, u32 port, u8 mode) 
+static s32 _sceCtrlReadBuf(SceCtrlData2 *pData, s32 nBufs, u32 port, u8 mode) 
 {
     SceCtrlInternalData *intDataPtr;
     SceCtrlData2 *ctrlBuf;
     s32 oldK1;
     u32 i;
     u32 buttons;
-    s8 bufIndex, startBufIndex;
+    s32 startBufIndex;
     s32 numReadIntBufs;
     s32 status;
     s32 intrState;
 
-	if (nBufs >= CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS)
+	if (nBufs < 1 || nBufs > CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS)
         return SCE_ERROR_INVALID_SIZE;
 
 	if (port > CTRL_NUM_EXTERNAL_PORTS)
@@ -2072,8 +2072,10 @@ static s32 _sceCtrlReadBuf(SceCtrlData2 *pData, u8 nBufs, u32 port, u8 mode)
 	else
         intDataPtr = &g_ctrl.kernelModeData;
 
-	if (port != SCE_CRTL_PORT_PSP && intDataPtr->pCtrlInputBuffers[port] == NULL)
+	if (port != SCE_CRTL_PORT_PSP && intDataPtr->pCtrlInputBuffers[port] == NULL) {
+        pspSetK1(oldK1);
         return SCE_ERROR_NOT_SUPPORTED;
+    }
 
     /*
      * Make sure we wait for the next update interval of the internal
@@ -2113,10 +2115,11 @@ static s32 _sceCtrlReadBuf(SceCtrlData2 *pData, u8 nBufs, u32 port, u8 mode)
         intrState = sceKernelCpuSuspendIntr();
         
 		/* Read input data from the last 'nBufs' updated buffers. */
-        bufIndex = intDataPtr->curUpdatableBufIndex;
-        startBufIndex = bufIndex;
-        startBufIndex = bufIndex - nBufs;
-        startBufIndex = (startBufIndex < 0) ? startBufIndex + CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS : startBufIndex;
+        startBufIndex = intDataPtr->curUpdatableBufIndex;
+        if (nBufs < CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS) {
+            startBufIndex -= nBufs;
+            startBufIndex = (startBufIndex < 0) ? startBufIndex + CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS : startBufIndex;
+        }
         numReadIntBufs = nBufs;
     }
 	if (port != SCE_CRTL_PORT_PSP)
@@ -2124,16 +2127,10 @@ static s32 _sceCtrlReadBuf(SceCtrlData2 *pData, u8 nBufs, u32 port, u8 mode)
     else
 		ctrlBuf = (SceCtrlData2 *)((SceCtrlData *)intDataPtr->pCtrlInputBuffers[port] + startBufIndex);
 
-    if (numReadIntBufs < 0) {
-        sceKernelCpuResumeIntr(intrState);
-        pspSetK1(oldK1);
-        return numReadIntBufs;
-    }
-    
     /*
-     * Read "nBufs" internal controller data buffers and obtain their data.
+     * Read the internal controller data buffers (0x200C): only as many as there are, which can be less than "nBufs".
      */
-    while (nBufs-- > 0) {
+    for (nBufs = numReadIntBufs; nBufs > 0; nBufs--) {
 		pData->timeStamp = ctrlBuf->timeStamp;
 
            buttons = ctrlBuf->buttons;
