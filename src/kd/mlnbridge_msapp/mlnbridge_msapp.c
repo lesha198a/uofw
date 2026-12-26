@@ -15,31 +15,38 @@ extern s32 sceRtc_driver_CEEF238F(u64 *tick);
 extern s32 sceDve_driver_253B69B6(u32, u32, u32);
 
 typedef struct {
+    SceUID mpid;
+    SceSize args;
+    void *argp;
+} ModuleOption;
+
+typedef struct {
     const char *path;
-    unsigned int args;
-    const void *argp;
+    ModuleOption *option; /* Optional. */
 } ModuleInfo;
 
 // Subroutine sub_00000318 - Address 0x00000318
 int sub_00000318(ModuleInfo *moduleInfo) {
-    if (moduleInfo == NULL || moduleInfo->path == NULL) {
-        return -1;
-    }
-    
     SceKernelLMOption option = { sizeof(SceKernelLMOption), 0, 0, 0, 0, 0, {0} };
-    SceUID modId = sceKernelLoadModuleForKernel(moduleInfo->path, 0, &option);
-    if (modId < 0) {
-        return modId;
+    SceSize args = 0;
+    void *argp = NULL;
+    SceUID modId;
+    s32 modResult;
+    s32 res;
+
+    if (moduleInfo->option != NULL) {
+        option.mpIdText = moduleInfo->option->mpid;
+        args = moduleInfo->option->args;
+        argp = moduleInfo->option->argp;
     }
-    
-    s32 res = 0;
-    modId = sceKernelStartModule(modId, moduleInfo->args, moduleInfo->argp, &res, NULL);
-    
-    if (modId <= 0) {
-        sceKernelUnloadModule(modId);
-        return modId;
+    modId = sceKernelLoadModuleForKernel(moduleInfo->path, 0, &option);
+    if (modId >= 0) {
+        res = sceKernelStartModule(modId, args, argp, &modResult, NULL);
+        if (res <= 0) {
+            sceKernelUnloadModule(modId);
+            return res;
+        }
     }
-    
     return modId;
 }
 
@@ -87,20 +94,18 @@ u32 sub_000003E0(const char *dirName, const char *keyName, void *data, SceSize l
   Exported in sceMlnBridge_msapp
  */
 s32 sceMlnBridge_msapp_D527DEB0(const char *ptr, s32 size) {
-    char data[5];
+    char data[5] = { 0 };
     s32 res = SCE_ERROR_PRIV_REQUIRED;
     s32 oldK1 = pspShiftK1();
 
-    if ((pspK1DynBufOk(ptr, size)) >= 0) {
+    if (pspK1DynBufOk(ptr, size)) {
         if (size >= 4) {
             // Read password data from registry
             res = sub_000003E0("/CONFIG/SYSTEM/LOCK", "password", data, 5);
 
-            // Compare the first four bytes and result value
-            if ((res == 0) && (ptr[0] == data[0]) && (ptr[1] == data[1]) && (ptr[2] == data[2]) && (ptr[3] == data[3])) {
-                pspSetK1(oldK1);
-                return res;
-            }
+            // 0 only if the first four bytes are the same
+            if (res != 0 || ptr[0] != data[0] || ptr[1] != data[1] || ptr[2] != data[2] || ptr[3] != data[3])
+                res = -1;
         }
         else {
             res = SCE_ERROR_INVALID_SIZE; // Handle size error
@@ -138,7 +143,7 @@ s32 sceMlnBridge_msapp_3811BA77(u64 *tick) {
     s32 oldK1 = pspShiftK1();
     
     //0x128
-    if (pspK1StaBufOk(tick, 8) >= 0) {
+    if (pspK1StaBufOk(tick, 8)) {
         res = sceRtc_driver_CEEF238F(tick);
     }
     
@@ -155,9 +160,11 @@ s32 sceMlnBridge_msapp_3811BA77(u64 *tick) {
  */
 s32 sceMlnBridge_msapp_F02B9478(u32 arg0) {
     s32 res = -1;
-    ModuleInfo modules[2] = {
-        { "flash0:/vsh/module/mlncmn.prx", 0, NULL },
-        { "flash0:/vsh/module/mcore.prx", 0, NULL}
+    ModuleInfo modules[4] = {
+        { "flash0:/vsh/module/mlncmn.prx", NULL },
+        { "flash0:/vsh/module/mcore.prx", NULL },
+        { "flash0:/vsh/module/mlnapp_proxy.prx", NULL },
+        { "flash0:/vsh/module/mlnbb.prx", NULL }
     };
     
     s32 oldK1 = pspGetK1();
@@ -183,7 +190,6 @@ s32 sceMlnBridge_msapp_CC6037D7(void) {
     s32 res = 0;
     ModuleInfo module = {
         "flash0:/kd/np_commerce2_store.prx",
-        0,
         NULL
     };
     
@@ -204,8 +210,6 @@ s32 sceMlnBridge_msapp_494B3B0B(void) {
     
     if (model != PSP_1000 && model != PSP_11000) { // Checking if model is a PSP Phat or PSP Street
         res = sceDve_driver_253B69B6(-1, 0, 3); // This function does not exist for PSP 1000's also 4th argument is 0
-        pspSetK1(oldK1);
-        return model;
     }
     
     pspSetK1(oldK1);
