@@ -1,534 +1,382 @@
+/* Copyright (C) 2026 The uOFW team
+   See the file COPYING for copying permission.
+*/
+
+/*
+ * sceNpCore: the strings of the PlayStation Network authentication protocol (URL, HTTP headers, parameter names,
+ * user agent, console ID), and the checks of the server's response headers.
+ *
+ * Based on the reimplementation of the 6.61 module by shoui520 (https://github.com/shoui520/psp2, sys661/kernel/src/np_core),
+ * checked against and corrected for the 6.60 module.
+ */
+
 #include <common_imp.h>
+#include <np_core.h>
+#include <openpsid_kernel.h>
 #include <sysmem_sysclib.h>
 
-SCE_MODULE_INFO("sceNpCore", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_EXCLUSIVE_START | SCE_MODULE_ATTR_EXCLUSIVE_LOAD, 1, 1);
+SCE_MODULE_INFO("sceNpCore", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_EXCLUSIVE_LOAD | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 1);
+SCE_SDK_VERSION(SDK_VERSION);
 
-/*
- * Structure for a PSID
- */
-typedef struct PspOpenPSID {
-	unsigned char data[16];
-} PspOpenPSID;
+/* Imports without a prototype in include/. The first one is SysMemUserForUser_945E45DA(). */
+s32 SysMemForKernel_7FF2F35A(char *env);
+s32 sceOpenPSIDGetPSID(SceConsoleId *consoleId, s32 mode);
 
-/*
- * Headers
- */
+typedef struct {
+    SceSize len;
+    const char *str;
+} NpString;
 
-extern int SysMemForKernel_7FF2F35A(int);
-extern int sceOpenPSIDGetPSID(PspOpenPSID *, int);
+typedef struct {
+    const char *name;
+    const char *value;
+} NpHeader;
 
-u32 sub_0000045C(int, int, u32);
-void sub_0000055C();
-u32 sub_00000590(int, int);
-u32 sub_000005D8(int *, char *, int);
-u32 sub_00000658(char *, char *, int, int *, int);
-u32 sub_00000728(char *, int, char *, char *);
-u32 sub_000007B4(void *, int);
-u32 sub_000007F8(void *, int);
-u32 sub_00000840(void *, int);
-u32 sub_000008F8(int, char *, int);
-u32 sub_0000098C(char *, int);
+/* The request parameter given to sceNpCore_8AFAB4A0(). */
+typedef struct {
+    u32 unk0; // 0
+    u32 id; // 4
+    u32 unk8; // 8
+} NpParam;
 
+static s32 checkResponseHeader(u32 index, const char *value, SceSize len);
+static s32 clearEnv(void);
+static s32 getFirstValue(char *buf, SceSize size);
+static s32 getParamName(const NpParam *param, char *buf, SceSize size);
+static s32 getRequestHeader(u32 index, char *name, SceSize nameSize, char *value, SceSize valueSize);
+static s32 getPlatformHeader(char *name, SceSize nameSize, char *value, SceSize valueSize);
+static s32 getAuthUrl(char *buf, SceSize size);
+static s32 getUserAgent(char *buf, SceSize size);
+static s32 getConsoleIdString(char *buf, SceSize size);
+static s32 getResponseHeaderName(u32 index, char *buf, SceSize size);
+static s32 parseStatus(const char *str, SceSize len);
 
-/*
- * .data section
- */
-int g_0xE30;
-int g_0xE34;
-int g_0xE38;
+static const NpString g_userAgent = { 20, "Lediatio Lunto Ritna" }; // 0x00000D90
 
-/*
- * Subroutine sceNpCore_57E15796 - Address 0x00000000 
- * Exported in sceNpCore
- */
-void sceNpCore_57E15796(void) {
-	s32 oldk1 = pspShiftK1();
-	sub_0000055C();
-	pspSetK1(oldk1);
+static const NpString g_paramNames[] = { // 0x00000D98
+    { 5, "type=" },
+    { 7, "&first=" },
+    { 11, "&serviceid=" },
+    { 9, "&loginid=" },
+    { 10, "&password=" },
+    { 15, "&entitlementid=" },
+    { 15, "&consumedcount=" },
+    { 8, "&cookie=" },
+    { 11, "&consoleid=" },
+};
+
+static const NpString g_firstValue = { 4, "true" }; // 0x00000DE0
+
+static const NpHeader g_requestHeaders[] = { // 0x00000DE8
+    { "X-I-5-Version", "2.1" },
+    { "Content-Type", "application/x-www-form-urlencoded" },
+    { "Accept-Language", "ja, en, fr, es, de, it, nl, pt, ru, ko, zh, ch" },
+};
+
+static const NpHeader g_responseHeaders[] = { // 0x00000E00
+    { "Content-Type", "application/x-i-5-ticket" },
+    { "X-I-5-Version", "2.1" },
+    { "X-I-5-Status", "OK" },
+};
+
+static const NpString g_statusPrefix = { 11, "NG; reason=" }; // 0x00000E18
+
+static const NpString g_platformHeaderName = { 18, "X-Platform-Version" }; // 0x00000E20
+
+static char g_npEnv[9]; // 0x00000E30
+
+/* Subroutine sceNpCore_57E15796 - Address 0x00000000 */
+s32 sceNpCore_57E15796(void)
+{
+    s32 oldK1 = pspShiftK1();
+    s32 ret = clearEnv();
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_52440ABF - Address 0x0000002C 
- * Exported in sceNpCore
- */
-u32 sceNpCore_52440ABF(int address) {
-	s32 oldk1 = pspShiftK1();
-	//0x4C
-	if (address != 0) {
-		//0x54
-		if (((oldk1 << 11) & address) >= 0) {
-			u32 res = SysMemForKernel_7FF2F35A(address); //shift again(overflows) but shifts back
-			pspSetK1(oldk1);
-			return res;
-		}
-		//0x5C
-	}
-	//0x5C
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_52440ABF - Address 0x0000002C */
+s32 sceNpCore_52440ABF(char *env)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (env == NULL || !pspK1PtrOk(env)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = SysMemForKernel_7FF2F35A(env);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_243690EE - Address 0x00000084 
- * Exported in sceNpCore
- */
-u32 sceNpCore_243690EE(int address, int size) {
-	s32 oldk1 = pspShiftK1();
-	//0xB0
-	if (address != 0) {
-		//0xB8
-		if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-			u32 res = sub_00000590(address, size);
-			pspSetK1(oldk1);
-			return res;
-		}
-		//0xC0
-	}
-	//0xC0
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_243690EE - Address 0x00000084 */
+s32 sceNpCore_243690EE(char *buf, SceSize size)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (buf == NULL || !pspK1DynBufOk(buf, size)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = getFirstValue(buf, size);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_8AFAB4A0 - Address 0x000000E8 
- * Exported in sceNpCore
- */
-u32 sceNpCore_8AFAB4A0(int arg0, int address, int size) {
-	s32 oldk1 = pspShiftK1();
-	//0x11C
-	if (((arg0 < 1) | (size < 1)) == 0) {
-		//0x124
-		if ((((arg0 + 12) | arg0) & (arg0 < 1)) >= 0) {
-			//0x138
-			if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-				u32 res = sub_000005D8((int *) arg0, (char *) address, size);
-				pspSetK1(oldk1);
-				return res;
-			}
-			//0x140
-		}
-		//0x140
-	}
-	//0x140
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_8AFAB4A0 - Address 0x000000E8 */
+s32 sceNpCore_8AFAB4A0(const void *param, char *buf, SceSize size)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (param == NULL || buf == NULL || !pspK1StaBufOk(param, sizeof(NpParam))
+        || !pspK1DynBufOk(buf, size)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = getParamName(param, buf, size);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_5145344F - Address 0x00000168 
- * Exported in sceNpCore
- */
-u32 sceNpCore_5145344F(char *arg0, int address, int size, int arg3, int t0) {
-	s32 oldk1 = pspShiftK1();
-	//0x194
-	if (address != 0) {
-		//0x19C
-		if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-			//0x1A4
-			if (arg3 != 0) {
-				//0x1B8
-				if (((oldk1 << 11) & (((arg3 | t0) | arg3) | t0)) >= 0) {
-					u32 res = sub_00000658(arg0, (char *) address, size, (int *) arg3,
-							t0);
-					pspSetK1(oldk1);
-					return res;
-				}
-				//0x1C0
-			}
-			//0x1C0
-		}
-		//0x1C4
-	}
-	//0x1C0
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_5145344F - Address 0x00000168 */
+s32 sceNpCore_5145344F(u32 index, char *name, SceSize nameSize, char *value, SceSize valueSize)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (name == NULL || !pspK1DynBufOk(name, nameSize) || value == NULL || !pspK1DynBufOk(value, valueSize)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = getRequestHeader(index, name, nameSize, value, valueSize);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_9218ACF6 - Address 0x000001E8 
- * Exported in sceNpCore
- */
-u32 sceNpCore_9218ACF6(int address, int size, int arg2, int arg3) {
-	s32 oldk1 = pspShiftK1();
-	//0x214
-	if (address != 0) {
-		//0x21C
-		if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-			//0x224
-			if (arg2 != 0) {
-				//0x238
-				if (((oldk1 << 11) & (((arg2 + arg3) | arg2) | arg3)) >= 0) {
-					u32 res = sub_00000728((char *) address, size, (char *) arg2,
-							(char *) arg3);
-					pspSetK1(oldk1);
-					return res;
-				}
-				//0x240
-			}
-			//0x240
-		}
-		//0x244
-	}
-	//0x240
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_9218ACF6 - Address 0x000001E8 */
+s32 sceNpCore_9218ACF6(char *name, SceSize nameSize, char *value, SceSize valueSize)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (name == NULL || !pspK1DynBufOk(name, nameSize) || value == NULL || !pspK1DynBufOk(value, valueSize)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = getPlatformHeader(name, nameSize, value, valueSize);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_B13D27CA - Address 0x00000268 
- * Exported in sceNpCore
- */
-u32 sceNpCore_B13D27CA(int address, int size) {
-	s32 oldk1 = pspShiftK1();
-	//0x294
-	if (address != 0) {
-		//0x29C
-		if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-			u32 res = sub_000007B4((int *) address, size);
-			pspSetK1(oldk1);
-			return res;
-		}
-		//0x2BC
-	}
-	//0x2A4
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_B13D27CA - Address 0x00000268 */
+s32 sceNpCore_B13D27CA(char *buf, SceSize size)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (buf == NULL || !pspK1DynBufOk(buf, size)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = getAuthUrl(buf, size);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_0366DAB6 - Address 0x000002CC 
- * Exported in sceNpCore
- */
-u32 sceNpCore_0366DAB6(int address, int size) {
-	s32 oldk1 = pspShiftK1();
-	//0x2F8
-	if (address != 0) {
-		//0x300
-		if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-			u32 res = sub_000007F8((int *) address, size);
-			pspSetK1(oldk1);
-			return res;
-		}
-		//0x308
-	}
-	//0x308
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_0366DAB6 - Address 0x000002CC */
+s32 sceNpCore_0366DAB6(char *buf, SceSize size)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (buf == NULL || !pspK1DynBufOk(buf, size)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = getUserAgent(buf, size);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_E7AED5A3 - Address 0x00000330 
- * Exported in sceNpCore 
- */
-u32 sceNpCore_E7AED5A3(int address, int size) {
-	s32 oldk1 = pspShiftK1();
-	//0x35C
-	if (address != 0) {
-		//0x364
-		if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-			u32 res = sub_00000840((int *) address, size);
-			pspSetK1(oldk1);
-			return res;
-		}
-		//0x36C
-	}
-	//0x36C
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_E7AED5A3 - Address 0x00000330 */
+s32 sceNpCore_E7AED5A3(char *buf, SceSize size)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (buf == NULL || !pspK1DynBufOk(buf, size)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = getConsoleIdString(buf, size);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_04096629 - Address 0x00000394 
- * Exported in sceNpCore (No arg0 check)
- */
-u32 sceNpCore_04096629(int arg0, int address, int size) {
-	s32 oldk1 = pspShiftK1();
-	//0x3C0
-	if (address != 0) {
-		//0x3C8
-		if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-			u32 res = sub_000008F8(arg0, (char *)address, size);
-			pspSetK1(oldk1);
-			return res;
-		}
-		//0x3D0
-	}
-	//0x3D0
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_04096629 - Address 0x00000394 */
+s32 sceNpCore_04096629(u32 index, char *buf, SceSize size)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (buf == NULL || !pspK1DynBufOk(buf, size)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = getResponseHeaderName(index, buf, size);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/*
- * Subroutine sceNpCore_515B65E8 - Address 0x000003F8 
- * Exported in sceNpCore
- */
-u32 sceNpCore_515B65E8(int arg0, int address, int size) {
-	s32 oldk1 = pspShiftK1();
-	//0x424
-	if (address != 0) {
-		//0x42C
-		if (((oldk1 << 11) & (((address + size) | address) | size)) >= 0) {
-			u32 res = sub_0000045C(arg0, address, size);
-			pspSetK1(oldk1);
-			return res;
-		}
-		//0x434
-	}
-	//0x434
-	pspSetK1(oldk1);
-	return 0x80550003;
+/* Subroutine sceNpCore_515B65E8 - Address 0x000003F8 */
+s32 sceNpCore_515B65E8(u32 index, const char *value, SceSize len)
+{
+    s32 oldK1 = pspShiftK1();
+
+    if (value == NULL || !pspK1DynBufOk(value, len)) {
+        pspSetK1(oldK1);
+        return SCE_NP_CORE_ERROR_INVALID_ARGUMENT;
+    }
+    s32 ret = checkResponseHeader(index, value, len);
+    pspSetK1(oldK1);
+    return ret;
 }
 
-/* 
- * TODO: Resolve address
- * Subroutine sub_0000045C - Address 0x0000045C 
- * StringAddress
- * StringSize
- */
-u32 sub_0000045C(int arg0, int address, u32 size) {
-	char *strPtr = (char *) ((arg0 << 3) + 0x0E00);
-	u32 retStatus = 0x80550203;
-	u32 tempSize = size;
-	int tempAddress = address;
-	//0x490 - literal
-	if ((arg0 < 3) != 0) {
-		retStatus = strlen(strPtr);
-		//0x4E0
-		retStatus = strncmp("X-I-5-Version", strPtr, retStatus + 1);
-		if (retStatus != 0) {
-			retStatus = strlen(strPtr);
-			//0x4F4 - literal
-			if (tempSize == retStatus) {
-				//0x544
-				//0x54C
-				if (strncmp(strPtr, (char *) tempAddress, tempSize) == 0) {
-					return retStatus;
-				}
-			}
-			retStatus = strlen(strPtr);
-			//0x520
-			if (strncmp("X-I-5-Status", strPtr, retStatus + 1) == 0) {
-				retStatus = sub_0000098C((char *)tempAddress, tempSize);
-				return (retStatus == 0) ? 0x8055030E : retStatus;
-			}
-			//0x4A0
-			return retStatus;
-		}
-		//0x4A4
-	}
-	//0x4A0
-	return retStatus;
+/* Subroutine checkResponseHeader - Address 0x0000045C */
+static s32 checkResponseHeader(u32 index, const char *value, SceSize len)
+{
+    const NpHeader *header = &g_responseHeaders[index];
+
+    if (index >= 3)
+        return SCE_NP_CORE_ERROR_INVALID_INDEX;
+    if (strncmp("X-I-5-Version", header->name, strlen(header->name) + 1) == 0)
+        return 0;
+    if (len == strlen(header->value) && strncmp(header->value, value, len) == 0)
+        return 0;
+    if (strncmp("X-I-5-Status", header->name, strlen(header->name) + 1) == 0) {
+        s32 ret = parseStatus(value, len);
+        if (ret == 0)
+            return SCE_NP_CORE_ERROR_HEADER_MISMATCH;
+        return ret;
+    }
+    return 0;
 }
 
-/*
- * Subroutine sub_0000055C - Address 0x0000055C 
- */
-void sub_0000055C(void) {
-	int *s0 = (int *) g_0xE30;
-	int res = SysMemForKernel_7FF2F35A(*s0);
-	//0x578
-	if (res >= 0) {
-		s0[8] = 0;
-	}
-	//0x580
-	return;
+/* Subroutine clearEnv - Address 0x0000055C */
+static s32 clearEnv(void)
+{
+    s32 ret = SysMemForKernel_7FF2F35A(g_npEnv);
+    if (ret >= 0)
+        g_npEnv[8] = '\0';
+    return ret;
 }
 
-/*
- * TODO: Resolve address
- * Subroutine sub_00000590 - Address 0x00000590
- */
-u32 sub_00000590(int arg0, int arg1) {
-	int *s0 = (int *) 0x0DE0;
-	u32 res = 0x80550202;
-	//0x5B0
-	if ((*s0 < arg1) != 0) {
-		strcpy(((char *)arg0), ((const char *)s0)); //(int, int) strcpy 
-		res = *s0;
-	}
-	//0x5C4
-	return res;
+/* Subroutine getFirstValue - Address 0x00000590 */
+static s32 getFirstValue(char *buf, SceSize size)
+{
+    if (g_firstValue.len >= size)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    strcpy(buf, g_firstValue.str);
+    return g_firstValue.len;
 }
 
-/*
- * TODO: Resolve address and redo
- * Subroutine sub_000005D8 - Address 0x000005D8
- */
-u32 sub_000005D8(int *arg0, char *str, int arg2) {
-	int *s0 = arg0;
-	int *s1 = (int *) ((s0[0] << 3) + 0x0D98);
-	//0x60C
-	if (((*arg0 + 4) < 9) != 0) {
-		//0x620
-		if ((*str < arg2) != 0) {
-			strcpy(str, str + 4);
-			return *((int *) ((s0[1] << 3) + s1));
-		}
-		//0x640
-		return 0x80550202;
-	}
-	//0x640
-	return 0x80550203;
+/* Subroutine getParamName - Address 0x000005D8 */
+static s32 getParamName(const NpParam *param, char *buf, SceSize size)
+{
+    if (param->id >= 9)
+        return SCE_NP_CORE_ERROR_INVALID_INDEX;
+    if (g_paramNames[param->id].len >= size)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    strcpy(buf, g_paramNames[param->id].str);
+    return g_paramNames[param->id].len;
 }
 
-/*
- * TODO: Resolve address & "t0" as unused 
- * Subroutine sub_00000658 - Address 0x00000658 
- */
-u32 sub_00000658(char *arg0, char *str, int len, int *arg3, int t0) {
-	t0 = 0; //This is temporary to avoid compilation error
-	char *tempStr = str;
-	char *s1 = arg0;
-	int tempLen = len;
-	char *s3 = (char *) ((arg0[0] << 3) + arg0);
-	char *s5 = (char *) arg3;
-	//0x6A4
-	if ((s1[0] < 3) != 0) {
-		int currLen = strlen(s3);
-		//0x6C0
-		if ((currLen < tempLen) != 0) {
-			strcpy(tempStr, s3);
-			currLen = strlen(s3 + 4);
-			//0x6E4
-			if (currLen != 0) {
-				strcpy(s5, s3 + 4);
-				return ((s1[0] + 1) < 3) < 1;
-			}
-			//0x700
-			return 0x80550202;
-		}
-		//0x700
-		return 0x80550202;
-	}
-	//0x700
-	return 0x80550203;
+/* Subroutine getRequestHeader - Address 0x00000658 */
+static s32 getRequestHeader(u32 index, char *name, SceSize nameSize, char *value, SceSize valueSize)
+{
+    const NpHeader *header = &g_requestHeaders[index];
+
+    if (index >= 3)
+        return SCE_NP_CORE_ERROR_INVALID_INDEX;
+    if (strlen(header->name) >= nameSize)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    strcpy(name, header->name);
+    if (strlen(header->value) >= valueSize)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    strcpy(value, header->value);
+    return index + 1 >= 3;
 }
 
-/*
- * Subroutine sub_00000728 - Address 0x00000728
- */
-u32 sub_00000728(char *arg0, int arg1, char *arg2, char *arg3) {
-	char *s1 = arg3;
-	char *s2 = arg2;
-	//0x754
-	if ((*((int *) 0x0E20) < arg1) != 0) {
-		strcpy(arg0, ((char *) 0x0E24));
-		//0x768
-		if ((*s1 < 3) == 0) {
-			s2[0] = arg3[0];
-			s2[1] = arg3[1];
-			s2[2] = arg3[2];
-			return 0;
-		}
-		//0x7A8
-	}
-	//0x7A8
-	return 0x80550202;
+/* Subroutine getPlatformHeader - Address 0x00000728 */
+static s32 getPlatformHeader(char *name, SceSize nameSize, char *value, SceSize valueSize)
+{
+    if (g_platformHeaderName.len >= nameSize)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    strcpy(name, g_platformHeaderName.str);
+    if (valueSize < 3)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    __builtin_memcpy(value, "PSP", 3);
+    return 0;
 }
 
-/*
- * Subroutine sub_000007B4 - Address 0x000007B4 
- */
-u32 sub_000007B4(void *data, int len) {
-	u32 res = 0x80550202;
-	//0x7D4
-	if ((len < 50) == 0) {
-		res = sprintf(data, "https://auth.%s.ac.playstation.net/nav/auth",
-				0x0E30);
-	}
-	//0x7E8
-	return res;
+/* Subroutine getAuthUrl - Address 0x000007B4 */
+static s32 getAuthUrl(char *buf, SceSize size)
+{
+    if (size < 50)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    return sprintf(buf, "https://auth.%s.ac.playstation.net/nav/auth", g_npEnv);
 }
 
-/*
- * Subroutine sub_000007F8 - Address 0x000007F8 
- */
-u32 sub_000007F8(void *arg0, int len) {
-	char *s0 = ((char *) 0x0D90);
-	//0x818
-	if ((s0[0] < len) != 0) {
-		strcpy(arg0, s0 + 4);
-	}
-	//0x82C
-	return 0x80550202;
+/* Subroutine getUserAgent - Address 0x000007F8 */
+static s32 getUserAgent(char *buf, SceSize size)
+{
+    if (g_userAgent.len >= size)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    strcpy(buf, g_userAgent.str);
+    return g_userAgent.len;
 }
 
-/*
- * Subroutine sub_00000840 - Address 0x00000840
- */
-u32 sub_00000840(void *buf, int len) {
-	PspOpenPSID psid;
-	char *s0 = buf; //u8 * s0 = *s3 =  *buf
-	int i = 0;
-	u32 res = 0x80550202;
-	//0x868
-	if ((len < 65) == 0) {
-		res = sceOpenPSIDGetPSID(&psid, 1);
-		//0x87C
-		if (res) { //since comparison of unsigned expression >= 0 is always true - use if (res) { instead of if (res >= 0) {
-			//0x88C
-			for (i = 0; i < 16; i++) {
-				sprintf(&s0[i], "%02x", psid.data[i]); //(char *) s0[i];
-			}
-			//0x8B0
-			res = sprintf(((char *)s0), "%016llx%016llx", 0, 0, 0, 0);
-			res = (s0 + res) - (char *)buf;
-		}
-		//0x8D8
-		return res;
-	}
-	//0x8D8
-	return res;
+/* Subroutine getConsoleIdString - Address 0x00000840 */
+static s32 getConsoleIdString(char *buf, SceSize size)
+{
+    SceConsoleId consoleId;
+    char *cur = buf;
+    u32 i;
+    s32 ret;
+
+    if (size < 65)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    ret = sceOpenPSIDGetPSID(&consoleId, 1);
+    if (ret < 0)
+        return ret;
+    for (i = 0; i < sizeof(SceConsoleId); i++)
+        cur += sprintf(cur, "%02x", ((u8 *)&consoleId)[i]);
+    cur += sprintf(cur, "%016llx%016llx", 0LL, 0LL);
+    return cur - buf;
 }
 
-/*
- * Subroutine sub_000008F8 - Address 0x000008F8 
- */
-u32 sub_000008F8(int arg0, char * arg1, int len) { //char arg1 - > char * arg1
-	char *s3 = (char *) ((arg0 << 3) + arg0);
-	//0x934
-	if ((arg0 < 3) != 0) {
-		int res = strlen(s3); //use res as int instead of unsigned 32.
-		//0x950
-		if ((res < len) != 0) {
-			strcpy(arg1, s3);
-			return ((arg0 + 1) < 3) < 1;
-		}
-		//0x96C
-		return 0x80550202;
-	}
-	//0x96C
-	return 0x80550203;
+/* Subroutine getResponseHeaderName - Address 0x000008F8 */
+static s32 getResponseHeaderName(u32 index, char *buf, SceSize size)
+{
+    const NpHeader *header = &g_responseHeaders[index];
+
+    if (index >= 3)
+        return SCE_NP_CORE_ERROR_INVALID_INDEX;
+    if (strlen(header->name) >= size)
+        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    strcpy(buf, header->name);
+    return index + 1 >= 3;
 }
 
-/*
- * Subroutine sub_0000098C - Address 0x0000098C
- */
-u32 sub_0000098C(char * arg0, int arg1) { //char arg0 -> char * arg0
-	int data[4];
-	u32 s0 = 0;
-	int s1 = (int)arg0 + 0x0E18; //int s1 = arg0 + *((int *) 0x0E18);
-	//0x9B8 - literal
-	if ((arg1 < (*((int *) 0x0E18) < 2)) == 0) {
-		u32 res = strncmp(arg0, ((const char*) 0x0E1C), 0);//one more arg - temporary 0
-		//0x9E8
-		if (res != 0) {
-			return res;
-		}
-		//0x9F8
-		s0 = strtol((char *)s1, (char **)data, 16);
-		//0xA10
-		if (s1 != data[0]) {
-			//0xA18
-			if (arg0 == 0) {
-				return 0x80550201;
-			}
-			//0x9F0
-			return res | 0x80550400;
-		}
-		//0x9F0
-		return 0x80550400;
-	}
-	//0x9C0
-	return 0;
+/* Subroutine parseStatus - Address 0x0000098C */
+static s32 parseStatus(const char *str, SceSize len)
+{
+    char *end;
+    const char *num;
+    u32 code;
+
+    if (len < g_statusPrefix.len + 2)
+        return 0;
+    if (strncmp(str, g_statusPrefix.str, g_statusPrefix.len) != 0)
+        return 0;
+    num = str + g_statusPrefix.len;
+    code = strtol(num, &end, 16);
+    if (num == end)
+        return code;
+    if (code < 0x100)
+        return code | SCE_NP_CORE_ERROR_SERVER_STATUS;
+    return SCE_NP_CORE_ERROR_INVALID_STATUS;
 }

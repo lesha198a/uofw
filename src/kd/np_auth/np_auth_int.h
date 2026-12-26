@@ -8,6 +8,8 @@
 #include <threadman_kernel.h>
 #include <common_imp.h>
 #include <np_auth_user.h>
+#include <np.h>
+#include <np_core.h>
 
 /* Request states, as returned by sceNpAuth_61BB18B3(). */
 #define NP_AUTH_STATE_CREATED   0
@@ -93,20 +95,6 @@ s32 sceHttpsGetSslError(s32 id, s32 *errNum, u32 *detail);
 s32 sceKernelQueryMemoryInfo(void *addr, s32 *partitionId, void *attr);
 s32 sceNetFreeThreadinfo(SceUID threadId);
 s32 sceNetSprintf(char *buf, const char *fmt, ...);
-
-/* The argument lists of the NP imports are deduced from the calls made by this module. */
-s32 sceNp_B4063F7A(char *out);
-s32 sceNp_B819A0C8(char *loginId, char *password, s32 arg2);
-s32 sceNp_E24DA399(void);
-s32 sceNpCore_0366DAB6(char *buf, SceSize size);
-s32 sceNpCore_04096629(s32 index, char *name, SceSize size);
-s32 sceNpCore_243690EE(char *buf, SceSize size);
-s32 sceNpCore_5145344F(s32 index, char *name, SceSize nameSize, char *value, SceSize valueSize);
-s32 sceNpCore_515B65E8(s32 index, const char *value, u32 len);
-s32 sceNpCore_8AFAB4A0(NpAuthParam *param, char *out, SceSize size);
-s32 sceNpCore_9218ACF6(const char *name, SceSize nameSize, char *out, SceSize size);
-s32 sceNpCore_B13D27CA(char *url, SceSize size);
-s32 sceNpCore_E7AED5A3(char *buf, SceSize size);
 
 s32 sceHttpCreateTemplate(const char *userAgent, s32 httpVer, s32 autoProxyConf);
 s32 sceHttpDeleteTemplate(s32 templateId);

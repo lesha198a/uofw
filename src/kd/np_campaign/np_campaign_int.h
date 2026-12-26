@@ -5,6 +5,8 @@
 /* Internal definitions of the sceNpCamp module. */
 
 #include <common_imp.h>
+#include <np.h>
+#include <np_core.h>
 
 #define SCE_NP_CAMP_ERROR_XML_INVALID_ARGUMENT  0x80550601
 #define SCE_NP_CAMP_ERROR_XML_NEED_MORE_DATA    0x80550602
@@ -104,9 +106,6 @@ typedef struct {
 } SceNpCampResponse; // size 0x350
 
 /* Imports without a header. */
-s32 sceNpCore_52440ABF(char *env); /* writes a short string (16-byte buffer) */
-s32 sceNp_9B87B19B(void **ticket); /* returns the ticket size */
-s32 sceNp_E24DA399(void);
 void sceVshBridge_AAB9A9EF(void *arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
 s32 sceVshBridge_D5795664(void *buf);
 
