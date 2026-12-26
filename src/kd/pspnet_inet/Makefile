@@ -1,11 +1,12 @@
 # Copyright (C) 2026 The uOFW team
 # See the file COPYING for copying permission.
 
-# Incomplete: only some of the files are written, so the module does not link yet and is not in the top Makefile.
-
 TARGET = pspnet_inet
-OBJS = route.o in_pcb.o
+OBJS = aes.o inet_lib.o uipc_domain.o uipc_socket.o uipc_socket2.o uipc_syscalls.o if.o if_ethersubr.o radix.o \
+	route.o rtsock.o raw_cb.o raw_usrreq.o if_loop.o slcompress.o if_arp.o in.o in4_cksum.o in_cksum.o in_pcb.o \
+	in_proto.o ip_input.o ip_output.o ip_icmp.o igmp.o raw_ip.o udp_usrreq.o udpp2p_usrreq.o tcpp2p_input.o \
+	tcp_input.o tcp_output.o tcp_subr.o tcp_timer.o tcp_usrreq.o if_spppsubr.o if_pppoe.o inet_core.o
 
-LIBS = -lsceNet_lib -lsceNetIfhandle_lib -lKernel_Library
+LIBS = -lsceNetIfhandle_lib -lsceNet_lib -lKernel_Library -lThreadManForUser -lUtilsForUser
 
 include $(ROOT_DIR)/lib/build.mak

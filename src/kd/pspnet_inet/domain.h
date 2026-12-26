@@ -63,4 +63,11 @@ struct domain {
 /* uipc_domain.c */
 extern struct domain *domains;
 
+/*
+ * Structure per communications domain.
+ */
+
+s32 domaininit(void);
+void domainterm(void);
+
 #endif /* INET_DOMAIN_H */

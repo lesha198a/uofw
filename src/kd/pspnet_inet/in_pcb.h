@@ -166,4 +166,7 @@ struct rtentry *in_pcbrtentry(struct inpcb *inp);
 struct sockaddr_in *in_selectsrc(struct sockaddr_in *sin, struct route *ro, s32 soopts, struct ip_moptions *mopts,
     s32 *errorp);
 
+#define inpt_lasthi inpt_lastport
+#define INP_CONTROLOPTS (INP_RECVOPTS | INP_RECVRETOPTS | INP_RECVDSTADDR | INP_RECVIF)
+
 #endif /* INET_IN_PCB_H */

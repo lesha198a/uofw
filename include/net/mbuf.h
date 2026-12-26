@@ -153,6 +153,7 @@ struct mbuf {
 #define M_PKTHDR        0x0002  /* start of record */
 #define M_EOR           0x0004  /* end of record */
 #define M_CLUSTER       0x0008  /* external storage is a cluster */
+#define M_DECRYPTED     0x0020  /* confidentiality */
 
 /* mbuf pkthdr flags, also in m_flags */
 #define M_BCAST         0x0100  /* send/received as link-level broadcast */

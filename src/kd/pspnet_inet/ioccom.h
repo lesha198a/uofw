@@ -1,0 +1,25 @@
+/* Copyright (C) 2026 The uOFW team
+   See the file COPYING for copying permission.
+*/
+
+/* The ioctl numbers of NetBSD 1.5's sys/sys/ioccom.h: a direction, the size of the argument, a group and a number. */
+
+#ifndef INET_IOCCOM_H
+#define INET_IOCCOM_H
+
+#define IOCPARM_MASK    0x1FFF
+#define IOCPARM_LEN(x)  (((x) >> 16) & IOCPARM_MASK)
+#define IOCGROUP(x)     (((x) >> 8) & 0xFF)
+
+#define IOC_VOID        0x20000000
+#define IOC_OUT         0x40000000
+#define IOC_IN          0x80000000
+#define IOC_INOUT       (IOC_IN | IOC_OUT)
+
+#define _IOC(inout, group, num, len) ((inout) | (((u32)(len) & IOCPARM_MASK) << 16) | ((group) << 8) | (num))
+#define _IO(g, n)       _IOC(IOC_VOID, (g), (n), 0)
+#define _IOR(g, n, t)   _IOC(IOC_OUT, (g), (n), sizeof(t))
+#define _IOW(g, n, t)   _IOC(IOC_IN, (g), (n), sizeof(t))
+#define _IOWR(g, n, t)  _IOC(IOC_INOUT, (g), (n), sizeof(t))
+
+#endif /* INET_IOCCOM_H */

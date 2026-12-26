@@ -157,8 +157,8 @@ void route_init(void)
     sceKernelMemset(&route_cb, 0, sizeof(route_cb));
     sceKernelMemset(rt_tables, 0, sizeof(rt_tables));
     sceKernelMemset(&rtstat, 0, sizeof(rtstat));
-    rttrash = 0;
     rt_init_done = 0;
+    rttrash = 0;
 
     rn_init(); /* initialize all zeroes, all ones, mask table */
     rtable_init((void **)rt_tables);

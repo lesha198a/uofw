@@ -62,9 +62,14 @@ Copyright (C) 1999 WIDE Project.  All rights reserved.
 This product includes software developed by the University of California, Berkeley and its contributors.
 This product includes software developed by the NetBSD Foundation, Inc. and its contributors.
 
-The files of src/kd/pspnet_inet, except inet_int.h, are derived from NetBSD 1.5 too (sys/net, sys/netinet and sys/sys).
-The licenses are at the top of these files:
-Copyright (c) 1980, 1982, 1985, 1986, 1988, 1989, 1990, 1991, 1993, 1994, 1995
+Most files of src/kd/pspnet_inet are derived from NetBSD 1.5 too (sys/net, sys/netinet, sys/kern and sys/sys); not
+derived from it are aes.c, inet_int.h, inet_lib.c, tcpp2p_input.c, udpp2p.h and inet_core.c (except inet_aton()).
+The licenses are at the top of these files (ioccom.h, select.h, sysctl.h and uio.h only contain a few definitions):
+Copyright (c) 1980, 1982, 1985, 1986, 1988, 1989, 1990, 1991, 1992, 1993, 1994, 1995
 	The Regents of the University of California.  All rights reserved.
-Copyright (c) 1998, 1999, 2000 The NetBSD Foundation, Inc.  All rights reserved.
+Copyright (c) 1997, 1998, 1999, 2000, 2002 The NetBSD Foundation, Inc.  All rights reserved.
+Copyright (c) 1988 Stephen Deering.
+Copyright (C) 1994-1996 Cronyx Engineering Ltd. (if_spppsubr.c, if_sppp.h)
+Copyright (C) 1997, Joerg Wunsch. (if_spppsubr.c, if_sppp.h)
+Copyright (C) 2000, Jun-ichiro itojun Hagino <itojun@iijlab.net>.
 Copyright (C) 1995, 1996, 1997, and 1998 WIDE Project.  All rights reserved.

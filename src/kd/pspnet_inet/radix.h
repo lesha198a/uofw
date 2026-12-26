@@ -102,4 +102,48 @@ struct radix_node_head {
 /* radix.c */
 void rn_init(void);
 
+/*
+ * Annotations to tree concerning potential routes applying to subtrees.
+ */
+
+extern struct radix_mask {
+    s16 rm_b; /* bit offset; -1-index(netmask) */
+    char rm_unused; /* cf. rn_bmask */
+    u8 rm_flags; /* cf. rn_flags */
+    struct radix_mask *rm_mklist; /* more masks to try */
+    union {
+        char *rmu_mask; /* the mask */
+        struct radix_node *rmu_leaf; /* for normal routes */
+    } rm_rmu;
+    s32 rm_refs; /* # of references to this struct */
+} *rn_mkfreelist;
+
+#define rm_mask rm_rmu.rmu_mask
+#define rm_leaf rm_rmu.rmu_leaf /* extra field would make 32 bytes */
+
+#define MKGet(m)                                    \
+    {                                               \
+        if (rn_mkfreelist) {                        \
+            m = rn_mkfreelist;                      \
+            rn_mkfreelist = (m)->rm_mklist;         \
+        } else                                      \
+            m = sceNetMallocInternal(sizeof(*(m))); \
+    }
+
+#define MKFree(m)                       \
+    {                                   \
+        (m)->rm_mklist = rn_mkfreelist; \
+        rn_mkfreelist = (m);            \
+    }
+
+s32 rn_inithead(void **, s32);
+s32 rn_refines(void *, void *);
+s32 rn_walktree(struct radix_node_head *, s32 (*)(struct radix_node *, void *), void *);
+
+struct radix_node *rn_addmask(void *, s32, s32),
+    *rn_addroute(void *, void *, struct radix_node_head *, struct radix_node[2]),
+    *rn_delete(void *, void *, struct radix_node_head *),
+    *rn_insert(void *, struct radix_node_head *, s32 *, struct radix_node[2]),
+    *rn_lookup(void *, void *, struct radix_node_head *), *rn_match(void *, struct radix_node_head *);
+
 #endif /* INET_RADIX_H */

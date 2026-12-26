@@ -221,4 +221,94 @@ void rt_timer_timer(void *arg);
 void rt_missmsg(s32 type, struct rt_addrinfo *rtinfo, s32 flags, s32 error);
 void rt_newaddrmsg(s32 cmd, struct ifaddr *ifa, s32 error, struct rtentry *rt);
 
+/*
+ * Kernel resident routing tables.
+ *
+ * The routing tables are initialized when interface addresses
+ * are set by making entries for all directly connected interfaces.
+ */
+
+/*
+ * rmx_rtt and rmx_rttvar are stored as microseconds;
+ * RTTTOPRHZ(rtt) converts to a value suitable for use
+ * by a protocol slowtimo counter.
+ */
+#define RTM_RTTUNIT 1000000 /* units for rtt, rttvar, as units per sec */
+
+#define RTTTOPRHZ(r) ((r) / (RTM_RTTUNIT / PR_SLOWHZ))
+
+/*
+ * Following structure necessary for 4.3 compatibility;
+ * We should eventually move it to a compat file.
+ */
+struct ortentry {
+    u32 rt_hash; /* to speed lookups */
+    struct sockaddr rt_dst; /* key */
+    struct sockaddr rt_gateway; /* value */
+    s16 rt_flags; /* up/down?, host/net */
+    s16 rt_refcnt; /* # held references */
+    u32 rt_use; /* raw # packets forwarded */
+    struct ifnet *rt_ifp; /* the answer: interface to use */
+};
+
+/*
+ * Structures for routing messages.
+ */
+struct rt_msghdr {
+    u16 rtm_msglen; /* to skip over non-understood messages */
+    u8 rtm_version; /* future binary compatibility */
+    u8 rtm_type; /* message type */
+    u16 rtm_index; /* index for associated ifp */
+    s32 rtm_flags; /* flags, incl. kern & message, e.g. DONE */
+    s32 rtm_addrs; /* bitmask identifying sockaddrs in msg */
+    s32 rtm_pid; /* identify sender */
+    s32 rtm_seq; /* for sender to identify action */
+    s32 rtm_errno; /* why failed */
+    s32 rtm_use; /* from rtentry */
+    u32 rtm_inits; /* which metrics we are initializing */
+    struct rt_metrics rtm_rmx; /* metrics themselves */
+};
+
+#define RTM_VERSION 3 /* Up the ante and ignore older versions */
+#define RTM_OLDADD 0x9 /* caused by SIOCADDRT */
+#define RTM_OLDDEL 0xa /* caused by SIOCDELRT */
+#define RTM_OIFINFO 0xe /* Old (pre-1.5) RTM_IFINFO message */
+#define RTM_IFINFO 0xf /* iface/link going up/down etc. */
+#define RTM_IFANNOUNCE 0x10 /* iface arrival/departure */
+#define RTV_HOPCOUNT 0x2 /* init or lock _hopcount */
+#define RTV_EXPIRE 0x4 /* init or lock _hopcount */
+#define RTV_RPIPE 0x8 /* init or lock _recvpipe */
+#define RTV_SPIPE 0x10 /* init or lock _sendpipe */
+#define RTV_SSTHRESH 0x20 /* init or lock _ssthresh */
+#define RTV_RTT 0x40 /* init or lock _rtt */
+#define RTV_RTTVAR 0x80 /* init or lock _rttvar */
+
+/*
+ * Bitmask values for rtm_addr.
+ */
+#define RTA_DST 0x1 /* destination sockaddr present */
+
+#define RTA_GATEWAY 0x2 /* gateway sockaddr present */
+#define RTA_NETMASK 0x4 /* netmask sockaddr present */
+#define RTA_GENMASK 0x8 /* cloning mask sockaddr present */
+#define RTA_IFP 0x10 /* interface name sockaddr present */
+#define RTA_IFA 0x20 /* interface addr sockaddr present */
+#define RTA_AUTHOR 0x40 /* sockaddr for author of redirect */
+#define RTA_BRD 0x80 /* for NEWADDR, broadcast or p-p dest addr */
+
+/*
+ * This structure, and the prototypes for the rt_timer_{init,remove_all,
+ * add,timer} functions all used with the kind permission of BSDI.
+ * These allow functions to be called for routes at specific times.
+ */
+
+struct socket;
+
+s32 route_output(struct mbuf *, ...);
+s32 route_usrreq(struct socket *, s32, struct mbuf *, struct mbuf *, struct mbuf *);
+
+void rt_ifannouncemsg(struct ifnet *, s32);
+void rt_ifmsg(struct ifnet *);
+void rt_setmetrics(u32, struct rt_metrics *, struct rt_metrics *);
+
 #endif /* INET_ROUTE_H */
