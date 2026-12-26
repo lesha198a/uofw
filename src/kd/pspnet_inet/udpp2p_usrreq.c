@@ -120,12 +120,8 @@ struct hmac_sha1_ctx {
     u8 unk0[176];
 };
 
-/* pspnet.prx */
-void sceNetHmacSha1Init(struct hmac_sha1_ctx *ctx, const u8 *key, s32 keyLen);
 #define hmac_sha1_init(ctx, key, len)   sceNetHmacSha1Init(ctx, key, len)
-void sceNetHmacSha1Transform(struct hmac_sha1_ctx *ctx, const u8 *data, s32 len);
 #define hmac_sha1_update(ctx, data, len)    sceNetHmacSha1Transform(ctx, data, len)
-void sceNetHmacSha1Final(u8 *digest, struct hmac_sha1_ctx *ctx);
 #define hmac_sha1_final(digest, ctx)    sceNetHmacSha1Final(digest, ctx)
 
 /* udp_usrreq.c: UDPP2P datagrams are summed if UDP's are. */

@@ -199,7 +199,7 @@ static inline u32 adhocSwap32(u32 value)
 }
 
 /* The pending bit of a callout. */
-#define CALLOUT_PENDING(c)                  ((c)->unk0[7] & 1)
+#define CALLOUT_PENDING(c)                  ((c)->c_flags & 1)
 
 /* An entry of sceNetAdhocPollSocket(). */
 typedef struct {
