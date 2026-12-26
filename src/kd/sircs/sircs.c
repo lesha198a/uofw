@@ -288,7 +288,7 @@ s32 sceSircsSend(SceSircsData *data, s32 count)
 
         clock.low = sceKernelGetSystemTimeLow() - start;
         clock.hi = 0;
-        sceKernelSysClock2USec(&clock, (SceUInt *)&sec, (SceUInt *)&usec);
+        sceKernelSysClock2USec(&clock, (unsigned int *)&sec, (unsigned int *)&usec);
         if (usec < SIRCS_FRAME_USEC)
             sceKernelDelayThread(SIRCS_FRAME_USEC - usec);
     }
