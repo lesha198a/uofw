@@ -50,6 +50,7 @@ s32 sceNetStrncmp(const char *s1, const char *s2, SceSize n);
 s32 sceNetBcmp(const void *s1, const void *s2, SceSize n);
 void sceNetBcopy(const void *src, void *dst, SceSize n);
 void sceNetBzero(void *dst, SceSize n);
+void *sceNetMemmove(void *dst, const void *src, SceSize n);
 
 /**
  * Looks up the character type flags of a character (bit 0: upper case letter).
