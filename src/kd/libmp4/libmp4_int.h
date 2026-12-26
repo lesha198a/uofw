@@ -2,7 +2,11 @@
    See the file COPYING for copying permission.
 */
 
-/* Private structures of libmp4 and the functions of mp4msv it uses. */
+/*
+ * Private structures of libmp4 and the functions of mp4msv it uses.
+ *
+ * Based on the reimplementation of the 6.61 module by shoui520 (https://github.com/shoui520/psp2, sys661/kernel/src/libmp4).
+ */
 
 #ifndef LIBMP4_INT_H
 #define LIBMP4_INT_H

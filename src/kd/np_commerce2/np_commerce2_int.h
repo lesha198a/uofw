@@ -4,6 +4,8 @@
 
 /*
  * Internal declarations of sceNpCommerce2.
+ *
+ * Based on the reimplementation of the 6.61 module by shoui520 (https://github.com/shoui520/psp2, sys661/kernel/src/np_commerce2).
  */
 
 #ifndef NP_COMMERCE2_INT_H
