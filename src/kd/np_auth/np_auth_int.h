@@ -5,6 +5,7 @@
 #ifndef NP_AUTH_INT_H
 #define NP_AUTH_INT_H
 
+#include <threadman_kernel.h>
 #include <common_imp.h>
 #include <np_auth_user.h>
 
@@ -35,12 +36,6 @@ typedef struct NpAuthParam {
     SceSize len; // 8
     char data[]; // 0xC, NUL-terminated (allocation size len + 0xD)
 } NpAuthParam;
-
-typedef struct SceKernelMsgPacket {
-    struct SceKernelMsgPacket *next; // 0
-    u8 msgPriority; // 4
-    u8 reserved[3]; // 5
-} SceKernelMsgPacket;
 
 struct NpAuthRequest;
 
@@ -96,10 +91,6 @@ s32 npAuthHttpReadData(NpAuthRequest *req, void *buf, SceSize size);
 s32 sceHttpsGetSslError(s32 id, s32 *errNum, u32 *detail);
 /* SysMemUserForUser NID 0x2A3E5280 (sceKernelQueryMemoryInfoForUser), the name libSysMemUserForUser.a gives it. */
 s32 sceKernelQueryMemoryInfo(void *addr, s32 *partitionId, void *attr);
-SceUID sceKernelCreateMbx(const char *name, u32 attr, void *opt);
-s32 sceKernelDeleteMbx(SceUID mbxId);
-s32 sceKernelSendMbx(SceUID mbxId, void *msg);
-s32 sceKernelReceiveMbx(SceUID mbxId, void **msg, u32 *timeout);
 s32 sceNetFreeThreadinfo(SceUID threadId);
 s32 sceNetSprintf(char *buf, const char *fmt, ...);
 
