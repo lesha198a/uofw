@@ -22,7 +22,7 @@ s32 sceHttpStorageOpen(s32 index, s32 flags, SceMode mode);
 s32 sceHttpStorageClose(s32 index);
 s32 sceHttpStorageRead(s32 index, void *buf, SceSize size);
 s32 sceHttpStorageWrite(s32 index, const void *buf, SceSize size);
-s32 sceHttpStorageLseek(s32 index);
+s32 sceHttpStorageLseek(s32 index, SceOff offset, s32 whence);
 s32 sceHttpStorageGetstat(s32 index, SceIoStat *stat);
 s32 sceHttpStorageEnd(SceSize args, const void *argp);
 
@@ -30,7 +30,7 @@ s32 sceHttpStorage_driver_24AA94F4(s32 index, const void *buf, SceSize size)
     __attribute__((alias("sceHttpStorageWrite")));
 s32 sceHttpStorage_driver_2D8DAE58(s32 index, SceIoStat *stat) __attribute__((alias("sceHttpStorageGetstat")));
 s32 sceHttpStorage_driver_700AAD44(s32 index, s32 flags, SceMode mode) __attribute__((alias("sceHttpStorageOpen")));
-s32 sceHttpStorage_driver_B33389CE(s32 index) __attribute__((alias("sceHttpStorageLseek")));
+s32 sceHttpStorage_driver_B33389CE(s32 index, SceOff offset, s32 whence) __attribute__((alias("sceHttpStorageLseek")));
 s32 sceHttpStorage_driver_CDA3D8F6(s32 index) __attribute__((alias("sceHttpStorageClose")));
 s32 sceHttpStorage_driver_CDDF1103(s32 index, void *buf, SceSize size) __attribute__((alias("sceHttpStorageRead")));
 s32 sceHttpStorage_driver_C59AC98A(SceSize args, const void *argp) __attribute__((alias("sceHttpStorageEnd")));
@@ -50,15 +50,14 @@ s32 sceHttpStorageOpen(s32 index, s32 flags, SceMode mode)
     s32 oldK1 = pspShiftK1();
 
     //0x24
-    if (index >= HTTP_STORAGE_NUM_FILES) {
+    if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
         //0x50
         pspSetK1(oldK1);
         return SCE_ERROR_INVALID_ID;
     }
 
     //0x48
-    /* TODO: the decompilation checks g_fd[0] for both files, not g_fd[index]: check the original. */
-    if (g_fd[0] != -1) {
+    if (g_fd[index] != -1) {
         pspSetK1(oldK1);
         return SCE_ERROR_ALREADY;
     }
@@ -70,10 +69,10 @@ s32 sceHttpStorageOpen(s32 index, s32 flags, SceMode mode)
     else if (index == HTTP_STORAGE_COOKIE) //0x94
         fd = sceIoOpen("flash1:/net/http/cookie.dat", (flags & 0x02000603) | 0x04000000, mode & 0x1A4);
     else
-        fd = 0x8000010; /* TODO: probably 0x80000100 (SCE_ERROR_INVALID_ID): check the original. */
+        fd = SCE_ERROR_INVALID_ID;
 
     //0xA0
-    if (fd > 0) {
+    if (fd >= 0) {
         g_fd[index] = fd;
         pspSetK1(oldK1);
         return SCE_ERROR_OK;
@@ -89,22 +88,21 @@ Exported in sceHttpStorage
 */
 s32 sceHttpStorageClose(s32 index)
 {
-    s32 ret = SCE_ERROR_OK;
     s32 oldK1 = pspShiftK1();
 
     //0x110
-    if (index >= HTTP_STORAGE_NUM_FILES) {
+    if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
         pspSetK1(oldK1);
         return SCE_ERROR_INVALID_ID;
     }
 
     //0x11C
     if (g_fd[index] >= 0) {
-        ret = sceIoClose(g_fd[index]);
+        sceIoClose(g_fd[index]);
         g_fd[index] = -1;
     }
     pspSetK1(oldK1);
-    return ret;
+    return SCE_ERROR_OK;
 }
 
 /*
@@ -124,7 +122,7 @@ s32 sceHttpStorageRead(s32 index, void *buf, SceSize size)
     }
 
     //0x1AC
-    if (index >= HTTP_STORAGE_NUM_FILES) {
+    if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
         pspSetK1(oldK1);
         return SCE_ERROR_INVALID_ID;
     }
@@ -157,7 +155,7 @@ s32 sceHttpStorageWrite(s32 index, const void *buf, SceSize size)
     }
 
     //0x23C
-    if (index >= HTTP_STORAGE_NUM_FILES) {
+    if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
         pspSetK1(oldK1);
         return SCE_ERROR_INVALID_ID;
     }
@@ -178,25 +176,24 @@ Subroutine sceHttpStorageLseek - Address 0x00000280
 Exported in sceHttpStorage_driver
 Exported in sceHttpStorage
 */
-s32 sceHttpStorageLseek(s32 index)
+s32 sceHttpStorageLseek(s32 index, SceOff offset, s32 whence)
 {
     SceOff pos;
     s32 oldK1 = pspShiftK1();
 
     //0x2AC
-    if (index >= HTTP_STORAGE_NUM_FILES) {
+    if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
         pspSetK1(oldK1);
         return SCE_ERROR_INVALID_ID;
     }
 
     //0x2C4
-    /* TODO: the other functions compare the file with -1 here: check the original. */
-    if (g_fd[index] == 0) {
+    if (g_fd[index] == -1) {
         pspSetK1(oldK1);
         return SCE_ERROR_NOT_INITIALIZED;
     }
 
-    pos = sceIoLseek(g_fd[index], 0, SCE_SEEK_END);
+    pos = sceIoLseek(g_fd[index], offset, whence);
     pspSetK1(oldK1);
     return pos;
 }
@@ -271,51 +268,43 @@ s32 module_reboot_before(void)
 Subroutine sceHttpStorage_bridge_04EF00F8 - Address 0x00000438
 Exported in sceHttpStorage_bridge
 
-Get the PS code, loading chkreg if it is not loaded yet.
-
-TODO: this follows the decompilation, which looks wrong: the result of sceKernelLoadModuleForKernel is
-compared with 0 rather than >= 0, and the PS code result is used as a module ID. Check the original.
+Get the PS code. chkreg is loaded for it, and unloaded again, if it is not there yet.
 */
 s32 sceHttpStorage_bridge_04EF00F8(ScePsCode *psCode)
 {
+    SceUID modId = -1;
     s32 modResult;
-    s32 res = SCE_ERROR_PRIV_REQUIRED;
+    s32 status;
+    s32 res;
     s32 oldK1 = pspShiftK1();
 
     //0x47C
     if (!pspK1StaBufOk(psCode, sizeof(ScePsCode))) {
         pspSetK1(oldK1);
-        return res;
+        return SCE_ERROR_PRIV_REQUIRED;
     }
 
     res = sceKernelSearchModuleByName("sceChkreg");
     //0x4A4
-    if ((u32)res != SCE_ERROR_KERNEL_UNKNOWN_MODULE) {
-        //0x4AC
-        if (res < 0) {
-            pspSetK1(oldK1);
-            return res;
-        }
-        res = sceChkregGetPsCode(psCode);
-    } else {
-        res = sceKernelLoadModuleForKernel("flash0:/kd/chkreg.prx", 0, NULL);
+    if (res == (s32)SCE_ERROR_KERNEL_UNKNOWN_MODULE) {
+        modId = sceKernelLoadModuleForKernel("flash0:/kd/chkreg.prx", 0, NULL);
         //0x52C
-        if (res != 0) {
+        if (modId < 0) {
             pspSetK1(oldK1);
-            return res;
+            return modId;
         }
-        res = sceKernelStartModule(res, 0, NULL, &modResult, NULL);
-        //0x540
-        if (res >= 0)
-            res = sceChkregGetPsCode(psCode);
+        res = sceKernelStartModule(modId, 0, NULL, &modResult, NULL);
     }
+    //0x4AC, 0x540
+    if (res >= 0)
+        res = sceChkregGetPsCode(psCode);
 
-    //0x4D0
-    if (res >= 0) {
-        sceKernelStopModule(res, 0, NULL, NULL, NULL);
-        res = sceKernelUnloadModule(res);
-        pspSetK1(oldK1);
-        return (res < 0) ? res : sceKernelUnloadModule(res);
+    //0x4C4
+    if (modId >= 0) {
+        sceKernelStopModule(modId, 0, NULL, NULL, NULL);
+        status = sceKernelUnloadModule(modId);
+        if (status < 0)
+            res = status;
     }
     pspSetK1(oldK1);
     return res;
@@ -382,19 +371,15 @@ s32 sceHttpStorage_bridge_EFE06A20(s32 type, char *buf, SceSize size)
     }
 
     //0x5FC
-    /*
-     * TODO: the decompilation tests type == 0 here, which can never be true, so type 1 always fails. It is probably
-     * a size check (size >= 13?). Check the original.
-     */
-    if (type == 0) {
-        //0x60C
-        if (*(s32 *)info->param_gamedata_id == 0)
-            strncpy(buf, (char *)info->param_product_string, 13);
-        else
-            strncpy(buf, info->param_gamedata_id, 10);
+    if (size < 13) {
         pspSetK1(oldK1);
-        return SCE_ERROR_OK;
+        return SCE_ERROR_INVALID_SIZE;
     }
+    //0x60C
+    if (info->param_gamedata_id[0] == '\0')
+        strncpy(buf, (char *)info->param_product_string, 13);
+    else
+        strncpy(buf, info->param_gamedata_id, 10);
     pspSetK1(oldK1);
-    return SCE_ERROR_INVALID_SIZE;
+    return SCE_ERROR_OK;
 }
