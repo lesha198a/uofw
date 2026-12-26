@@ -67,9 +67,9 @@ typedef struct {
     /* Current protocol mode */
     SceBool protocol;
     /* Current state of registers */
-    s8 curReg[PSP_CY27040_REG_COUNT];
+    u8 curReg[PSP_CY27040_REG_COUNT];
     /* Initial state of registers */
-    s8 oldReg[PSP_CY27040_REG_COUNT];
+    u8 oldReg[PSP_CY27040_REG_COUNT];
     /* Padding */
     u16 padding;
 } ClockgenContext;
