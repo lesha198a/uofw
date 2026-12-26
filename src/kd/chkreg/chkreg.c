@@ -268,9 +268,10 @@ s32 sceChkregGetPsCode(ScePsCode *pPsCode)
 	if ((g_isConsoleIdCertificateObtained || (status = _sceChkregLookupConsoleIdCertificate()) == SCE_ERROR_OK)
 		&& (status = _sceChkregVerifyConsoleIdCertificate()) == SCE_ERROR_OK)
 	{
-		pPsCode->companyCode = g_ConsoleIdCertificate.consoleId.companyCode;
-		pPsCode->productCode = g_ConsoleIdCertificate.consoleId.productCode;
-		pPsCode->productSubCode = g_ConsoleIdCertificate.consoleId.productSubCode;
+		/* The certificate is big-endian. */
+		pPsCode->companyCode = pspWsbh(g_ConsoleIdCertificate.consoleId.companyCode);
+		pPsCode->productCode = pspWsbh(g_ConsoleIdCertificate.consoleId.productCode);
+		pPsCode->productSubCode = pspWsbh(g_ConsoleIdCertificate.consoleId.productSubCode);
 		pPsCode->factoryCode = g_ConsoleIdCertificate.consoleId.factoryCode;
 	}
 
