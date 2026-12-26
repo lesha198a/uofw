@@ -13,6 +13,10 @@
 
 #include <common/types.h>
 
+/* Error codes (only those uOFW modules test for so far). */
+#define SCE_NET_ADHOC_MATCHING_ERROR_UNKNOWN_TARGET     0x8041080C
+#define SCE_NET_ADHOC_MATCHING_ERROR_TARGET_NOT_READY   0x8041080D
+
 #define SCE_NET_ADHOC_MATCHING_MODE_PARENT          1
 #define SCE_NET_ADHOC_MATCHING_MODE_CHILD           2
 
@@ -40,5 +44,10 @@ s32 sceNetAdhocMatchingStart(s32 id, s32 eventPriority, s32 eventStackSize, s32 
 s32 sceNetAdhocMatchingStop(s32 id);
 s32 sceNetAdhocMatchingSelectTarget(s32 id, u8 *addr, s32 optLen, void *opt);
 s32 sceNetAdhocMatchingCancelTarget(s32 id, u8 *addr);
+/* Replaces the optional data sent with the "hello" packets. */
+s32 sceNetAdhocMatchingSetHelloOpt(s32 id, s32 optLen, void *opt);
+/* sceNetAdhocMatchingStart() which also takes the memory partitions of the two threads' stacks. */
+s32 sceNetAdhocMatching_E8454C65(s32 id, s32 eventPriority, s32 eventStackSize, s32 eventPartition,
+                                 s32 inputPriority, s32 inputStackSize, s32 inputPartition, s32 optLen, void *opt);
 
 #endif /* PSPNET_ADHOC_MATCHING_H */
