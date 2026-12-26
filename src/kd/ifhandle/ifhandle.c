@@ -550,8 +550,8 @@ void sceNetIfPrepend(SceNetIfHandle *handle, struct mbuf *m)
     }
 }
 
-/* Subroutine sceNetIfhandle_driver_C6D14282 - Address 0x00000B5C */
-s32 sceNetIfhandle_driver_C6D14282(SceNetIfHandle *handle, void *driverData)
+/* Subroutine sceNetSetIfhandleOpt - Address 0x00000B5C */
+s32 sceNetSetIfhandleOpt(SceNetIfHandle *handle, void *driverData)
 {
     if (handle == NULL)
         return SCE_ERROR_INVALID_POINTER;
@@ -559,8 +559,8 @@ s32 sceNetIfhandle_driver_C6D14282(SceNetIfHandle *handle, void *driverData)
     return 0;
 }
 
-/* Subroutine sceNetIfhandle_driver_D5AD6DEA - Address 0x00000B78 */
-void *sceNetIfhandle_driver_D5AD6DEA(SceNetIfHandle *handle)
+/* Subroutine sceNetGetIfhandleOpt - Address 0x00000B78 */
+void *sceNetGetIfhandleOpt(SceNetIfHandle *handle)
 {
     if (handle == NULL)
         return NULL;

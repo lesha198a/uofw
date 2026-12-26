@@ -179,9 +179,9 @@ void sceNetSendIfEvent(SceNetIfHandle *handle, s32 unused, s32 result);
 void sceNetFlagIfEvent(SceNetIfHandle *handle, s32 event, s32 arg);
 
 /** Sets the driver data of a handle. */
-s32 sceNetIfhandle_driver_C6D14282(SceNetIfHandle *handle, void *driverData);
+s32 sceNetSetIfhandleOpt(SceNetIfHandle *handle, void *driverData);
 /** Gets the driver data of a handle. */
-void *sceNetIfhandle_driver_D5AD6DEA(SceNetIfHandle *handle);
+void *sceNetGetIfhandleOpt(SceNetIfHandle *handle);
 /** Finds a handle by interface name, returns NULL if there is none. */
 SceNetIfHandle *sceNetIfhandle_driver_9CBA24D4(const char *name);
 /** Gets the MAC address of an interface. */

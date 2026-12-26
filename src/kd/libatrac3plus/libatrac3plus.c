@@ -578,7 +578,7 @@ int sceAtracLowLevelInitDecoder(int atracID, void *arg1)
     if (ret != 0)
         return ret;
     if (*(int*)(arg1 + 0) == 1 && *(int*)(arg1 + 0) == *(int*)(arg1 + 4)) // 1194
-        return sceAudiocodec_3DD7EE1A(&g_atracIds[atracID].codec, info->codec);
+        return sceAudiocodecInitMonoOut(&g_atracIds[atracID].codec, info->codec);
     // 1174
     return sceAudiocodecInit(&g_atracIds[atracID].codec, info->codec);
 }
@@ -633,7 +633,7 @@ int setMOutHalfwayBuffer(SceAtracId *id, u8 *buffer, u32 readByte, u32 bufferByt
     if (info->channels == 1)
     {
         // 13B4
-        ret = sceAudiocodec_3DD7EE1A(&id->codec, id->info.codec);
+        ret = sceAudiocodecInitMonoOut(&id->codec, id->info.codec);
         if (ret == 0)
             ret = resetId(id);
     }

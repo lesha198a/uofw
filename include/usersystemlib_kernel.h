@@ -200,7 +200,7 @@ s32 sceKernelUnlockLwMutex(SceLwMutex *mutex, s32 count);
  *
  * @return The mutex's lock count, otherwise <0 on error.
  */
-s32 Kernel_Library_3AD10D4D(SceLwMutex *mutex);
+s32 sceKernelQueryLwMutexLockCount(SceLwMutex *mutex);
 
 /**
  * Refers the lightweight mutex's status.

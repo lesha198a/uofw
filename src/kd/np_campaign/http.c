@@ -42,15 +42,15 @@ s32 campHttpInit(void)
         goto error;
 
     if (sceNp_E24DA399() > 0) {
-        ret = sceHttp_87F1E666(g_httpTemplate, 0x40);
+        ret = sceHttpsEnableOptionPrivate(g_httpTemplate, 0x40);
         if (ret < 0)
             goto error;
-        ret = sceHttp_3C478044(g_httpTemplate, 1);
+        ret = sceHttpsDisableOptionPrivate(g_httpTemplate, 1);
     } else {
-        ret = sceHttp_87F1E666(g_httpTemplate, 0x165);
+        ret = sceHttpsEnableOptionPrivate(g_httpTemplate, 0x165);
         if (ret < 0)
             goto error;
-        ret = sceHttp_3C478044(g_httpTemplate, 0x1A);
+        ret = sceHttpsDisableOptionPrivate(g_httpTemplate, 0x1A);
     }
     if (ret < 0)
         goto error;

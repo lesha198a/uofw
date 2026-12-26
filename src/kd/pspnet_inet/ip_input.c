@@ -1268,7 +1268,7 @@ void ip_savecontrol(struct inpcb *inp, struct mbuf **mp, struct ip *ip, struct m
     if (inp->inp_socket->so_options & SO_TIMESTAMP) {
         struct timeval tv;
 
-        sceNet_lib_4B2B3416(&tv);
+        _sce_pspnet_microtime(&tv);
         *mp = sbcreatecontrol((char *)&tv, sizeof(tv), SCM_TIMESTAMP, SOL_SOCKET);
         if (*mp)
             mp = &(*mp)->m_next;

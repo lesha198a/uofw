@@ -39,8 +39,8 @@
  * This is NetBSD 1.5's sys/kern/uipc_syscalls.c, with the select(), poll() and ioctl() of sys_generic.c and the
  * sysctl helpers of kern_sysctl.c, as Sony ships them in pspnet_inet.prx 6.60:
  *  - the system calls are the exports of the sceNetInet library. They get the thread information from
- *    _sce_pspnet_thread_enter(), check the stack size first and leave through sceNet_lib_757085B0(), which stores the
- *    error number and returns 0 or -1;
+ *    _sce_pspnet_thread_enter(), check the stack size first and leave through _sce_pspnet_thread_leave(), which stores
+ *    the error number and returns 0 or -1;
  *  - there are no files: sockets have a number from 1 to 255 and are linked in a global list;
  *  - while a thread is in a socket, the socket is linked into the thread information (p_sockets);
  *  - user buffers are used directly: copyin()/copyout() are copies;
@@ -206,7 +206,7 @@ s32 sys_socket(s32 domain, s32 type, s32 protocol)
             so->so_id = id;
     }
     _sce_pspnet_splunlock(s);
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     error = so->so_id;
     return error;
@@ -239,7 +239,7 @@ s32 sceNetInetBind(s32 s, const struct sockaddr *name, socklen_t namelen)
 unlink:
     so_unlink(so, p);
 out:
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -328,7 +328,7 @@ unlock:
 unlink:
     so_unlink(so, p);
 out:
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     error = aso->so_id;
     return error;
@@ -387,7 +387,7 @@ bad:
 unlink:
     so_unlink(so, p);
 out:
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -412,7 +412,7 @@ s32 sceNetInetSend(s32 s, const void *buf, SceSize len, s32 flags)
     aiov.iov_base = (void *)buf;
     aiov.iov_len = len;
     error = sendit(p, s, &msg, flags, &retsize);
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     return retsize;
 }
@@ -438,7 +438,7 @@ s32 sceNetInetSendto(s32 s, const void *buf, SceSize len, s32 flags, const void 
     aiov.iov_base = (void *)buf;
     aiov.iov_len = len;
     error = sendit(p, s, &msg, flags, &retsize);
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     return retsize;
 }
@@ -480,7 +480,7 @@ s32 sceNetInetSendmsg(s32 s, const struct msghdr *umsg, s32 flags)
     if (iov != aiov)
         sceNetFreeInternal(iov);
 out:
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     return retsize;
 }
@@ -567,7 +567,7 @@ s32 sceNetInetRecv(s32 s, void *buf, SceSize len, s32 flags)
     aiov.iov_len = len;
     msg.msg_flags = flags;
     error = recvit(p, s, &msg, NULL, &retsize);
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     return retsize;
 }
@@ -597,7 +597,7 @@ s32 sceNetInetRecvfrom(s32 s, void *buf, SceSize len, s32 flags, void *from, u32
     aiov.iov_len = len;
     msg.msg_flags = flags;
     error = recvit(p, s, &msg, fromLen, &retsize);
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     return retsize;
 }
@@ -645,7 +645,7 @@ s32 sceNetInetRecvmsg(s32 s, struct msghdr *umsg, s32 flags)
     if (iov != aiov)
         sceNetFreeInternal(iov);
 out:
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     return retsize;
 }
@@ -771,7 +771,7 @@ s32 sceNetInetSetsockopt(s32 s, s32 level, s32 optName, const void *optVal, u32 
 unlink:
     so_unlink(so, p);
 out:
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -815,7 +815,7 @@ s32 sceNetInetGetsockopt(s32 s, s32 level, s32 optName, void *optVal, u32 *optLe
         sceNetMFree(m);
     so_unlink(so, p);
 out:
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -860,7 +860,7 @@ bad:
 unlink:
     so_unlink(so, p);
 out:
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -911,7 +911,7 @@ bad:
 unlink:
     so_unlink(so, p);
 out:
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -1030,7 +1030,7 @@ s32 sceNetInetSelect(s32 nfds, u32 *readfds, u32 *writefds, u32 *exceptfds, stru
                 break;
             left = usec - (u32)(now - start);
         }
-        error = sceNet_lib_F6DB0A0B(sceNet_lib_B68E1EEA(), left);
+        error = _sce_pspnet_tsleep_usec(_sce_pspnet_get_selwait_addr(), left);
         _sce_pspnet_splunlock(s);
         if (error)
             goto done;
@@ -1050,7 +1050,7 @@ done:
             sceNetBcopy(bits + words * 5, exceptfds, ni);
     }
 out:
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     return retval;
 }
@@ -1148,7 +1148,7 @@ s32 sceNetInetPoll(struct pollfd *fds, nfds_t nfds, s32 timeout)
                 break;
             left = usec - (u32)(now - start);
         }
-        error = sceNet_lib_F6DB0A0B(sceNet_lib_B68E1EEA(), left);
+        error = _sce_pspnet_tsleep_usec(_sce_pspnet_get_selwait_addr(), left);
         _sce_pspnet_splunlock(s);
         if (error)
             goto done;
@@ -1164,7 +1164,7 @@ done:
     if (!small)
         sceNetFreeInternal(buf);
 out:
-    if (sceNet_lib_757085B0(p, error) < 0)
+    if (_sce_pspnet_thread_leave(p, error) < 0)
         return -1;
     return retval;
 }
@@ -1206,8 +1206,8 @@ void pollunlink(struct proc *p, struct pollfd *fds, s32 nfd)
 /*
  * Ioctl on a socket.
  */
-/* Subroutine sceNetInet_lib_AEE60F84 - Address 0x00008848 */
-s32 sceNetInet_lib_AEE60F84(s32 s, u32 com, void *arg)
+/* Subroutine _sce_pspnet_ioctl_wait - Address 0x00008848 */
+s32 _sce_pspnet_ioctl_wait(s32 s, u32 com, void *arg)
 {
     u32 stkbuf[128 / sizeof(u32)];
     struct proc *p;
@@ -1253,15 +1253,15 @@ s32 sceNetInet_lib_AEE60F84(s32 s, u32 com, void *arg)
 unlink:
     so_unlink(so, p);
 out:
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
 /*
  * sysctl(), only for the CTL_NET names.
  */
-/* Subroutine sceNetInet_lib_B3FF98EB - Address 0x00008A28 */
-s32 sceNetInet_lib_B3FF98EB(const s32 *name, u32 namelen, void *oldp, u32 *oldlenp, void *newp, u32 newlen)
+/* Subroutine _sce_pspnet_sysctl - Address 0x00008A28 */
+s32 _sce_pspnet_sysctl(const s32 *name, u32 namelen, void *oldp, u32 *oldlenp, void *newp, u32 newlen)
 {
     s32 mib[CTL_MAXNAME];
     u32 oldlen = 0;
@@ -1297,7 +1297,7 @@ s32 sceNetInet_lib_B3FF98EB(const s32 *name, u32 namelen, void *oldp, u32 *oldle
     if (oldlenp != NULL)
         sceNetBcopy(&oldlen, oldlenp, sizeof(oldlen));
 out:
-    return sceNet_lib_757085B0(p, error);
+    return _sce_pspnet_thread_leave(p, error);
 }
 
 /* Subroutine sceNetInetSocket - Address 0x00008B44 */
@@ -1328,7 +1328,7 @@ s32 sceNetInetListen(s32 s, s32 backlog)
         error = solisten(so, backlog);
         so_unlink(so, p);
     }
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -1352,7 +1352,7 @@ s32 sceNetInetShutdown(s32 s, s32 how)
         error = soshutdown(so, how);
         so_unlink(so, p);
     }
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -1372,7 +1372,7 @@ s32 sys_close(s32 s)
         error = EBADF;
     else
         error = soclose(so);
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -1393,7 +1393,7 @@ s32 sceNetInetClose(s32 s)
         error = EBADF;
     else
         error = soclose(so);
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -1416,7 +1416,7 @@ s32 sceNetInetCloseWithRST(s32 s)
         soabort(so);
         error = soclose(so);
     }
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 
@@ -1438,9 +1438,9 @@ s32 sceNetInetSocketAbort(s32 s)
     if (so == NULL)
         error = EBADF;
     else
-        sceNet_lib_51C209B2(so);
+        _sce_pspnet_inet_sabort(so);
     _sce_pspnet_splunlock(sl);
-    error = sceNet_lib_757085B0(p, error);
+    error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
 

@@ -319,7 +319,7 @@ static s32 rip_bind(struct inpcb *inp, struct mbuf *nam)
     struct sockaddr_in *addr = mtod(nam, struct sockaddr_in *);
     struct ifnet_head ifnet;
 
-    sceNet_lib_C2EC2EEA(NULL, NULL, NULL, &ifnet);
+    _sce_pspnet_get_if_core_variables(NULL, NULL, NULL, &ifnet);
     if (nam->m_len != sizeof(*addr))
         return EINVAL;
     if (ifnet.tqh_first == 0)
@@ -337,7 +337,7 @@ static s32 rip_connect(struct inpcb *inp, struct mbuf *nam)
     struct sockaddr_in *addr = mtod(nam, struct sockaddr_in *);
     struct ifnet_head ifnet;
 
-    sceNet_lib_C2EC2EEA(NULL, NULL, NULL, &ifnet);
+    _sce_pspnet_get_if_core_variables(NULL, NULL, NULL, &ifnet);
     if (nam->m_len != sizeof(*addr))
         return EINVAL;
     if (ifnet.tqh_first == 0)

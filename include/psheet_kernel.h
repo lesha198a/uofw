@@ -46,6 +46,6 @@ s32 sceDRMInstallGetFileInfo(const char *file, u8 *key, u32 index, SceDrmInstall
 s32 sceDRMInstallInstall(const char *file, u8 *key, u8 *key2);
 s32 sceDRMInstallEnd(void);
 s32 sceDRMInstallAbort(void);
-s32 scePsheet_3BA93CFA(SceDrmInstallProgress *progress);
+s32 sceDRMInstallGetProgress(SceDrmInstallProgress *progress);
 
 #endif /* PSHEET_KERNEL_H */

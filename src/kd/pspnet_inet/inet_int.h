@@ -285,22 +285,22 @@ struct timeval {
 };
 
 /* pspnet.prx */
-void sceNet_lib_4B2B3416(struct timeval *tv);
-#define microtime(tv)   sceNet_lib_4B2B3416(tv)
+void _sce_pspnet_microtime(struct timeval *tv);
+#define microtime(tv)   _sce_pspnet_microtime(tv)
 
 struct ifnet;
 /* The ioctl of an interface; < 0 on failure. */
 s32 sceNet_lib_E9D457B6(struct ifnet *ifp, u32 cmd, char *data);
 
 struct uio;
-s32 sceNet_lib_2B42872F(void *cp, s32 n, struct uio *uio);
-#define uiomove(cp, n, uio) sceNet_lib_2B42872F(cp, n, uio)
+s32 _sce_pspnet_uiomove(void *cp, s32 n, struct uio *uio);
+#define uiomove(cp, n, uio) _sce_pspnet_uiomove(cp, n, uio)
 
 /* Soft interrupts of the network stack. */
 #define NETISR_IP       2  /* AF_INET */
 #define NETISR_ARP      28 /* AF_ARP */
-void sceNet_lib_05D525E4(s32 isr);
-#define schednetisr(isr) sceNet_lib_05D525E4(isr)
+void _sce_pspnet_schednetintr_with_evf(s32 isr);
+#define schednetisr(isr) _sce_pspnet_schednetintr_with_evf(isr)
 
 struct sockaddr;
 struct rtentry;
@@ -308,13 +308,13 @@ struct ether_header;
 struct ifqueue;
 /* Registers the Ethernet functions of this module in pspnet.prx: the output routine, the two steps of the input
  * routine and the IP case of ether_multiaddr(). */
-s32 sceNet_lib_5ED457BE(
+s32 _sce_pspnet_start_of_inet_module_in_if_ethersubr_core(
     s32 (*output)(struct ifnet *ifp, struct mbuf *m, struct sockaddr *dst, struct rtentry *rt),
     void (*input)(struct ifnet *ifp, struct mbuf *m, u16 etype, s32 *handled),
     void (*demux)(struct ifnet *ifp, struct mbuf *m, u16 etype, struct ether_header *eh, struct ifqueue **inq,
         s32 *isr, s32 *handled),
     s32 (*multiaddr)(struct sockaddr *sa, u8 *addrlo, u8 *addrhi, s32 *handled));
-void sceNet_lib_31F3CDA1(void);
+void _sce_pspnet_stop_of_inet_module_in_if_ethersubr_core(void);
 
 /* Registers an interface in the lists of pspnet.prx (NetBSD's if_attach()). */
 struct ifnet;
@@ -326,8 +326,8 @@ void _sce_pspnet_if_down(struct ifnet *ifp);
 s32 sceNetSprintf(char *str, const char *format, ...);
 
 struct selinfo;
-void sceNet_lib_92633D8D(struct proc *selector, struct selinfo *sip);
-#define selrecord(selector, sip) sceNet_lib_92633D8D(selector, sip)
+void _sce_pspnet_selrecord(struct proc *selector, struct selinfo *sip);
+#define selrecord(selector, sip) _sce_pspnet_selrecord(selector, sip)
 void _sce_pspnet_selwakeup(struct selinfo *sip);
 
 s32 _sce_pspnet_tsleep(void *ident, s32 timo);
@@ -340,39 +340,39 @@ s32 _sce_pspnet_ifioctl(struct socket *so, u32 cmd, void *data, s32 unk3);
 /* Enters a call of the library: returns the thread information and clears err, or NULL. */
 struct proc *_sce_pspnet_thread_enter(s32 *err);
 /* Leaves the call, storing the error number: returns 0, or -1 if error is not 0. */
-s32 sceNet_lib_757085B0(struct proc *p, s32 error);
+s32 _sce_pspnet_thread_leave(struct proc *p, s32 error);
 /* The object the thread sleeps on in select() and poll(). */
-s32 sceNet_lib_B68E1EEA(void);
+s32 _sce_pspnet_get_selwait_addr(void);
 /* Sleeps on it for usec microseconds (0: no limit); returns an error number. */
-s32 sceNet_lib_F6DB0A0B(s32 id, u32 usec);
+s32 _sce_pspnet_tsleep_usec(s32 id, u32 usec);
 /* Aborts the calls the threads are in on a socket. */
 struct socket;
-void sceNet_lib_51C209B2(struct socket *so);
+void _sce_pspnet_inet_sabort(struct socket *so);
 
 /* Functions which ifhandle.prx and pspnet.prx call back; each of them is removed again at the end. */
 struct ifaddr;
-s32 sceNet_lib_991FF86D(void (*arp_init)(struct ifnet *ifp, struct ifaddr *ifa));
-void sceNet_lib_5505D820(void);
+s32 _sce_pspnet_start_of_inet_module_in_ifhandle_ether(void (*arp_init)(struct ifnet *ifp, struct ifaddr *ifa));
+void _sce_pspnet_stop_of_inet_module_in_ifhandle_ether(void);
 /* The soft interrupts of IP and ARP. */
-s32 sceNet_lib_13672F83(void (*ip_intr)(void), void (*arp_intr)(void));
-void sceNet_lib_5C7C7381(void);
+s32 _sce_pspnet_start_of_inet_module_in_netintr(void (*ip_intr)(void), void (*arp_intr)(void));
+void _sce_pspnet_stop_of_inet_module_in_netintr(void);
 /* The soft interrupt of PPPoE. */
-s32 sceNet_lib_572AD6ED(void (*intr)(void));
-void sceNet_lib_87DC7A7E(void);
+s32 _sce_pspnet_start_of_pppoe_module_in_netintr(void (*intr)(void));
+void _sce_pspnet_stop_of_pppoe_module_in_netintr(void);
 /* PPP. */
-s32 sceNet_lib_B51452D2(void (*attach)(struct ifnet *ifp), void (*detach)(struct ifnet *ifp),
+s32 _sce_pspnet_start_of_inet_module_in_if_ppp(void (*attach)(struct ifnet *ifp), void (*detach)(struct ifnet *ifp),
     s32 (*output)(struct ifnet *ifp, struct mbuf *m, struct sockaddr *dst, struct rtentry *rt),
     void (*input)(struct ifnet *ifp, struct mbuf *m), s32 (*ioctl)(struct ifnet *ifp, u32 cmd, void *data),
     struct mbuf *(*dequeue)(struct ifnet *ifp));
-void sceNet_lib_F6FE6D8E(void);
+void _sce_pspnet_stop_of_inet_module_in_if_ppp(void);
 /* What a thread does when it enters the module, and how its socket is aborted. */
-s32 sceNet_lib_E155112D(void (*enter)(struct proc *p), void (*abort)(struct socket *so));
-void sceNet_lib_41621EB0(void);
+s32 _sce_pspnet_start_of_inet_module_in_sched(void (*enter)(struct proc *p), void (*abort)(struct socket *so));
+void _sce_pspnet_stop_of_inet_module_in_sched(void);
 
 /* A second way to ask for a soft interrupt. */
-void sceNet_lib_7C3B86C5(s32 isr);
+void _sce_pspnet_schednetintr(s32 isr);
 
-struct ifnet *sceNet_lib_45945E8D(u32 index);
+struct ifnet *_sce_pspnet_ifplookup_index(u32 index);
 s32 _sce_pspnet_get_ifindex(const char *name);
 
 #endif /* INET_INT_H */

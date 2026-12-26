@@ -133,8 +133,8 @@ s32 sceAudiocodecInit(SceAudiocodecCodec *info, s32 codec)
     return ret;
 }
 
-/* Subroutine sceAudiocodec_3DD7EE1A - Address 0x000001FC */
-s32 sceAudiocodec_3DD7EE1A(SceAudiocodecCodec *info, s32 codec)
+/* Subroutine sceAudiocodecInitMonoOut - Address 0x000001FC */
+s32 sceAudiocodecInitMonoOut(SceAudiocodecCodec *info, s32 codec)
 {
     s32 oldK1;
     s32 ret;

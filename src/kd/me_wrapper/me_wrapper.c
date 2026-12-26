@@ -1062,7 +1062,7 @@ __attribute__((noreturn)) void decompressAndRunMeImage(void *data)
 	}
 	*(int*)0xbfc00700 = -4;
 	if (memcmp(data, "KL4E", 4) == 0){
-		ret = UtilsForKernel_6C6887EE((void*)0x88300000, (u32)data & ~0x88300000, data + 4, &end);//decompress meimg.img
+		ret = sceKernelLzrc4Decode((void*)0x88300000, (u32)data & ~0x88300000, data + 4, &end);//decompress meimg.img
 		if (ret >= 0){
 			sceKernelDcacheWritebackInvalidateAll()	;
 			sceKernelIcacheInvalidateAll();
@@ -1080,7 +1080,7 @@ __attribute__((noreturn)) void decompressAndRunMeImage(void *data)
 u32 decrypt(void *data, s32 size)
 {
 	u32 newSize;
-	s32 ret = sceWmd_driver_7A0E484C(data, size, &newSize);
+	s32 ret = sceWmdGetWmSize(data, size, &newSize);
 	if (ret < 0) {
 		return ret;
 	}

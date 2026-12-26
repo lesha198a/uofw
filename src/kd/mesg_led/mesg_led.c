@@ -2050,8 +2050,8 @@ s32 sceMesgd_driver_ADD0CB66(u8 *psp, u32 pspSize, u32 *pNewSize)
     return ret;
 }
 
-/* Subroutine sceWmd_driver_7A0E484C - Address 0x00004C30 */
-s32 sceWmd_driver_7A0E484C(u8 *psp, u32 pspSize, u32 *pNewSize)
+/* Subroutine sceWmdGetWmSize - Address 0x00004C30 */
+s32 sceWmdGetWmSize(u8 *psp, u32 pspSize, u32 *pNewSize)
 {
     s32 ret;
 
@@ -2074,8 +2074,8 @@ s32 sceWmd_driver_7A0E484C(u8 *psp, u32 pspSize, u32 *pNewSize)
     return ret;
 }
 
-/* Subroutine sceWmd_driver_B7CE9041 - Address 0x00004E7C */
-s32 sceWmd_driver_B7CE9041(u8 *psp, u32 pspSize, u32 *pNewSize)
+/* Subroutine sceWmdGetWmSizeByPolling - Address 0x00004E7C */
+s32 sceWmdGetWmSizeByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
 {
     s32 ret;
 

@@ -2027,7 +2027,7 @@ void syn_cache_insert(struct syn_cache *sc, struct tcpcb *tp)
      */
     if (syn_cache_count == 0) {
         struct timeval tv;
-        sceNet_lib_4B2B3416(&tv);
+        _sce_pspnet_microtime(&tv);
         syn_hash1 = sceNetRand() ^ (u32)&sc;
         syn_hash2 = sceNetRand() ^ tv.tv_usec;
     }

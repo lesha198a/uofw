@@ -293,20 +293,20 @@ static s32 aes_decrypt_block(const struct SceNetInetAesContext *ctx, const void 
     return 0;
 }
 
-/* Subroutine sceNetInet_lib_0238B6DF - Address 0x00009398 */
-s32 sceNetInet_lib_0238B6DF(struct SceNetInetAesContext *ctx, s32 blockBits, s32 keyBits, const u8 *key)
+/* Subroutine sceNetAesScheduleKey - Address 0x00009398 */
+s32 sceNetAesScheduleKey(struct SceNetInetAesContext *ctx, s32 blockBits, s32 keyBits, const u8 *key)
 {
     return aes_set_key(ctx, blockBits, keyBits, key);
 }
 
-/* Subroutine sceNetInet_lib_D6598787 - Address 0x000093B4 */
-s32 sceNetInet_lib_D6598787(const struct SceNetInetAesContext *ctx, const void *in, void *out)
+/* Subroutine sceNetAesEncrypt - Address 0x000093B4 */
+s32 sceNetAesEncrypt(const struct SceNetInetAesContext *ctx, const void *in, void *out)
 {
     return aes_encrypt_block(ctx, in, out);
 }
 
-/* Subroutine sceNetInet_lib_D609AD36 - Address 0x000093D0 */
-s32 sceNetInet_lib_D609AD36(const struct SceNetInetAesContext *ctx, const void *in, void *out)
+/* Subroutine sceNetAesDecrypt - Address 0x000093D0 */
+s32 sceNetAesDecrypt(const struct SceNetInetAesContext *ctx, const void *in, void *out)
 {
     return aes_decrypt_block(ctx, in, out);
 }

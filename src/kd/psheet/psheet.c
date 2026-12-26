@@ -205,8 +205,8 @@ s32 sceDRMInstallEnd(void)
     return 0;
 }
 
-/* Subroutine scePsheet_3BA93CFA - Address 0x000006A8 */
-s32 scePsheet_3BA93CFA(SceDrmInstallProgress *progress)
+/* Subroutine sceDRMInstallGetProgress - Address 0x000006A8 */
+s32 sceDRMInstallGetProgress(SceDrmInstallProgress *progress)
 {
     s32 oldK1 = pspShiftK1();
     s32 ret;

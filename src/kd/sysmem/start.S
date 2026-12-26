@@ -403,15 +403,15 @@ sub_00000604:
     jr $ra
     addiu $t8, $t8, 32
 
-    .globl sceSuspendForKernel_67B59042
-sceSuspendForKernel_67B59042:
+    .globl sceKernelSuspendSetjmp
+sceKernelSuspendSetjmp:
     lui $a0, %hi(g_suspendCtx)
     addiu $a0, $a0, %lo(g_suspendCtx)
     j loc_00000000
     nop
 
-    .globl sceSuspendForKernel_B2C9640B
-sceSuspendForKernel_B2C9640B:
+    .globl sceKernelResumeLongjmp
+sceKernelResumeLongjmp:
     move $a1, $a0
     lui $a0, %hi(g_suspendCtx)
     addiu $a0, $a0, %lo(g_suspendCtx)
@@ -1833,8 +1833,8 @@ loc_000016DC:
     jr $ra
     mtic $t6, $0
 
-    .globl UtilsForKernel_66463BEC # while (*0xBD000004 & (arg0 & 5) != 0) {} (not called anywhere)
-UtilsForKernel_66463BEC:
+    .globl sceKernelDdrFlush # while (*0xBD000004 & (arg0 & 5) != 0) {} (not called anywhere)
+sceKernelDdrFlush:
     sync
     lui $v0, 0xBD00
     andi $a0, $a0, 0x5
@@ -3012,8 +3012,8 @@ loc_00002578:
     j loc_000021FC
     ori $v0, $v0, 0x104
 
-    .globl UtilsForKernel_6C6887EE
-UtilsForKernel_6C6887EE:
+    .globl sceKernelLzrc4Decode
+sceKernelLzrc4Decode:
     addiu $sp, $sp, -2832
     sw $s2, 2816($sp)
     addu $t4, $a0, $a1

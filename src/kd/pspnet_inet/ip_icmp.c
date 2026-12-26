@@ -721,7 +721,7 @@ u32 iptime(void)
     struct timeval atv;
     u32 t;
 
-    sceNet_lib_4B2B3416(&atv);
+    _sce_pspnet_microtime(&atv);
     t = ((u32)atv.tv_sec % (24 * 60 * 60)) * 1000 + (u32)atv.tv_usec / 1000;
     return htonl(t);
 }

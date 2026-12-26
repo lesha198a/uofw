@@ -282,17 +282,17 @@ static s32 npAuthHttpConnect(s32 *templateId, s32 *connectionId, char *buf, SceS
         return ret;
 
     if (sceNp_E24DA399() > 0) {
-        ret = sceHttp_87F1E666(*templateId, 0x40);
+        ret = sceHttpsEnableOptionPrivate(*templateId, 0x40);
         if (ret < 0)
             return ret;
-        ret = sceHttp_3C478044(*templateId, 1);
+        ret = sceHttpsDisableOptionPrivate(*templateId, 1);
         if (ret < 0)
             return ret;
     } else {
-        ret = sceHttp_87F1E666(*templateId, 0xE5);
+        ret = sceHttpsEnableOptionPrivate(*templateId, 0xE5);
         if (ret < 0)
             return ret;
-        ret = sceHttp_3C478044(*templateId, 0x1A);
+        ret = sceHttpsDisableOptionPrivate(*templateId, 0x1A);
         if (ret < 0)
             return ret;
     }

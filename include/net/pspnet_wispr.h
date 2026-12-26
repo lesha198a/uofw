@@ -45,6 +45,6 @@ s32 sceNetWisprStart(s32 netConfId);
 /* Aborts the running operation. */
 s32 sceNetWisprStop(void);
 /* Starts logging off. */
-s32 sceNetWispr_C856AAAC(s32 netConfId);
+s32 sceNetWisprLogoffStart(s32 netConfId);
 
 #endif /* PSPNET_WISPR_H */
