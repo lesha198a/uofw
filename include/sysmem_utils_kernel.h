@@ -7,7 +7,7 @@
 
 #include "common_header.h"
 
-int UtilsForKernel_6C6887EE(void *outBuf, int outSize, void *inBuf, void **end);
+int sceKernelLzrc4Decode(void *outBuf, int outSize, void *inBuf, void **end);
 void sceKernelDcacheInvalidateAll(void);
 int  sceKernelDcacheProbe(void *addr);
 int  sceKernelDcachePurgeRange(const void *p, u32 size);

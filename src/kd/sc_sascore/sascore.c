@@ -475,8 +475,8 @@ s32 __sceSasSetVoicePCM(SasCore *core, u32 voiceId, void *pcm, u32 samples, s32 
     return ret;
 }
 
-/* Subroutine sceSasCore_4AA9EAD6 - Address 0x00000EC0 */
-s32 sceSasCore_4AA9EAD6(SasCore *core, u32 voiceId, void *atrac3Context)
+/* Subroutine __sceSasSetVoiceATRAC3 - Address 0x00000EC0 */
+s32 __sceSasSetVoiceATRAC3(SasCore *core, u32 voiceId, void *atrac3Context)
 {
     s32 oldK1;
     s32 ret;
@@ -512,8 +512,8 @@ s32 sceSasCore_4AA9EAD6(SasCore *core, u32 voiceId, void *atrac3Context)
     return ret;
 }
 
-/* Subroutine sceSasCore_7497EA85 - Address 0x00000FC8 */
-s32 sceSasCore_7497EA85(SasCore *core, u32 voiceId, void *data, u32 size)
+/* Subroutine __sceSasConcatenateATRAC3 - Address 0x00000FC8 */
+s32 __sceSasConcatenateATRAC3(SasCore *core, u32 voiceId, void *data, u32 size)
 {
     s32 oldK1;
     s32 ret;
@@ -558,8 +558,8 @@ s32 sceSasCore_7497EA85(SasCore *core, u32 voiceId, void *data, u32 size)
     return ret;
 }
 
-/* Subroutine sceSasCore_F6107F00 - Address 0x00001118 */
-s32 sceSasCore_F6107F00(SasCore *core, u32 voiceId)
+/* Subroutine __sceSasUnsetATRAC3 - Address 0x00001118 */
+s32 __sceSasUnsetATRAC3(SasCore *core, u32 voiceId)
 {
     s32 oldK1;
     s32 ret;

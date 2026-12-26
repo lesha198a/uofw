@@ -185,8 +185,8 @@ s32 sceKernelUnlockLwMutex(SceLwMutex *mutex, s32 count)
     return SCE_ERROR_OK;
 }
 
-// Kernel_Library_3AD10D4D
-s32 Kernel_Library_3AD10D4D(SceLwMutex *mutex)
+// sceKernelQueryLwMutexLockCount
+s32 sceKernelQueryLwMutexLockCount(SceLwMutex *mutex)
 {
     if (g_thread == NULL) {
         // 0x80020064

@@ -190,11 +190,11 @@ int sceUsbbdReqSend(struct UsbdDeviceReq *req);
    sceUsbbdAccessoryUseHostPower, sceUsbbdAccessoryUnuseHostPower,
    sceUsbbdAccessoryAuthenticated, sceUsbbdAccessoryGetAuthStat. The import
    library only provides NID-named stubs, so the identifiers stay NID-style. */
-s32 sceUsbBus_driver_48CCE3C1(void);
-s32 sceUsbBus_driver_7B87815D(void);
-s32 sceUsbBus_driver_90B82F55(void *cb);
-s32 sceUsbBus_driver_FBA2072B(void);
-s32 sceUsbBus_driver_8A3EB5D2(void);
+s32 sceUsbbdAccessoryGetHostPowerStat(void);
+s32 sceUsbbdAccessoryUnuseHostPower(void);
+s32 sceUsbbdAccessoryUseHostPower(void *cb);
+s32 sceUsbbdAccessoryAuthenticated(void);
+s32 sceUsbbdAccessoryGetAuthStat(void);
 
 #endif // USBBUS_H
 

@@ -160,7 +160,7 @@ s32 sceUsbAccGetAuthStat(void)
     int intr = sceKernelCpuSuspendIntr();
 
     if (attached) {
-        ret = (sceUsbBus_driver_8A3EB5D2() == 0) ? SCE_ERROR_USB_BUS_NOT_READY : 0;
+        ret = (sceUsbbdAccessoryGetAuthStat() == 0) ? SCE_ERROR_USB_BUS_NOT_READY : 0;
     } else {
         ret = SCE_ERROR_USB_BUS_DRIVER_NOT_STARTED;
     }
@@ -183,7 +183,7 @@ s32 sceUsbAccGetInfo(u64 *arg)
     int intr = sceKernelCpuSuspendIntr();
 
     if (attached) {
-        if (sceUsbBus_driver_8A3EB5D2() != 0) {
+        if (sceUsbbdAccessoryGetAuthStat() != 0) {
             /* The original reads K1 here, masks the caller's range with
                (K1 << 11) and accepts it only while the masked value's sign
                bit is clear. It never shifts K1 itself, it only restores it. */
@@ -300,12 +300,12 @@ static int recvCtl(int arg1 __attribute__((unused)), int arg2, struct DeviceRequ
         return -1;
 
     data = g_recvReq.data;
-    if (sceUsbBus_driver_48CCE3C1() == 0) {
+    if (sceUsbbdAccessoryGetHostPowerStat() == 0) {
         data[0] = req->bRequest;
     } else {
         if ((g_type & 0xFFFF) == (g_type & req->wValue)) {
             data[0] = 0;
-            sceUsbBus_driver_FBA2072B();
+            sceUsbbdAccessoryAuthenticated();
         } else {
             data[0] = req->bRequest;
         }
@@ -375,7 +375,7 @@ static int startFunc(int size __attribute__((unused)), void *args __attribute__(
     g_recvReq.retcode = 0;
     g_recvReq.unk1c = 0;
     g_recvReq.arg = NULL;
-    sceUsbBus_driver_90B82F55(recvComplete);
+    sceUsbbdAccessoryUseHostPower(recvComplete);
     g_usbBusDriverStarted = 1;
 
     return 0;
@@ -462,7 +462,7 @@ s32 module_stop(SceSize args __attribute__((unused)), void *argp __attribute__((
  */
 static int stopFunc(int size __attribute__((unused)), void *args __attribute__((unused)))
 {
-    sceUsbBus_driver_7B87815D();
+    sceUsbbdAccessoryUnuseHostPower();
     sceKernelDeleteFpl(g_fplId);
     g_usbBusDriverStarted = 0;
 

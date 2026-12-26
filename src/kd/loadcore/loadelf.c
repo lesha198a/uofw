@@ -1387,7 +1387,7 @@ static s32 PspUncompress(u8 *modBuf, SceLoadCoreExecFileInfo *execInfo,
             if (modBuf[i] != ident[i])
                 return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
 
-        decSize = UtilsForKernel_6C6887EE(execInfo->topAddr, execInfo->decSize, modBuf + 4, NULL); //0x00005860
+        decSize = sceKernelLzrc4Decode(execInfo->topAddr, execInfo->decSize, modBuf + 4, NULL); //0x00005860
     }
 
     if ((int)decSize < SCE_ERROR_OK) { //0x00005868

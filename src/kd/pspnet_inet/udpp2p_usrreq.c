@@ -121,12 +121,12 @@ struct hmac_sha1_ctx {
 };
 
 /* pspnet.prx */
-void sceNet_lib_8D34E686(struct hmac_sha1_ctx *ctx, const u8 *key, s32 keyLen);
-#define hmac_sha1_init(ctx, key, len)   sceNet_lib_8D34E686(ctx, key, len)
-void sceNet_lib_3A0668D5(struct hmac_sha1_ctx *ctx, const u8 *data, s32 len);
-#define hmac_sha1_update(ctx, data, len)    sceNet_lib_3A0668D5(ctx, data, len)
-void sceNet_lib_4A3E75C1(u8 *digest, struct hmac_sha1_ctx *ctx);
-#define hmac_sha1_final(digest, ctx)    sceNet_lib_4A3E75C1(digest, ctx)
+void sceNetHmacSha1Init(struct hmac_sha1_ctx *ctx, const u8 *key, s32 keyLen);
+#define hmac_sha1_init(ctx, key, len)   sceNetHmacSha1Init(ctx, key, len)
+void sceNetHmacSha1Transform(struct hmac_sha1_ctx *ctx, const u8 *data, s32 len);
+#define hmac_sha1_update(ctx, data, len)    sceNetHmacSha1Transform(ctx, data, len)
+void sceNetHmacSha1Final(u8 *digest, struct hmac_sha1_ctx *ctx);
+#define hmac_sha1_final(digest, ctx)    sceNetHmacSha1Final(digest, ctx)
 
 /* udp_usrreq.c: UDPP2P datagrams are summed if UDP's are. */
 extern s32 udpcksum;

@@ -103,7 +103,7 @@
 /*
  * This is NetBSD 1.5's sys/net/if.c as Sony ships it in pspnet_inet.prx 6.60. Sony's changes:
  * - The interfaces and most of the file live in pspnet.prx. The functions here read the interface lists with
- *   sceNet_lib_C2EC2EEA(); the null output routine of a dead interface is sceNet_lib_8C55B410().
+ *   _sce_pspnet_get_if_core_variables(); the null output routine of a dead interface is _sce_pspnet_if_nulloutput().
  * - What pspnet.prx needs from the protocols (routing messages, purging addresses and routes, protocol ioctls) is
  *   split into small functions, registered by ifinit() and removed by ifterm(). link_rtrequest() is one of them.
  */
@@ -147,7 +147,7 @@ struct ifaddr *ifa_ifwithnet(struct sockaddr *addr)
     struct ifaddr **ifnet_addrs;
     struct ifnet_head ifnet;
 
-    sceNet_lib_C2EC2EEA(&if_index, &ifindex2ifnet, &ifnet_addrs, &ifnet);
+    _sce_pspnet_get_if_core_variables(&if_index, &ifindex2ifnet, &ifnet_addrs, &ifnet);
     if (af == AF_LINK) {
         sdl = (struct sockaddr_dl *)addr;
         if (sdl->sdl_index && sdl->sdl_index <= if_index && ifindex2ifnet[sdl->sdl_index]->if_output != if_nulloutput)
@@ -249,7 +249,7 @@ struct ifaddr *ifa_ifwithaddr(struct sockaddr *addr)
     struct ifaddr *ifa;
     struct ifnet_head ifnet;
 
-    sceNet_lib_C2EC2EEA(NULL, NULL, NULL, &ifnet);
+    _sce_pspnet_get_if_core_variables(NULL, NULL, NULL, &ifnet);
     for (ifp = TAILQ_FIRST(&ifnet); ifp != NULL; ifp = TAILQ_NEXT(ifp, if_list)) {
         if (ifp->if_output == if_nulloutput)
             continue;
@@ -278,7 +278,7 @@ struct ifaddr *ifa_ifwithdstaddr(struct sockaddr *addr)
     struct ifaddr *ifa;
     struct ifnet_head ifnet;
 
-    sceNet_lib_C2EC2EEA(NULL, NULL, NULL, &ifnet);
+    _sce_pspnet_get_if_core_variables(NULL, NULL, NULL, &ifnet);
     for (ifp = TAILQ_FIRST(&ifnet); ifp != NULL; ifp = TAILQ_NEXT(ifp, if_list)) {
         if (ifp->if_output == if_nulloutput)
             continue;
@@ -429,7 +429,7 @@ s32 ifinit(void)
 /* Subroutine ifterm - Address 0x0000A08C */
 void ifterm(void)
 {
-    sceNet_lib_4C8FD452();
+    _sce_pspnet_stop_of_inet_module_in_if_core();
 }
 
 /*
@@ -452,7 +452,7 @@ void link_rtrequest(s32 cmd, struct rtentry *rt, struct sockaddr *sa)
         rt->rt_ifa = ifa;
         IFAREF(ifa);
         /* pspnet.prx stores its function which calls this one, instead of this one */
-        if (ifa->ifa_rtrequest && ifa->ifa_rtrequest != sceNet_lib_EB6DE71A)
+        if (ifa->ifa_rtrequest && ifa->ifa_rtrequest != _sce_pspnet_link_rtrequest)
             ifa->ifa_rtrequest(cmd, rt, sa);
     }
 }

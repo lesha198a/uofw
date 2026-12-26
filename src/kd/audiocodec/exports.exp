@@ -11,7 +11,7 @@ PSP_EXPORT_END
 PSP_EXPORT_START(sceAudiocodec, 0x0011, 0x4001)
 PSP_EXPORT_FUNC_HASH(sceAudiocodecReleaseEDRAM)
 PSP_EXPORT_FUNC_HASH(sceAudiocodecGetEDRAM)
-PSP_EXPORT_FUNC_NID(sceAudiocodec_3DD7EE1A, 0x3DD7EE1A)
+PSP_EXPORT_FUNC_NID(sceAudiocodecInitMonoOut, 0x3DD7EE1A)
 PSP_EXPORT_FUNC_HASH(sceAudiocodecAlcExtendParameter)
 PSP_EXPORT_FUNC_HASH(sceAudiocodecInit)
 PSP_EXPORT_FUNC_HASH(sceAudiocodecDecode)

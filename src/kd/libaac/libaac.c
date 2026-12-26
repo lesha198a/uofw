@@ -379,10 +379,10 @@ s32 sceAacInit(SceAacInitArg *arg)
     return id;
 }
 
-// sceAac_E955E83A
-s32 sceAac_E955E83A(s32 *sampleRate)
+// sceAacLowLevelInit
+s32 sceAacLowLevelInit(s32 *sampleRate)
 {
-    dbg_printf("sceAac_E955E83A(sampleRate=%p)\n", sampleRate);
+    dbg_printf("sceAacLowLevelInit(sampleRate=%p)\n", sampleRate);
 
     s32 intr;
     s32 i;
@@ -557,10 +557,10 @@ s32 sceAacDecode(s32 id, void** src)
     return p->info.decSize;
 }
 
-// sceAac_FA01FCB6
-s32 sceAac_FA01FCB6(s32 id, void *arg1, s32 *arg2, void *arg3, s32 *arg4)
+// sceAacLowLevelDecode
+s32 sceAacLowLevelDecode(s32 id, void *arg1, s32 *arg2, void *arg3, s32 *arg4)
 {
-    dbg_printf("sceAac_FA01FCB6(id=%d, arg1=%p, arg2=%p, arg3=%p, arg4=%p)\n", id, arg1, arg2, arg3, arg4);
+    dbg_printf("sceAacLowLevelDecode(id=%d, arg1=%p, arg2=%p, arg3=%p, arg4=%p)\n", id, arg1, arg2, arg3, arg4);
 
     SceAacId *p;
 

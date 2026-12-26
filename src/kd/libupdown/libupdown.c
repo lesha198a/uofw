@@ -1595,8 +1595,8 @@ static u32 updateDlGetSeed(void)
     return sceKernelGetSystemTimeLow();
 }
 
-/* Subroutine sceLibUpdateDL_88FF3935 - Address 0x00002CCC */
-s32 sceLibUpdateDL_88FF3935(u8 dest)
+/* Subroutine sceUpdateDownloadSetDestCode - Address 0x00002CCC */
+s32 sceUpdateDownloadSetDestCode(u8 dest)
 {
     updateDlSetDest(dest);
     return 0;
@@ -1608,8 +1608,8 @@ s32 sceUpdateDownloadSetServerRegion(u8 region, s32 arg1)
     return updateDlSetRegion(region, arg1);
 }
 
-/* Subroutine sceLibUpdateDL_F7E66CB4 - Address 0x00002D08 */
-s32 sceLibUpdateDL_F7E66CB4(const char *url)
+/* Subroutine sceUpdateDownloadSetUrl - Address 0x00002D08 */
+s32 sceUpdateDownloadSetUrl(const char *url)
 {
     return updateDlSetListUrl(url);
 }
@@ -1621,15 +1621,15 @@ s32 sceUpdateDownloadSetVersion(u32 version)
     return 0;
 }
 
-/* Subroutine sceLibUpdateDL_36D8F34B - Address 0x00002D44 */
-s32 sceLibUpdateDL_36D8F34B(s32 ignore)
+/* Subroutine sceUpdateDownloadSetUpdateMode - Address 0x00002D44 */
+s32 sceUpdateDownloadSetUpdateMode(s32 ignore)
 {
     updateDlSetIgnoreCompat(ignore);
     return 0;
 }
 
-/* Subroutine sceLibUpdateDL_34243B86 - Address 0x00002D64 */
-s32 sceLibUpdateDL_34243B86(const char *version)
+/* Subroutine sceUpdateDownloadSetSystemSoftwareVersion - Address 0x00002D64 */
+s32 sceUpdateDownloadSetSystemSoftwareVersion(const char *version)
 {
     updateDlSetSystemVersion(version);
     return 0;

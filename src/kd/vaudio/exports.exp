@@ -16,7 +16,7 @@ PSP_EXPORT_FUNC_HASH(sceVaudioChReserveBuffering)
 PSP_EXPORT_FUNC_HASH(sceVaudioSetEffectType)
 PSP_EXPORT_FUNC_HASH(sceVaudioChRelease)
 PSP_EXPORT_FUNC_HASH(sceVaudioOutputBlocking)
-PSP_EXPORT_FUNC_NID(sceVaudio_driver_A3B71098, 0xA3B71098)
+PSP_EXPORT_FUNC_NID(sceVaudioSetEffectTypeInternal, 0xA3B71098)
 PSP_EXPORT_FUNC_HASH(sceVaudioSetAlcMode)
 PSP_EXPORT_FUNC_NID(sceVaudio_driver_DCC18F25, 0xDCC18F25)
 PSP_EXPORT_END

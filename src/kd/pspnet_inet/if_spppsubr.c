@@ -340,8 +340,8 @@ void sppp_input(struct ifnet *ifp, struct mbuf *m)
         return;
     case PPP_IP:
         if (sp->state[IDX_IPCP] == STATE_OPENED) {
-            sceNet_lib_7C3B86C5(NETISR_IP);
-            inq = sceNetInet_lib_D7928A6D();
+            _sce_pspnet_schednetintr(NETISR_IP);
+            inq = _sce_pspnet_inet_ipintrq();
         }
         break;
     }
@@ -2257,13 +2257,14 @@ s32 sppp_isempty(struct ifnet *ifp)
 /* Subroutine sppp_register - Address 0x0002C8A8 */
 s32 sppp_register(void)
 {
-    return sceNet_lib_B51452D2(sppp_attach, sppp_detach, sppp_output, sppp_input, sppp_ioctl, sppp_dequeue);
+    return _sce_pspnet_start_of_inet_module_in_if_ppp(sppp_attach, sppp_detach, sppp_output, sppp_input, sppp_ioctl,
+        sppp_dequeue);
 }
 
 /* Subroutine sppp_unregister - Address 0x0002C8F0 */
 void sppp_unregister(void)
 {
-    sceNet_lib_F6FE6D8E();
+    _sce_pspnet_stop_of_inet_module_in_if_ppp();
 }
 
 /*

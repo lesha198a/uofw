@@ -168,7 +168,7 @@ s32 ether_set_input_hook(ether_input_hook_t hook);
 s32 ether_clear_input_hook(void);
 s32 ether_init(void);
 void ether_term(void);
-struct ifqueue *sceNetInet_lib_D7928A6D(void);
+struct ifqueue *_sce_pspnet_inet_ipintrq(void);
 
 /*
  * Ethernet multicast address structure.  There is one of these for each

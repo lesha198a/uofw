@@ -19,7 +19,7 @@ struct msghdr;
 struct timeval;
 struct pollfd;
 
-/** A route, as listed by sceNetInet_lib_3D905F34(). */
+/** A route, as listed by sceNetConfigGetRouteInfo(). */
 typedef struct SceNetInetRouteEntry {
     struct SceNetInetRouteEntry *next;
     u32 flags; /* RTF_* */
@@ -29,7 +29,7 @@ typedef struct SceNetInetRouteEntry {
     char ifname[16];
 } SceNetInetRouteEntry;
 
-/** An ARP table entry, as listed by sceNetInet_lib_824CBC6D(). */
+/** An ARP table entry, as listed by sceNetConfigGetArpInfo(). */
 typedef struct SceNetInetArpEntry {
     struct SceNetInetArpEntry *next;
     u32 unk4;
@@ -128,41 +128,41 @@ s32 sceNetInetGetUdpcbstat(s32 *buflen, SceNetInetUdpcbstat *buf);
 /* sceNetInet_lib (unknown names) */
 
 /** Replaces the addresses of an interface. NULL pointers are left out. */
-s32 sceNetInet_lib_4F68DB0E(const char *ifname, const struct in_addr *addr, const struct in_addr *broadaddr,
+s32 sceNetConfigSetIfaddr(const char *ifname, const struct in_addr *addr, const struct in_addr *broadaddr,
     const struct in_addr *netmask);
 /** Deletes an address of an interface. @return 0 too if there was none. */
-s32 sceNetInet_lib_6A046357(const char *ifname);
+s32 sceNetConfigDelIfaddr(const char *ifname);
 /** Gets the addresses of an interface. */
-s32 sceNetInet_lib_5155EC8A(const char *ifname, struct in_addr *addr, struct in_addr *broadaddr,
+s32 sceNetConfigGetIfaddr(const char *ifname, struct in_addr *addr, struct in_addr *broadaddr,
     struct in_addr *netmask);
 /** Deletes the routes through a gateway of an interface. */
-s32 sceNetInet_lib_E6F67D14(const char *ifname);
-/** The same as sceNetInet_lib_E6F67D14(), with another error code. */
-s32 sceNetInet_lib_DE9E5174(const char *ifname);
+s32 sceNetConfigFlushRoute(const char *ifname);
+/** The same as sceNetConfigFlushRoute(), with another error code. */
+s32 sceNetConfigFlushArp(const char *ifname);
 /** Gets the routes. buf may be NULL to get the needed length. */
-s32 sceNetInet_lib_3D905F34(s32 *buflen, SceNetInetRouteEntry *buf);
+s32 sceNetConfigGetRouteInfo(s32 *buflen, SceNetInetRouteEntry *buf);
 /** Adds a static ARP entry. */
-s32 sceNetInet_lib_59561561(const u8 *mac, const struct in_addr *ip);
+s32 sceNetConfigAddArp(const u8 *mac, const struct in_addr *ip);
 /** Deletes an ARP entry. */
-s32 sceNetInet_lib_DC38FEE9(const u8 *mac, const struct in_addr *ip);
+s32 sceNetConfigDelArp(const u8 *mac, const struct in_addr *ip);
 /** Gets the ARP table. buf may be NULL. @return The length of the entries, or an error code. */
-s32 sceNetInet_lib_824CBC6D(s32 buflen, SceNetInetArpEntry *buf);
+s32 sceNetConfigGetArpInfo(s32 buflen, SceNetInetArpEntry *buf);
 /** Adds a route. */
-s32 sceNetInet_lib_4459EAAF(const struct in_addr *dst, const struct in_addr *gateway, const struct in_addr *netmask);
+s32 sceNetConfigAddRoute(const struct in_addr *dst, const struct in_addr *gateway, const struct in_addr *netmask);
 /** Deletes a route. */
-s32 sceNetInet_lib_EB7A7E4F(const struct in_addr *dst, const struct in_addr *gateway, const struct in_addr *netmask);
+s32 sceNetConfigDelRoute(const struct in_addr *dst, const struct in_addr *gateway, const struct in_addr *netmask);
 /** Adds the route of the multicast addresses. */
-s32 sceNetInet_lib_A94A75E7(const struct in_addr *gateway);
+s32 sceNetConfigAddMRoute(const struct in_addr *gateway);
 /** Deletes the route of the multicast addresses. */
-s32 sceNetInet_lib_FDE938A7(const struct in_addr *gateway);
+s32 sceNetConfigDelMRoute(const struct in_addr *gateway);
 /** Replaces the default route. */
-s32 sceNetInet_lib_7776A492(const struct in_addr *gateway);
+s32 sceNetConfigSetDefaultRoute(const struct in_addr *gateway);
 /** Deletes the default route. */
-s32 sceNetInet_lib_3FDDB0BA(void);
+s32 sceNetConfigDelDefaultRoute(void);
 /** Gets the gateway of the default route. */
-s32 sceNetInet_lib_8FE19FC4(struct in_addr *gateway);
+s32 sceNetConfigGetDefaultRoute(struct in_addr *gateway);
 /** Sets the addresses of the two DNS servers. Either pointer may be NULL. */
-s32 sceNetInet_lib_AAF4895A(const u32 *primary, const u32 *secondary);
+s32 sceNetConfigSetDNS(const u32 *primary, const u32 *secondary);
 /** An expanded AES key. */
 struct SceNetInetAesContext;
 
@@ -171,23 +171,23 @@ struct SceNetInetAesContext;
  *
  * @return 0 on success, SCE_ERROR_INVALID_POINTER or SCE_ERROR_INVALID_VALUE otherwise.
  */
-s32 sceNetInet_lib_0238B6DF(struct SceNetInetAesContext *ctx, s32 blockBits, s32 keyBits, const u8 *key);
+s32 sceNetAesScheduleKey(struct SceNetInetAesContext *ctx, s32 blockBits, s32 keyBits, const u8 *key);
 /** Encrypts one block. in and out are aligned to 4 bytes and may be the same. */
-s32 sceNetInet_lib_D6598787(const struct SceNetInetAesContext *ctx, const void *in, void *out);
-/** Decrypts one block, like sceNetInet_lib_D6598787(). Wrong results for blocks of 192 bits. */
-s32 sceNetInet_lib_D609AD36(const struct SceNetInetAesContext *ctx, const void *in, void *out);
+s32 sceNetAesEncrypt(const struct SceNetInetAesContext *ctx, const void *in, void *out);
+/** Decrypts one block, like sceNetAesEncrypt(). Wrong results for blocks of 192 bits. */
+s32 sceNetAesDecrypt(const struct SceNetInetAesContext *ctx, const void *in, void *out);
 /** inet_ntoa() into a static buffer. */
-char *sceNetInet_lib_2595064C(u32 addr);
-/** The same as sceNetInet_lib_59561561(), for user mode. */
-s32 sceNetInet_CCC18C45(const u8 *mac, const struct in_addr *ip);
-/** The same as sceNetInet_lib_DC38FEE9(), for user mode. */
-s32 sceNetInet_2D5868C0(const u8 *mac, const struct in_addr *ip);
-/** The same as sceNetInet_lib_824CBC6D(), for user mode. */
-s32 sceNetInet_1D023504(s32 buflen, SceNetInetArpEntry *buf);
+char *sceNetInetInetNtoa(u32 addr);
+/** The same as sceNetConfigAddArp(), for user mode. */
+s32 sceNetInetAddArp(const u8 *mac, const struct in_addr *ip);
+/** The same as sceNetConfigDelArp(), for user mode. */
+s32 sceNetInetDelArp(const u8 *mac, const struct in_addr *ip);
+/** The same as sceNetConfigGetArpInfo(), for user mode. */
+s32 sceNetInetGetArpInfo(s32 buflen, SceNetInetArpEntry *buf);
 /** ioctl() on a socket. */
-s32 sceNetInet_lib_AEE60F84(s32 s, u32 com, void *arg);
+s32 _sce_pspnet_ioctl_wait(s32 s, u32 com, void *arg);
 /** sysctl(), only of the CTL_NET names. */
-s32 sceNetInet_lib_B3FF98EB(const s32 *name, u32 namelen, void *oldp, u32 *oldlenp, void *newp, u32 newlen);
+s32 _sce_pspnet_sysctl(const s32 *name, u32 namelen, void *oldp, u32 *oldlenp, void *newp, u32 newlen);
 
 
 /**
@@ -195,6 +195,6 @@ s32 sceNetInet_lib_B3FF98EB(const s32 *name, u32 namelen, void *oldp, u32 *oldle
  *
  * @return Always 0.
  */
-s32 sceNetInet_lib_AC9D90A5(u32 *primary, u32 *secondary);
+s32 sceNetConfigGetDNS(u32 *primary, u32 *secondary);
 
 #endif /* PSPNET_INET_H */

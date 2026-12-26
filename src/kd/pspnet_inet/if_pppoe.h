@@ -100,7 +100,7 @@ struct pppoeerrorreq {
 #define PPPOEGETERROR           _IOWR('i', 116, struct pppoeerrorreq)
 
 /* Exports of sceNetInet_lib. */
-s32 sceNetInet_lib_7CB1D9E3(const char *ifname);
-s32 sceNetInet_lib_4C13BE10(void);
+s32 _sce_pspnet_pppoe_init(const char *ifname);
+s32 _sce_pspnet_pppoe_term(void);
 
 #endif /* INET_IF_PPPOE_H */

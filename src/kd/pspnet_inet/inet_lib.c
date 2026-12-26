@@ -41,7 +41,7 @@
 /* A sockaddr in a routing message is followed by the next one at the next multiple of 4. */
 #define SA_SIZE(sa)     ((sa)->sa_len ? (((sa)->sa_len - 1) | 3) + 1 : 4)
 
-/* Flags of a route which sceNetInet_lib_3D905F34() reports. */
+/* Flags of a route which sceNetConfigGetRouteInfo() reports. */
 #define ROUTE_FLAGS     (RTF_UP | RTF_GATEWAY | RTF_HOST | RTF_DYNAMIC | RTF_MODIFIED | RTF_STATIC)
 
 /* Threads are only stopped when at least this much stack is left. */
@@ -76,14 +76,14 @@ static inline void put_addr(struct in_addr *addr, u32 value)
     p[3] = value >> 24;
 }
 
-/* Subroutine sceNetInet_lib_4F68DB0E - Address 0x00000DAC */
-s32 sceNetInet_lib_4F68DB0E(const char *ifname, const struct in_addr *addr, const struct in_addr *broadaddr,
+/* Subroutine sceNetConfigSetIfaddr - Address 0x00000DAC */
+s32 sceNetConfigSetIfaddr(const char *ifname, const struct in_addr *addr, const struct in_addr *broadaddr,
     const struct in_addr *netmask)
 {
     struct in_aliasreq req;
     s32 s, err;
 
-    sceNetInet_lib_6A046357(ifname);
+    sceNetConfigDelIfaddr(ifname);
     s = sys_socket(AF_INET, SOCK_DGRAM, 0);
     if (s < 0)
         return SCE_NET_INET_ERROR_SOCKET;
@@ -104,14 +104,14 @@ s32 sceNetInet_lib_4F68DB0E(const char *ifname, const struct in_addr *addr, cons
         req.ifra_broadaddr.sin_addr = *broadaddr;
     }
     err = 0;
-    if (sceNetInet_lib_AEE60F84(s, SIOCAIFADDR, &req) < 0)
+    if (_sce_pspnet_ioctl_wait(s, SIOCAIFADDR, &req) < 0)
         err = SCE_NET_INET_ERROR_SET_ADDRESS;
     sys_close(s);
     return err;
 }
 
-/* Subroutine sceNetInet_lib_6A046357 - Address 0x00000EEC */
-s32 sceNetInet_lib_6A046357(const char *ifname)
+/* Subroutine sceNetConfigDelIfaddr - Address 0x00000EEC */
+s32 sceNetConfigDelIfaddr(const char *ifname)
 {
     struct ifreq req;
     s32 s, err;
@@ -121,7 +121,7 @@ s32 sceNetInet_lib_6A046357(const char *ifname)
         return SCE_NET_INET_ERROR_SOCKET;
     sceKernelMemset(&req, 0, sizeof(req));
     sceNetStrncpy(req.ifr_name, ifname, IFNAMSIZ);
-    err = sceNetInet_lib_AEE60F84(s, SIOCDIFADDR, &req);
+    err = _sce_pspnet_ioctl_wait(s, SIOCDIFADDR, &req);
     if (err < 0) {
         /* It is no error if there is nothing to delete. */
         err = 0;
@@ -132,8 +132,8 @@ s32 sceNetInet_lib_6A046357(const char *ifname)
     return err;
 }
 
-/* Subroutine sceNetInet_lib_5155EC8A - Address 0x00000FA4 */
-s32 sceNetInet_lib_5155EC8A(const char *ifname, struct in_addr *addr, struct in_addr *broadaddr,
+/* Subroutine sceNetConfigGetIfaddr - Address 0x00000FA4 */
+s32 sceNetConfigGetIfaddr(const char *ifname, struct in_addr *addr, struct in_addr *broadaddr,
     struct in_addr *netmask)
 {
     s32 err;
@@ -151,8 +151,8 @@ s32 sceNetInet_lib_5155EC8A(const char *ifname, struct in_addr *addr, struct in_
     return err;
 }
 
-/* Subroutine sceNetInet_lib_E6F67D14 - Address 0x00001088 */
-s32 sceNetInet_lib_E6F67D14(const char *ifname)
+/* Subroutine sceNetConfigFlushRoute - Address 0x00001088 */
+s32 sceNetConfigFlushRoute(const char *ifname)
 {
     u8 *dump = NULL;
     u32 len;
@@ -191,8 +191,8 @@ s32 sceNetInet_lib_E6F67D14(const char *ifname)
     return err;
 }
 
-/* Subroutine sceNetInet_lib_3D905F34 - Address 0x00001200 */
-s32 sceNetInet_lib_3D905F34(s32 *buflen, SceNetInetRouteEntry *buf)
+/* Subroutine sceNetConfigGetRouteInfo - Address 0x00001200 */
+s32 sceNetConfigGetRouteInfo(s32 *buflen, SceNetInetRouteEntry *buf)
 {
     u8 *dump = NULL;
     u32 len;
@@ -249,8 +249,8 @@ s32 sceNetInet_lib_3D905F34(s32 *buflen, SceNetInetRouteEntry *buf)
     return err;
 }
 
-/* Subroutine sceNetInet_lib_59561561 - Address 0x00001474 */
-s32 sceNetInet_lib_59561561(const u8 *mac, const struct in_addr *ip)
+/* Subroutine sceNetConfigAddArp - Address 0x00001474 */
+s32 sceNetConfigAddArp(const u8 *mac, const struct in_addr *ip)
 {
     struct rt_msg msg;
     struct sockaddr_in sin;
@@ -297,8 +297,8 @@ out:
     return err;
 }
 
-/* Subroutine sceNetInet_lib_DC38FEE9 - Address 0x00001678 */
-s32 sceNetInet_lib_DC38FEE9(const u8 *mac __attribute__((unused)), const struct in_addr *ip)
+/* Subroutine sceNetConfigDelArp - Address 0x00001678 */
+s32 sceNetConfigDelArp(const u8 *mac __attribute__((unused)), const struct in_addr *ip)
 {
     struct rt_msg msg;
     struct sockaddr_in sin;
@@ -337,9 +337,9 @@ out:
     return err;
 }
 
-/* The same as sceNetInet_lib_E6F67D14() apart from the error code. */
-/* Subroutine sceNetInet_lib_DE9E5174 - Address 0x00001810 */
-s32 sceNetInet_lib_DE9E5174(const char *ifname)
+/* The same as sceNetConfigFlushRoute() apart from the error code. */
+/* Subroutine sceNetConfigFlushArp - Address 0x00001810 */
+s32 sceNetConfigFlushArp(const char *ifname)
 {
     u8 *dump = NULL;
     u32 len;
@@ -378,8 +378,8 @@ s32 sceNetInet_lib_DE9E5174(const char *ifname)
     return err;
 }
 
-/* Subroutine sceNetInet_lib_824CBC6D - Address 0x00001988 */
-s32 sceNetInet_lib_824CBC6D(s32 buflen, SceNetInetArpEntry *buf)
+/* Subroutine sceNetConfigGetArpInfo - Address 0x00001988 */
+s32 sceNetConfigGetArpInfo(s32 buflen, SceNetInetArpEntry *buf)
 {
     u8 *dump = NULL;
     u32 len;
@@ -403,7 +403,7 @@ s32 sceNetInet_lib_824CBC6D(s32 buflen, SceNetInetArpEntry *buf)
         sdl = (struct sockaddr_dl *)((u8 *)sin + SA_SIZE((struct sockaddr *)sin));
         if (sdl->sdl_family != AF_LINK || sdl->sdl_type != IFT_ETHER)
             continue;
-        ifp = sceNet_lib_45945E8D(sdl->sdl_index);
+        ifp = _sce_pspnet_ifplookup_index(sdl->sdl_index);
         if (ifp == NULL)
             continue;
         if (buf != NULL) {
@@ -430,8 +430,8 @@ s32 sceNetInet_lib_824CBC6D(s32 buflen, SceNetInetArpEntry *buf)
 }
 
 /* route add */
-/* Subroutine sceNetInet_lib_4459EAAF - Address 0x00001B68 */
-s32 sceNetInet_lib_4459EAAF(const struct in_addr *dst, const struct in_addr *gateway, const struct in_addr *netmask)
+/* Subroutine sceNetConfigAddRoute - Address 0x00001B68 */
+s32 sceNetConfigAddRoute(const struct in_addr *dst, const struct in_addr *gateway, const struct in_addr *netmask)
 {
     struct sockaddr_in sin_dst, sin_gateway, sin_netmask;
 
@@ -452,8 +452,8 @@ s32 sceNetInet_lib_4459EAAF(const struct in_addr *dst, const struct in_addr *gat
 }
 
 /* route add, for the multicast addresses */
-/* Subroutine sceNetInet_lib_A94A75E7 - Address 0x00001C44 */
-s32 sceNetInet_lib_A94A75E7(const struct in_addr *gateway)
+/* Subroutine sceNetConfigAddMRoute - Address 0x00001C44 */
+s32 sceNetConfigAddMRoute(const struct in_addr *gateway)
 {
     struct sockaddr_in sin_dst, sin_gateway, sin_netmask;
 
@@ -474,8 +474,8 @@ s32 sceNetInet_lib_A94A75E7(const struct in_addr *gateway)
 }
 
 /* route delete */
-/* Subroutine sceNetInet_lib_EB7A7E4F - Address 0x00001D08 */
-s32 sceNetInet_lib_EB7A7E4F(const struct in_addr *dst, const struct in_addr *gateway, const struct in_addr *netmask)
+/* Subroutine sceNetConfigDelRoute - Address 0x00001D08 */
+s32 sceNetConfigDelRoute(const struct in_addr *dst, const struct in_addr *gateway, const struct in_addr *netmask)
 {
     struct sockaddr_in sin_dst, sin_gateway, sin_netmask;
 
@@ -496,8 +496,8 @@ s32 sceNetInet_lib_EB7A7E4F(const struct in_addr *dst, const struct in_addr *gat
 }
 
 /* route delete, for the multicast addresses */
-/* Subroutine sceNetInet_lib_FDE938A7 - Address 0x00001DE4 */
-s32 sceNetInet_lib_FDE938A7(const struct in_addr *gateway)
+/* Subroutine sceNetConfigDelMRoute - Address 0x00001DE4 */
+s32 sceNetConfigDelMRoute(const struct in_addr *gateway)
 {
     struct sockaddr_in sin_dst, sin_gateway, sin_netmask;
 
@@ -518,8 +518,8 @@ s32 sceNetInet_lib_FDE938A7(const struct in_addr *gateway)
 }
 
 /* Replaces the default route. */
-/* Subroutine sceNetInet_lib_7776A492 - Address 0x00001EA8 */
-s32 sceNetInet_lib_7776A492(const struct in_addr *gateway)
+/* Subroutine sceNetConfigSetDefaultRoute - Address 0x00001EA8 */
+s32 sceNetConfigSetDefaultRoute(const struct in_addr *gateway)
 {
     struct sockaddr_in sin_old_dst, sin_old_netmask;
     struct sockaddr_in sin_dst, sin_gateway, sin_netmask;
@@ -549,8 +549,8 @@ s32 sceNetInet_lib_7776A492(const struct in_addr *gateway)
 }
 
 /* Deletes the default route. */
-/* Subroutine sceNetInet_lib_3FDDB0BA - Address 0x00001FD8 */
-s32 sceNetInet_lib_3FDDB0BA(void)
+/* Subroutine sceNetConfigDelDefaultRoute - Address 0x00001FD8 */
+s32 sceNetConfigDelDefaultRoute(void)
 {
     struct sockaddr_in sin_dst, sin_netmask;
 
@@ -565,14 +565,14 @@ s32 sceNetInet_lib_3FDDB0BA(void)
 }
 
 /* Gets the gateway of the default route, which is expected to be the first route. */
-/* Subroutine sceNetInet_lib_8FE19FC4 - Address 0x00002048 */
-s32 sceNetInet_lib_8FE19FC4(struct in_addr *gateway)
+/* Subroutine sceNetConfigGetDefaultRoute - Address 0x00002048 */
+s32 sceNetConfigGetDefaultRoute(struct in_addr *gateway)
 {
     SceNetInetRouteEntry entry;
     s32 len = sizeof(entry);
     s32 err;
 
-    err = sceNetInet_lib_3D905F34(&len, &entry);
+    err = sceNetConfigGetRouteInfo(&len, &entry);
     if (err >= 0) {
         if (entry.dst == 0)
             put_addr(gateway, entry.gateway);
@@ -650,7 +650,7 @@ static s32 rt_dump(u8 **bufp, u32 *lenp)
         mib[3] = AF_INET;
         mib[4] = NET_RT_DUMP;
         mib[5] = 0;
-        if (sceNetInet_lib_B3FF98EB(mib, 6, NULL, &len, NULL, 0) < 0)
+        if (_sce_pspnet_sysctl(mib, 6, NULL, &len, NULL, 0) < 0)
             return SCE_NET_INET_ERROR_DUMP_ROUTES;
         if (len == 0) {
             *lenp = 0;
@@ -660,7 +660,7 @@ static s32 rt_dump(u8 **bufp, u32 *lenp)
         if (buf == NULL)
             return SCE_NET_INET_ERROR_NO_MEMORY;
         sceKernelMemset(buf, 0, len);
-        if (sceNetInet_lib_B3FF98EB(mib, 6, buf, &len, NULL, 0) >= 0)
+        if (_sce_pspnet_sysctl(mib, 6, buf, &len, NULL, 0) >= 0)
             break;
         /* The table has grown in the meantime. */
         if (sceNetInetGetErrno() != ENOSPC) {
@@ -737,8 +737,8 @@ static s32 rt_transaction(s32 s, struct rt_msg *msg, s32 type, struct sockaddr *
     return err;
 }
 
-/* Subroutine sceNetInet_lib_AC9D90A5 - Address 0x000025DC */
-s32 sceNetInet_lib_AC9D90A5(u32 *primary, u32 *secondary)
+/* Subroutine sceNetConfigGetDNS - Address 0x000025DC */
+s32 sceNetConfigGetDNS(u32 *primary, u32 *secondary)
 {
     if (primary != NULL)
         sceKernelMemcpy(primary, &g_DnsPrimary, sizeof(*primary));
@@ -747,8 +747,8 @@ s32 sceNetInet_lib_AC9D90A5(u32 *primary, u32 *secondary)
     return 0;
 }
 
-/* Subroutine sceNetInet_lib_AAF4895A - Address 0x00002630 */
-s32 sceNetInet_lib_AAF4895A(const u32 *primary, const u32 *secondary)
+/* Subroutine sceNetConfigSetDNS - Address 0x00002630 */
+s32 sceNetConfigSetDNS(const u32 *primary, const u32 *secondary)
 {
     if (primary != NULL)
         sceKernelMemcpy(&g_DnsPrimary, primary, sizeof(*primary));
@@ -835,13 +835,13 @@ s32 sceNetInetGetUdpcbstat(s32 *buflen, SceNetInetUdpcbstat *buf)
 /* Subroutine so_hooks_register - Address 0x0000293C */
 s32 so_hooks_register(void)
 {
-    return sceNet_lib_E155112D(so_check_abort, so_abort);
+    return _sce_pspnet_start_of_inet_module_in_sched(so_check_abort, so_abort);
 }
 
 /* Subroutine so_hooks_unregister - Address 0x00002964 */
 void so_hooks_unregister(void)
 {
-    sceNet_lib_41621EB0();
+    _sce_pspnet_stop_of_inet_module_in_sched();
 }
 
 /* Run by pspnet.prx for a thread: marks it if one of its sockets was aborted while it did not sleep. */

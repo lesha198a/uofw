@@ -70,8 +70,8 @@ s32 sceNetWisprStop(void)
     return wisprAbort();
 }
 
-/* Subroutine sceNetWispr_C856AAAC - Address 0x000000F4 */
-s32 sceNetWispr_C856AAAC(s32 netConfId)
+/* Subroutine sceNetWisprLogoffStart - Address 0x000000F4 */
+s32 sceNetWisprLogoffStart(s32 netConfId)
 {
     if (g_wisprInit == 0)
         return SCE_NET_WISPR_ERROR_NOT_INITIALIZED;

@@ -50,7 +50,7 @@ int sceKernelVolatileMemUnlock(int unk);
 
 s32 sceKernelPowerRebootStart(s32);
 
-int sceSuspendForKernel_67B59042(int arg0);
-int sceSuspendForKernel_B2C9640B(int arg0);
+int sceKernelSuspendSetjmp(int arg0);
+int sceKernelResumeLongjmp(int arg0);
 
 #endif /* SYSMEM_SUSPEND_KERNEL_H */

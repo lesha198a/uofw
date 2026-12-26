@@ -591,7 +591,7 @@ static s32 resolverResolve(SceNetResolverCtx *ctx, s32 type, char *name, SceSize
     s32 ret;
     s32 intr;
 
-    ret = sceNetInet_lib_AC9D90A5(&servers[0], &servers[1]);
+    ret = sceNetConfigGetDNS(&servers[0], &servers[1]);
     if (ret < 0)
         goto end;
     if (servers[0] == 0xFFFFFFFF || servers[0] == 0) {

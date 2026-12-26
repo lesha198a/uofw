@@ -61,7 +61,7 @@ s32 sceNetLook_ctype_table(s32 c);
 u32 sceNetGetSystemClockSec(void);
 
 /** Frees an interface address (ifafree() of NetBSD). */
-void sceNet_lib_EDCC871E(void *ifa);
+void _sce_pspnet_ifafree(void *ifa);
 
 /**
  * Takes the lock of the network libraries, a recursive mutex. It stands for all the spl functions of NetBSD.

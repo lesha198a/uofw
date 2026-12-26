@@ -461,17 +461,17 @@ s32 sceMesgd_driver_ADD0CB66(u8 *psp, u32 pspSize, u32 *pNewSize); // sceMesgd_d
  * @param pNewSize Required pointer to receive the plain module size.
  * @return 0 success; < 0 SCE driver error
  */
-s32 sceWmd_driver_7A0E484C(u8 *psp, u32 pspSize, u32 *pNewSize); // sceWmd_driver_7A0E484C
+s32 sceWmdGetWmSize(u8 *psp, u32 pspSize, u32 *pNewSize); // sceWmdGetWmSize
 
 /**
- * Same as sceWmd_driver_7A0E484C() but by polling.
+ * Same as sceWmdGetWmSize() but by polling.
  * It seems there is no known module that imports this function, at least in OFW 6.61 (and Go).
  * @param psp ~PSP encrypted module buffer (MUST be aligned on a 64-bytes boundary).
  * @param pspSize Size of the encrypted PRX module (MUST be >= 0x160 bytes).
  * @param pNewSize Required pointer to receive the plain module size.
  * @return 0 success; < 0 SCE driver error
  */
-s32 sceWmd_driver_B7CE9041(u8 *psp, u32 pspSize, u32 *pNewSize); // sceWmd_driver_B7CE9041
+s32 sceWmdGetWmSizeByPolling(u8 *psp, u32 pspSize, u32 *pNewSize); // sceWmdGetWmSizeByPolling
 
 /**
  * Generate 20 bytes of random data.

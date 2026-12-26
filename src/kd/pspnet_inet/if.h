@@ -191,7 +191,7 @@ struct ifaddr {
 }; /* size: 56 */
 
 /* ifafree() of net/route.c is in pspnet.prx. */
-#define ifafree(ifa)    sceNet_lib_EDCC871E(ifa)
+#define ifafree(ifa)    _sce_pspnet_ifafree(ifa)
 
 #define IFAREF(ifa)     (ifa)->ifa_refcnt++
 
@@ -496,7 +496,7 @@ struct ifaddr *ifa_ifwithroute(s32, struct sockaddr *, struct sockaddr *);
 
 void link_rtrequest(s32, struct rtentry *, struct sockaddr *);
 /* pspnet.prx: calls the link_rtrequest() registered with sceNetEnablePSPWlanReset(). */
-void sceNet_lib_EB6DE71A(s32 cmd, struct rtentry *rt, struct sockaddr *sa);
+void _sce_pspnet_link_rtrequest(s32 cmd, struct rtentry *rt, struct sockaddr *sa);
 
 s32 loioctl(struct ifnet *, u32, char *);
 
@@ -514,9 +514,9 @@ void lortrequest(s32, struct rtentry *, struct sockaddr *);
  * pspnet.prx: the output routine of an interface that is going away (it returns ENXIO), an easy way to tell if it is,
  * and the interface lists (any pointer may be NULL).
  */
-s32 sceNet_lib_8C55B410(struct ifnet *, struct mbuf *, struct sockaddr *, struct rtentry *);
-#define if_nulloutput   sceNet_lib_8C55B410
-s32 sceNet_lib_C2EC2EEA(s32 *indexp, struct ifnet ***ifindex2ifnetp, struct ifaddr ***ifnet_addrsp,
+s32 _sce_pspnet_if_nulloutput(struct ifnet *, struct mbuf *, struct sockaddr *, struct rtentry *);
+#define if_nulloutput   _sce_pspnet_if_nulloutput
+s32 _sce_pspnet_get_if_core_variables(s32 *indexp, struct ifnet ***ifindex2ifnetp, struct ifaddr ***ifnet_addrsp,
     struct ifnet_head *headp);
 
 /* pspnet.prx: registers the functions of if.c that it calls, and removes them. */
@@ -526,7 +526,7 @@ s32 sceNetEnablePSPWlanReset(void (*linkRtrequest)(s32, struct rtentry *, struct
     void (*downMsg)(struct ifnet *), void (*upMsg)(struct ifnet *), s32 (*ioctlPrivCheck)(void),
     s32 (*ioctlCheckProto)(struct socket *, s32 *),
     s32 (*ioctlProto)(struct socket *, u32, char *, struct ifnet *));
-s32 sceNet_lib_4C8FD452(void);
+s32 _sce_pspnet_stop_of_inet_module_in_if_core(void);
 
 
 

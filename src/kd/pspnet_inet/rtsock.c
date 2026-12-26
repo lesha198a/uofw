@@ -739,7 +739,7 @@ static s32 sysctl_iflist(s32 af, struct walkarg *w, s32 type)
     struct ifnet_head ifnet;
     s32 len, error = 0;
 
-    sceNet_lib_C2EC2EEA(NULL, NULL, NULL, &ifnet);
+    _sce_pspnet_get_if_core_variables(NULL, NULL, NULL, &ifnet);
     sceNetBzero(&info, sizeof(info));
     for (ifp = TAILQ_FIRST(&ifnet); ifp != NULL; ifp = TAILQ_NEXT(ifp, if_list)) {
         if (w->w_arg && w->w_arg != ifp->if_index)

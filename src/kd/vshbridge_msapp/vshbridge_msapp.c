@@ -302,8 +302,8 @@ static s32 vshBridgeGetRegKey(const char *category, const char *key, u32 type, v
 }
 
 /* Load and start module number index (0-9) of the list below. */
-/* Subroutine sceVshBridge_msapp_16C6FA21 - Address 0x000001E0 */
-s32 sceVshBridge_msapp_16C6FA21(u32 index)
+/* Subroutine vshLoadModule - Address 0x000001E0 */
+s32 vshLoadModule(u32 index)
 {
     s32 oldK1;
     s32 ret;
@@ -419,8 +419,8 @@ s32 sceVshBridge_msapp_D0F7E7BF(s32 index, void *buf, SceSize size)
 }
 
 /* Check the 4-digit parental lock password; returns 0 if it matches, -1 if not. */
-/* Subroutine sceVshBridge_msapp_90E21B74 - Address 0x00000570 */
-s32 sceVshBridge_msapp_90E21B74(const char *password, s32 size)
+/* Subroutine vshConfirmParentalPassword - Address 0x00000570 */
+s32 vshConfirmParentalPassword(const char *password, s32 size)
 {
     s32 oldK1;
     s32 ret;
@@ -453,8 +453,8 @@ s32 sceVshBridge_msapp_90E21B74(const char *password, s32 size)
     return ret;
 }
 
-/* Subroutine sceVshBridge_msapp_driver_92A3B940 - Address 0x00000688 */
-s32 sceVshBridge_msapp_driver_92A3B940(void)
+/* Subroutine _vshVshBridgeStop - Address 0x00000688 */
+s32 _vshVshBridgeStop(void)
 {
     sceKernelUnregisterSysEventHandler(&g_sysEventHandler);
     return SCE_ERROR_OK;
@@ -481,146 +481,146 @@ s32 sceVshBridge_msapp_driver_92A3B940(void)
     pspSetK1(oldK1); \
     return ret;
 
-/* Subroutine sceVshBridge_msapp_CE32CBEF - Address 0x000006AC */
-s32 sceVshBridge_msapp_CE32CBEF(void)
+/* Subroutine vshMSAudioInit - Address 0x000006AC */
+s32 vshMSAudioInit(void)
 {
     VSH_BRIDGE(sceMSAudio_driver_543DBDD7());
 }
 
-/* Subroutine sceVshBridge_msapp_E5DA5E95 - Address 0x000006EC */
-s32 sceVshBridge_msapp_E5DA5E95(void)
+/* Subroutine vshMSAudioEnd - Address 0x000006EC */
+s32 vshMSAudioEnd(void)
 {
     VSH_BRIDGE(sceMSAudio_driver_B7DB5AC6());
 }
 
-/* Subroutine sceVshBridge_msapp_6CAEB765 - Address 0x0000072C */
-s32 sceVshBridge_msapp_6CAEB765(s32 arg0)
+/* Subroutine vshMSAudioAuth - Address 0x0000072C */
+s32 vshMSAudioAuth(s32 arg0)
 {
     VSH_BRIDGE(sceMSAudio_driver_19474552(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_53BFD101 - Address 0x00000774 */
-s32 sceVshBridge_msapp_53BFD101(s32 arg0)
+/* Subroutine vshMSAudioCheckICV - Address 0x00000774 */
+s32 vshMSAudioCheckICV(s32 arg0)
 {
     VSH_BRIDGE(sceMSAudio_driver_59B4EE6D(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_E174218C - Address 0x000007BC */
-s32 sceVshBridge_msapp_E174218C(s32 arg0, s32 arg1, s32 arg2)
+/* Subroutine vshMSAudioCheckICVn - Address 0x000007BC */
+s32 vshMSAudioCheckICVn(s32 arg0, s32 arg1, s32 arg2)
 {
     VSH_BRIDGE(sceMSAudio_driver_024211B5(arg0, arg1, arg2));
 }
 
-/* Subroutine sceVshBridge_msapp_9AE8C0AC - Address 0x00000824 */
-s32 sceVshBridge_msapp_9AE8C0AC(s32 arg0, s32 arg1)
+/* Subroutine vshMSAudioGetICVEKBVersion - Address 0x00000824 */
+s32 vshMSAudioGetICVEKBVersion(s32 arg0, s32 arg1)
 {
     VSH_BRIDGE(sceMSAudio_driver_8B9839FB(arg0, arg1));
 }
 
-/* Subroutine sceVshBridge_msapp_B30A7A02 - Address 0x0000087C */
-s32 sceVshBridge_msapp_B30A7A02(s32 arg0)
+/* Subroutine vshMeBootStart - Address 0x0000087C */
+s32 vshMeBootStart(s32 arg0)
 {
     VSH_BRIDGE_K1(sceMeBootStart(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_FC427071 - Address 0x000008D4 */
-s32 sceVshBridge_msapp_FC427071(void)
+/* Subroutine vshMgVideoInit - Address 0x000008D4 */
+s32 vshMgVideoInit(void)
 {
     VSH_BRIDGE(sceMgVideo_driver_44B6C121());
 }
 
-/* Subroutine sceVshBridge_msapp_4E45C872 - Address 0x00000914 */
-s32 sceVshBridge_msapp_4E45C872(void)
+/* Subroutine vshMgVideoEnd - Address 0x00000914 */
+s32 vshMgVideoEnd(void)
 {
     VSH_BRIDGE(sceMgVideo_driver_B593C4A9());
 }
 
-/* Subroutine sceVshBridge_msapp_E015B063 - Address 0x00000954 */
-s32 sceVshBridge_msapp_E015B063(s32 arg0)
+/* Subroutine vshMgVideoAuth - Address 0x00000954 */
+s32 vshMgVideoAuth(s32 arg0)
 {
     VSH_BRIDGE(sceMgVideo_driver_7894CCE9(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_A2470ABD - Address 0x0000099C */
-s32 sceVshBridge_msapp_A2470ABD(s32 arg0, s32 arg1, s32 arg2, s32 arg3)
+/* Subroutine vshMgVideoCheckICV - Address 0x0000099C */
+s32 vshMgVideoCheckICV(s32 arg0, s32 arg1, s32 arg2, s32 arg3)
 {
     VSH_BRIDGE(sceMgVideo_driver_C189C37B(arg0, arg1, arg2, arg3));
 }
 
-/* Subroutine sceVshBridge_msapp_48D65527 - Address 0x00000A14 */
-s32 sceVshBridge_msapp_48D65527(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5)
+/* Subroutine vshMgVideoInitMovie - Address 0x00000A14 */
+s32 vshMgVideoInitMovie(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5)
 {
     VSH_BRIDGE(sceMgVideo_driver_8CFD3E08(arg0, arg1, arg2, arg3, arg4, arg5));
 }
 
-/* Subroutine sceVshBridge_msapp_4D92785C - Address 0x00000AAC */
-s32 sceVshBridge_msapp_4D92785C(s32 arg0)
+/* Subroutine vshMgVideoEndMovie - Address 0x00000AAC */
+s32 vshMgVideoEndMovie(s32 arg0)
 {
     VSH_BRIDGE(sceMgVideo_driver_68E28BCE(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_8B6CDA8D - Address 0x00000AF4 */
-s32 sceVshBridge_msapp_8B6CDA8D(s32 arg0, s32 arg1)
+/* Subroutine vshMgVideoInitTrack - Address 0x00000AF4 */
+s32 vshMgVideoInitTrack(s32 arg0, s32 arg1)
 {
     VSH_BRIDGE(sceMgVideo_driver_5BDB10E1(arg0, arg1));
 }
 
-/* Subroutine sceVshBridge_msapp_2FB66EE1 - Address 0x00000B4C */
-s32 sceVshBridge_msapp_2FB66EE1(s32 arg0)
+/* Subroutine vshMgVideoEndTrack - Address 0x00000B4C */
+s32 vshMgVideoEndTrack(s32 arg0)
 {
     VSH_BRIDGE(sceMgVideo_driver_3F5EC8C7(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_56F05CF5 - Address 0x00000B94 */
-s32 sceVshBridge_msapp_56F05CF5(s32 arg0, s32 arg1, s32 arg2, s32 arg3)
+/* Subroutine vshMgVideoDecryptSample - Address 0x00000B94 */
+s32 vshMgVideoDecryptSample(s32 arg0, s32 arg1, s32 arg2, s32 arg3)
 {
     VSH_BRIDGE(sceMgVideo_driver_6F1D18F4(arg0, arg1, arg2, arg3));
 }
 
-/* Subroutine sceVshBridge_msapp_800BF85D - Address 0x00000C0C */
-s32 sceVshBridge_msapp_800BF85D(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5)
+/* Subroutine vshMgVideoClearMACList - Address 0x00000C0C */
+s32 vshMgVideoClearMACList(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5)
 {
     VSH_BRIDGE(sceMgVideo_driver_37E95490(arg0, arg1, arg2, arg3, arg4, arg5));
 }
 
-/* Subroutine sceVshBridge_msapp_FAAC778F - Address 0x00000CA4 */
-s32 sceVshBridge_msapp_FAAC778F(s32 arg0)
+/* Subroutine vshMgVideoUpdateICV - Address 0x00000CA4 */
+s32 vshMgVideoUpdateICV(s32 arg0)
 {
     VSH_BRIDGE(sceMgVideo_driver_62FF3C70(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_5AAA31CF - Address 0x00000CEC */
-s32 sceVshBridge_msapp_5AAA31CF(s32 arg0)
+/* Subroutine vshMgVideoFormatICV - Address 0x00000CEC */
+s32 vshMgVideoFormatICV(s32 arg0)
 {
     VSH_BRIDGE(sceMgVideo_driver_39712740(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_468A5503 - Address 0x00000D34 */
-s32 sceVshBridge_msapp_468A5503(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4)
+/* Subroutine vshMgVideoGetLicenseInfo - Address 0x00000D34 */
+s32 vshMgVideoGetLicenseInfo(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4)
 {
     VSH_BRIDGE(sceMgVideo_driver_2C046DAE(arg0, arg1, arg2, arg3, arg4));
 }
 
-/* Subroutine sceVshBridge_msapp_4CCA087A - Address 0x00000DBC */
-s32 sceVshBridge_msapp_4CCA087A(s32 arg0, s32 arg1)
+/* Subroutine vshMgVideoGetDefaultEKB - Address 0x00000DBC */
+s32 vshMgVideoGetDefaultEKB(s32 arg0, s32 arg1)
 {
     VSH_BRIDGE(sceMgVideo_driver_85471E34(arg0, arg1));
 }
 
-/* Subroutine sceVshBridge_msapp_CA719C34 - Address 0x00000E14 */
-s32 sceVshBridge_msapp_CA719C34(void)
+/* Subroutine vshImposeGetStatus - Address 0x00000E14 */
+s32 vshImposeGetStatus(void)
 {
     VSH_BRIDGE_K1(sceImpose_driver_B3EAE8F0());
 }
 
-/* Subroutine sceVshBridge_msapp_639C3CB3 - Address 0x00000E60 */
-s32 sceVshBridge_msapp_639C3CB3(s32 arg0)
+/* Subroutine vshImposeGetParam - Address 0x00000E60 */
+s32 vshImposeGetParam(s32 arg0)
 {
     VSH_BRIDGE_K1(sceImpose_driver_DC3BECFF(arg0));
 }
 
-/* Subroutine sceVshBridge_msapp_5894C339 - Address 0x00000EB8 */
-s32 sceVshBridge_msapp_5894C339(void)
+/* Subroutine vshImposeChanges - Address 0x00000EB8 */
+s32 vshImposeChanges(void)
 {
     VSH_BRIDGE_K1(sceImpose_driver_0F067E16());
 }

@@ -941,15 +941,15 @@ static struct mbuf *pppoe_get_mbuf(u32 len)
 }
 
 /* Creates "pppoe0" on an ethernet interface and hooks its input. */
-/* Subroutine sceNetInet_lib_7CB1D9E3 - Address 0x0002F390 */
-s32 sceNetInet_lib_7CB1D9E3(const char *ifname)
+/* Subroutine _sce_pspnet_pppoe_init - Address 0x0002F390 */
+s32 _sce_pspnet_pppoe_init(const char *ifname)
 {
     s32 s, x, ret;
 
     s = _sce_pspnet_spllock();
     ret = pppoe_create(ifname);
     if (ret >= 0) {
-        ret = sceNet_lib_572AD6ED(pppoe_input);
+        ret = _sce_pspnet_start_of_pppoe_module_in_netintr(pppoe_input);
         if (ret >= 0) {
             ret = ether_set_input_hook(pppoe_ether_input);
             if (ret >= 0) {
@@ -959,7 +959,7 @@ s32 sceNetInet_lib_7CB1D9E3(const char *ifname)
         }
         x = _sce_pspnet_spllock();
         ether_clear_input_hook();
-        sceNet_lib_87DC7A7E();
+        _sce_pspnet_stop_of_pppoe_module_in_netintr();
         pppoe_destroy();
         _sce_pspnet_splunlock(x);
     }
@@ -967,14 +967,14 @@ s32 sceNetInet_lib_7CB1D9E3(const char *ifname)
     return ret;
 }
 
-/* Subroutine sceNetInet_lib_4C13BE10 - Address 0x0002F450 */
-s32 sceNetInet_lib_4C13BE10(void)
+/* Subroutine _sce_pspnet_pppoe_term - Address 0x0002F450 */
+s32 _sce_pspnet_pppoe_term(void)
 {
     s32 s;
 
     s = _sce_pspnet_spllock();
     ether_clear_input_hook();
-    sceNet_lib_87DC7A7E();
+    _sce_pspnet_stop_of_pppoe_module_in_netintr();
     pppoe_destroy();
     _sce_pspnet_splunlock(s);
     return 0;

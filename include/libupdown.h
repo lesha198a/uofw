@@ -37,9 +37,9 @@ s32 sceUpdateDownloadReadData(void *data, SceSize size, s32 *error);
 s32 sceUpdateDownloadAbort(void);
 s32 sceUpdateDownloadSetServerRegion(u8 region, s32 arg1);
 s32 sceUpdateDownloadSetVersion(u32 version);
-s32 sceLibUpdateDL_34243B86(const char *version);
-s32 sceLibUpdateDL_36D8F34B(s32 ignore);
-s32 sceLibUpdateDL_88FF3935(u8 dest);
-s32 sceLibUpdateDL_F7E66CB4(const char *url);
+s32 sceUpdateDownloadSetSystemSoftwareVersion(const char *version);
+s32 sceUpdateDownloadSetUpdateMode(s32 ignore);
+s32 sceUpdateDownloadSetDestCode(u8 dest);
+s32 sceUpdateDownloadSetUrl(const char *url);
 
 #endif /* LIBUPDOWN_H */

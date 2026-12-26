@@ -1403,15 +1403,15 @@ static s32 _scePowerSuspendOperation(s32 mode)
         UtilsForKernel_39FFB756(0); // 0x00002634
 
         /* 
-         * Save the current execution context. We will call its counterpart (sceSuspendForKernel_B2C9640B())
-         * in _scePowerResumePoint() to return back here when the PSP is resuming. sceSuspendForKernel_B2C9640B()
-         * allows us to set the result value of sceSuspendForKernel_67B59042() so we can use that return value
+         * Save the current execution context. We will call its counterpart (sceKernelResumeLongjmp())
+         * in _scePowerResumePoint() to return back here when the PSP is resuming. sceKernelResumeLongjmp()
+         * allows us to set the result value of sceKernelSuspendSetjmp() so we can use that return value
          * to differentiate between when we should proceed to suspend the system and when we should resume the system.
          * 
-         * Calling sceSuspendForKernel_67B59042() directly gives us a return value of 0, so we will suspend the system
+         * Calling sceKernelSuspendSetjmp() directly gives us a return value of 0, so we will suspend the system
          * during the suspend operation.
          */
-        status = sceSuspendForKernel_67B59042(0); // 0x0000263C
+        status = sceKernelSuspendSetjmp(0); // 0x0000263C
         if (status != 0) // 0x00002644
         {
             /* A status != 0 indicates that we should proceed to resume the system. */
@@ -1441,12 +1441,12 @@ static s32 _scePowerSuspendOperation(s32 mode)
         UtilsForKernel_39FFB756(0); // 0x0000253C
 
         /* Save the current execution context so we can return to it later. */
-        status = sceSuspendForKernel_67B59042(0); // 0x00002544
+        status = sceKernelSuspendSetjmp(0); // 0x00002544
         if (status != 0) // 0x0000254C
         {
             /*
              * Proceed with resuming the system. We enter this block when loading the saved execution context
-             * from above by calling sceSuspendForKernel_B2C9640B(1) just below in the else part.
+             * from above by calling sceKernelResumeLongjmp(1) just below in the else part.
              */
 
             UtilsForKernel_39FFB756(cp0StateR24); // 0x00002554
@@ -1493,7 +1493,7 @@ static s32 _scePowerSuspendOperation(s32 mode)
              * Load the previously saved execution context and resume from there. Passing 1 as the argument
              * allows us to differentiate between the need to suspen
              */
-            sceSuspendForKernel_B2C9640B(1); // 0x00002804
+            sceKernelResumeLongjmp(1); // 0x00002804
 
             // TODO: Write comment
             for (;;);
@@ -1828,11 +1828,11 @@ static void _scePowerResumePoint(ScePowerResumeInfo *pResumeInfo)
 
     /*
      * Load the previously saved execution context and continue from there. Setting 1 as the argument changes
-     * the received result from sceSuspendForKernel_67B59042() (which was used to save the execution context
+     * the received result from sceKernelSuspendSetjmp() (which was used to save the execution context
      * previously) from zero to non-zero (1) and we use it to differentiate between having to suspend the system
      * and having to resume the system in _scePowerSuspendOperation().
      */
-    sceSuspendForKernel_B2C9640B(1); // 0x0000296C 
+    sceKernelResumeLongjmp(1); // 0x0000296C 
 
     for (;;);
 }

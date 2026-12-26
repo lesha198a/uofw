@@ -48,8 +48,8 @@ static s32 inet_parse(const u8 *cp, struct in_addr *addr, s32 strict);
 static char g_InetNtoaBuf[INET_NTOA_SIZE]; /* 0x00034A20 */
 static s32 g_Initialized; /* 0x00034A34 */
 
-/* Subroutine sceNetInet_lib_2595064C - Address 0x0002F494 */
-char *sceNetInet_lib_2595064C(u32 addr)
+/* Subroutine sceNetInetInetNtoa - Address 0x0002F494 */
+char *sceNetInetInetNtoa(u32 addr)
 {
     sceNetStrcpy(g_InetNtoaBuf, "[inet_ntoa error]");
     sceNetInetInetNtop(AF_INET, &addr, g_InetNtoaBuf, INET_NTOA_SIZE);
@@ -72,7 +72,7 @@ const char *sceNetInetInetNtop(s32 af, const void *src, char *dst, u32 size)
     if (p == NULL)
         return NULL;
     if (af != AF_INET) {
-        sceNet_lib_757085B0(p, EAFNOSUPPORT);
+        _sce_pspnet_thread_leave(p, EAFNOSUPPORT);
         return NULL;
     }
     len = sceNetSprintf(buf, "%u.%u.%u.%u", cp[0], cp[1], cp[2], cp[3]);
@@ -82,7 +82,7 @@ const char *sceNetInetInetNtop(s32 af, const void *src, char *dst, u32 size)
         sceNetStrcpy(dst, buf);
         ret = dst;
     }
-    sceNet_lib_757085B0(p, p->p_errno);
+    _sce_pspnet_thread_leave(p, p->p_errno);
     return ret;
 }
 
@@ -96,11 +96,11 @@ s32 sceNetInetInetPton(s32 af, const char *src, void *dst)
     if (p == NULL)
         return -1;
     if (af != AF_INET) {
-        sceNet_lib_757085B0(p, EAFNOSUPPORT);
+        _sce_pspnet_thread_leave(p, EAFNOSUPPORT);
         return -1;
     }
     ret = inet_parse((const u8 *)src, dst, 1);
-    sceNet_lib_757085B0(p, p->p_errno);
+    _sce_pspnet_thread_leave(p, p->p_errno);
     return ret;
 }
 
@@ -213,11 +213,11 @@ static s32 inet_parse(const u8 *cp, struct in_addr *addr, s32 strict)
 /* Undoes sceNetInetInit(). */
 static inline void inet_cleanup(void)
 {
-    sceNet_lib_5C7C7381();
+    _sce_pspnet_stop_of_inet_module_in_netintr();
     sppp_unregister();
     ether_term();
     ifterm();
-    sceNet_lib_5505D820();
+    _sce_pspnet_stop_of_inet_module_in_ifhandle_ether();
     so_hooks_unregister();
     domainterm();
 }
@@ -235,14 +235,15 @@ s32 sceNetInetInit(void)
     err = domaininit();
     if (err >= 0) {
         soinit();
-        if ((err = so_hooks_register()) >= 0 && (err = sceNet_lib_991FF86D(arp_ifinit)) >= 0
+        if ((err = so_hooks_register()) >= 0
+            && (err = _sce_pspnet_start_of_inet_module_in_ifhandle_ether(arp_ifinit)) >= 0
             && (err = ifinit()) >= 0 && (err = ether_init()) >= 0 && (err = sppp_register()) >= 0
-            && (err = sceNet_lib_13672F83(ipintr, arpintr)) >= 0) {
+            && (err = _sce_pspnet_start_of_inet_module_in_netintr(ipintr, arpintr)) >= 0) {
             inet_lib_init();
             loopattach();
             addr.s_addr = INADDR_LOOPBACK;
             netmask.s_addr = IN_CLASSA_NET;
-            if ((err = sceNetInet_lib_4F68DB0E("lo0", &addr, NULL, &netmask)) >= 0) {
+            if ((err = sceNetConfigSetIfaddr("lo0", &addr, NULL, &netmask)) >= 0) {
                 g_Initialized = 1;
                 return 0;
             }
@@ -291,20 +292,20 @@ s32 sceNetInetGetPspError(void)
     return error;
 }
 
-/* Subroutine sceNetInet_CCC18C45 - Address 0x0002FC94 */
-s32 sceNetInet_CCC18C45(const u8 *mac, const struct in_addr *ip)
+/* Subroutine sceNetInetAddArp - Address 0x0002FC94 */
+s32 sceNetInetAddArp(const u8 *mac, const struct in_addr *ip)
 {
-    return sceNetInet_lib_59561561(mac, ip);
+    return sceNetConfigAddArp(mac, ip);
 }
 
-/* Subroutine sceNetInet_2D5868C0 - Address 0x0002FCB0 */
-s32 sceNetInet_2D5868C0(const u8 *mac, const struct in_addr *ip)
+/* Subroutine sceNetInetDelArp - Address 0x0002FCB0 */
+s32 sceNetInetDelArp(const u8 *mac, const struct in_addr *ip)
 {
-    return sceNetInet_lib_DC38FEE9(mac, ip);
+    return sceNetConfigDelArp(mac, ip);
 }
 
-/* Subroutine sceNetInet_1D023504 - Address 0x0002FCCC */
-s32 sceNetInet_1D023504(s32 buflen, SceNetInetArpEntry *buf)
+/* Subroutine sceNetInetGetArpInfo - Address 0x0002FCCC */
+s32 sceNetInetGetArpInfo(s32 buflen, SceNetInetArpEntry *buf)
 {
-    return sceNetInet_lib_824CBC6D(buflen, buf);
+    return sceNetConfigGetArpInfo(buflen, buf);
 }

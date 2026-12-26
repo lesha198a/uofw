@@ -249,10 +249,10 @@ s32 sceVaudioChRelease(void)
 }
 
 /*
- * Subroutine sceVaudio_driver_A3B71098 - Address 0x00000350
+ * Subroutine sceVaudioSetEffectTypeInternal - Address 0x00000350
  * sceVaudioSetEffectType() returning @p ret on success.
  */
-s32 sceVaudio_driver_A3B71098(u32 effect, s32 ret)
+s32 sceVaudioSetEffectTypeInternal(u32 effect, s32 ret)
 {
     s32 oldK1;
     s32 res;
@@ -358,7 +358,7 @@ s32 sceVaudioSetEffectType(s32 effect)
     s32 ret;
 
     oldK1 = pspShiftK1();
-    ret = sceVaudio_driver_A3B71098(effect, SCE_ERROR_OK);
+    ret = sceVaudioSetEffectTypeInternal(effect, SCE_ERROR_OK);
     pspSetK1(oldK1);
     return ret;
 }

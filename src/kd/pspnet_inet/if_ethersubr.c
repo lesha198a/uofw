@@ -71,7 +71,7 @@
  *    at the end of ether_input(),
  *  - another input function can be set, which sees a packet before the Ethernet header is removed (for PPPoE),
  *  - ether_output() does not record the time of the last change of the interface,
- *  - sceNetInet_lib_D7928A6D() returns the input queue of IP.
+ *  - _sce_pspnet_inet_ipintrq() returns the input queue of IP.
  */
 
 #include "inet_int.h"
@@ -190,17 +190,18 @@ s32 ether_clear_input_hook(void)
 /* Subroutine ether_init - Address 0x0000A360 */
 s32 ether_init(void)
 {
-    return sceNet_lib_5ED457BE(ether_output, ether_input_call_hook, ether_input_demux, ether_multiaddr_inet);
+    return _sce_pspnet_start_of_inet_module_in_if_ethersubr_core(ether_output, ether_input_call_hook, ether_input_demux,
+        ether_multiaddr_inet);
 }
 
 /* Subroutine ether_term - Address 0x0000A398 */
 void ether_term(void)
 {
-    sceNet_lib_31F3CDA1();
+    _sce_pspnet_stop_of_inet_module_in_if_ethersubr_core();
 }
 
-/* Subroutine sceNetInet_lib_D7928A6D - Address 0x0000A3B4 */
-struct ifqueue *sceNetInet_lib_D7928A6D(void)
+/* Subroutine _sce_pspnet_inet_ipintrq - Address 0x0000A3B4 */
+struct ifqueue *_sce_pspnet_inet_ipintrq(void)
 {
     return &ipintrq;
 }
