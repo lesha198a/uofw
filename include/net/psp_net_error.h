@@ -105,6 +105,7 @@
 /* PSP network specific error codes. */
 
 /* 0x00 common (uOFW names) */
+#define SCE_NET_ERROR_NO_MEMORY                     0x80410001
 #define SCE_NET_ERROR_INVALID_ARG                   0x80410003
 #define SCE_NET_ERROR_NO_REQUEST                    0x80410004 /* No interface to attach/detach. */
 
@@ -112,6 +113,20 @@
 
 /* 0x01 pspnet (uOFW name) */
 #define SCE_NET_CORE_ERROR_INVALID_ARG              0x80410103
+/* 0x01 pspnet (uOFW names) */
+#define SCE_NET_CORE_ERROR_NOT_FOUND                0x80410104
+#define SCE_NET_CORE_ERROR_BUSY                     0x80410105
+#define SCE_NET_CORE_ERROR_NO_SCAN_RESULT           0x80410106
+#define SCE_NET_CORE_ERROR_JOIN_FAILED              0x80410107
+#define SCE_NET_CORE_ERROR_NO_INTERFACE             0x80410180
+#define SCE_NET_CORE_ERROR_INTERFACE_BUSY           0x80410181
+#define SCE_NET_CORE_ERROR_IOCTL_FAILED             0x80410182
+#define SCE_NET_CORE_ERROR_IOCTL_CANCELED           0x80410183
+#define SCE_NET_CORE_ERROR_IOCTL_NOT_FOUND          0x80410184
+#define SCE_NET_CORE_ERROR_NOT_JOINED               0x80410185
+
+/* 0x0d wlan (uOFW name) */
+#define SCE_NET_WLAN_ERROR_CANCELED                 0x80410D11
 
 /* 0x04 psp_net_resolver (uOFW names, except ID_NOT_FOUND, ALREADY_STOPPED and NO_HOST) */
 
