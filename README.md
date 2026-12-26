@@ -168,6 +168,28 @@ This project is far from complete. We welcome everyone to help us.
 
 To get started, please read the [wiki](//github.com/uofw/uofw/wiki). It contains the necessary information to contribute to uOFW.
 
+## Thanks
+
+uOFW builds on the work of many people in the PSP community. Files that started from another project's code say so in their header, and commits
+taken over keep their author.
+
+| Project | What uOFW uses |
+|---|---|
+| [libcg/uofw](https://github.com/libcg/uofw) (Clément Guérin) | The whole [`threadman`](src/kd/threadman) module, and the build tools that lay modules out like the originals (`kprxgen`, `fixup-imports`, `build-exports`, `linkfile.prx`) |
+| [libcg/psp-gcc](https://github.com/libcg/psp-gcc) (Clément Guérin) | The recreated GCC 3.3.6 our code is compared with the original with (not needed to build uOFW) |
+| [shoui520/psp2](https://github.com/shoui520/psp2) | Reimplementation of the 6.61 modules, the starting point of [`pspnet_adhoc_download`](src/kd/pspnet_adhoc_download); NID names |
+| [pspdev/psplibdoc](https://github.com/pspdev/psplibdoc) (artart78 and contributors) | Names of imports and exports |
+| [krystalgamer/psp-fws](https://github.com/krystalgamer/psp-fws) | NID names; compiler flags of the original modules |
+| [krystalgamer/psp-compiler-ground](https://github.com/krystalgamer/psp-compiler-ground) | Findings about Sony's compilers (instruction costs, register renaming) that made our comparisons more exact |
+| [Br1skyy/byte-matched-psp-fw-6.60](https://github.com/Br1skyy/byte-matched-psp-fw-6.60) | Its register renaming rule was tested; the test showed which modules Sony built without `-frename-registers`. No code |
+| [PPSSPP](https://github.com/hrydgard/ppsspp) | NID names and error codes |
+| [PSPSDK / pspdev](https://github.com/pspdev) | The toolchain, and the code the build tools started from |
+| [NetBSD](https://www.netbsd.org) 1.5 | Sony's network stack comes from it, and so do [`pspnet_inet`](src/kd/pspnet_inet) and the mbuf code of [`ifhandle`](src/kd/ifhandle) |
+
+Also used for research: [prxtool](https://github.com/pspdev/prxtool), [ghidra-allegrex](https://github.com/kotcrab/ghidra-allegrex),
+[pspdecrypt](https://github.com/John-K/pspdecrypt), and the knowledge shared on the PSP Homebrew Community Discord. If your work is missing here,
+please tell us.
+
 ## License
 
 This project is licensed under the MIT license. It includes code from the PSPSDK and from NetBSD which is licensed under the BSD license. For more copyright and license information, see [COPYING](COPYING).
