@@ -184,7 +184,7 @@ taken over keep their author.
 | [Br1skyy/byte-matched-psp-fw-6.60](https://github.com/Br1skyy/byte-matched-psp-fw-6.60) | Its register renaming rule was tested; the test showed which modules Sony built without `-frename-registers`. No code |
 | [PPSSPP](https://github.com/hrydgard/ppsspp) | NID names and error codes |
 | [PSPSDK / pspdev](https://github.com/pspdev) | The toolchain, and the code the build tools started from |
-| [NetBSD](https://www.netbsd.org) 1.5 | Sony's network stack comes from it, and so do [`pspnet_inet`](src/kd/pspnet_inet) and the mbuf code of [`ifhandle`](src/kd/ifhandle) |
+| [NetBSD](https://www.netbsd.org) 1.5 | Sony's network stack comes from it, and so do [`pspnet_inet`](src/kd/pspnet_inet), parts of [`pspnet`](src/kd/pspnet) and the mbuf code of [`ifhandle`](src/kd/ifhandle) |
 
 Also used for research: [prxtool](https://github.com/pspdev/prxtool), [ghidra-allegrex](https://github.com/kotcrab/ghidra-allegrex),
 [pspdecrypt](https://github.com/John-K/pspdecrypt), and the knowledge shared on the PSP Homebrew Community Discord. If your work is missing here,
