@@ -24,6 +24,9 @@
  */
 s32 sceNetGetLocalEtherAddr(u8 *addr);
 
+/** Frees the per thread data the network libraries keep for a thread. */
+s32 sceNetFreeThreadinfo(SceUID thid);
+
 /* sceNet_lib */
 
 /**

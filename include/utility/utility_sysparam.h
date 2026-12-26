@@ -26,4 +26,18 @@
  */
 s32 sceUtilityGetSystemParamInt(s32 id, s32 *value);
 
+/* String system parameters. */
+#define SCE_UTILITY_SYSTEMPARAM_ID_STRING_NICKNAME      1
+
+/**
+ * Gets a string system parameter.
+ *
+ * @param id One of SCE_UTILITY_SYSTEMPARAM_ID_STRING_*.
+ * @param str Receives the string.
+ * @param size The size of str.
+ *
+ * @return 0 on success, otherwise < 0.
+ */
+s32 sceUtilityGetSystemParamString(s32 id, char *str, SceSize size);
+
 #endif /* UTILITY_SYSPARAM_H */

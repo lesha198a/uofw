@@ -1,0 +1,50 @@
+# Copyright (C) 2026 The uOFW team
+# See the file COPYING for copying permission.
+
+PSP_BEGIN_EXPORTS
+
+PSP_EXPORT_START(syslib, 0x0000, 0x8000)
+PSP_EXPORT_VAR_HASH(module_info)
+PSP_EXPORT_VAR_HASH(module_sdk_version)
+PSP_EXPORT_END
+
+PSP_EXPORT_START(sceNetAdhocDownload, 0x0011, 0x0001)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_04077014, 0x04077014)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_0A531FBE, 0x0A531FBE)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadTermServer)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadCreateServer)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadAbortRecv)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadGetServerList)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_24FD9B7A, 0x24FD9B7A)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadStartServer)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadInitClient)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadStartClient)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadDeleteClient)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_3B6A7B35, 0x3B6A7B35)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_3E91D2DC, 0x3E91D2DC)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadStopClient)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_48252AF0, 0x48252AF0)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_48F87AB1, 0x48F87AB1)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_4C542FD1, 0x4C542FD1)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadRequestSession)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadCreateClient)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadDeleteServer)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_7CAC6934, 0x7CAC6934)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_827157E2, 0x827157E2)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadRecv)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadAbortRequestSession)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_8A987F07, 0x8A987F07)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_90B616A4, 0x90B616A4)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadInitServer)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_A45230D9, 0xA45230D9)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadAbortSend)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadTermClient)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadAbortReplySession)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_C8402ACD, 0xC8402ACD)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadSend)
+PSP_EXPORT_FUNC_NID(sceNetAdhocDownload_E01A6429, 0xE01A6429)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadStopServer)
+PSP_EXPORT_FUNC_HASH(sceNetAdhocDownloadReplySession)
+PSP_EXPORT_END
+
+PSP_END_EXPORTS
