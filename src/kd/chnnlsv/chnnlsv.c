@@ -579,7 +579,8 @@ s32 sceSdCreateList(SceSdCtx1 *ctx, int mode, int genMode, u8 *data, u8 *key)
 						}
 					}
 				}
-			}
+			} else
+				ret = SCE_ERROR_OK; //0x00000E4C
 
 			if (sceKernelSignalSema(g_chnnlsv.sema2, 1) != 0)
 				ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
@@ -816,7 +817,7 @@ s32 _kirk5Xor(void *buf, u32 size, u8 *data)
 
 	if (ret == 0) { //0x000016B4
 		for (i = 0; i < 16; i++) //0x000016C4
-			data[i] = ((u8 *)buf)[size + i];
+			data[i] = ((u8 *)buf)[size + 4 + i];
 	}
 
 	return ret;
