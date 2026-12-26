@@ -171,9 +171,7 @@ s32 sceAacEndEntry(SceSize argc __attribute__((unused)), void *argp __attribute_
     }
 
     // sceAac_23D35CAE
-    sceAacTermResource();
-
-    return SCE_ERROR_OK;
+    return sceAacTermResource();
 }
 
 // sceAac_5CFFC57C
