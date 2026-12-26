@@ -408,22 +408,24 @@ int sceCodec_driver_A88FD064(int arg0, int arg1, int arg2, int arg3, int arg4, i
         return ret;
     ret = sub_004C(17, 123);
     if (ret < 0)
-        return ret;
+        goto unlock;
     ret = sub_0000(0, arg1);
     if (ret < 0)
-        return ret;
+        goto unlock;
     ret = sub_0000(1, arg1);
     if (ret < 0)
-        return ret;
+        goto unlock;
     ret = sub_004C(17, arg0);
     if (ret < 0)
-        return ret;
+        goto unlock;
     ret = sub_004C(20, arg2);
     if (ret < 0)
-        return ret;
+        goto unlock;
     ret = sub_004C(18, pspMin(pspMax(arg3, 0), 15));
     if (ret >= 0)
         ret = sub_004C(19, (pspMin(pspMax(arg5, 0), 10) & 0xFFFFFF0F) | ((pspMin(pspMax(arg4, 0), 10) << 4) & 0xF0));
+
+unlock:
     // 09C0
     sceKernelUnlockMutex(g_codec.mutexId, 1);
     return ret;
