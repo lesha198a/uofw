@@ -141,7 +141,7 @@ static s32 mpegAudiocodecCreate(s32 mode);
 static s32 mpegAudiocodecCheckNeedMem(u32 *neededMem, s32 mode, u32 *isMode3);
 static s32 mpegAudiocodecSetup(SceAudiocodecCodec *codec, void *edramAddr, u32 memSize, const u8 *param40,
     const u8 *param44);
-static s32 mpegAudiocodecReleaseEdram(void);
+static void mpegAudiocodecReleaseEdram(void);
 static s32 mpegAudiocodecQueryMem(u32 *neededMem, s32 mode);
 static void *mpegAudiocodecGetEdramAddr(u32 *isMode3);
 static s32 mpegAudiocodecDecode(SceAudiocodecCodec *codec);
@@ -1318,12 +1318,16 @@ static s32 mpegCheckHandle(SceMpeg *mpeg)
 /* Subroutine mpegQueryStreamSizeInternal - Address 0x00001F00 */
 static s32 mpegQueryStreamSizeInternal(const u8 *header, u32 *size)
 {
-    *size = mpegReadBe32(header + 12);
-    if (*size & 0x7FF) {
+    u32 streamSize = mpegReadBe32(header + 12);
+    s32 ret;
+
+    *size = streamSize;
+    ret = 0;
+    if (streamSize & 0x7FF) {
         *size = 0;
-        return SCE_MPEG_ERROR_INVALID_VALUE;
+        ret = SCE_MPEG_ERROR_INVALID_VALUE;
     }
-    return 0;
+    return ret;
 }
 
 /* Subroutine mpegGetPsmfVersion - Address 0x00001F44 */
@@ -3747,11 +3751,10 @@ static s32 mpegAudiocodecSetup(SceAudiocodecCodec *codec, void *edramAddr, u32 m
 }
 
 /* Subroutine mpegAudiocodecReleaseEdram - Address 0x000072BC */
-static s32 mpegAudiocodecReleaseEdram(void)
+static void mpegAudiocodecReleaseEdram(void)
 {
     if (g_audioCodec->edramAddr != NULL)
-        return sceAudiocodecReleaseEDRAM(g_audioCodec);
-    return 0;
+        sceAudiocodecReleaseEDRAM(g_audioCodec);
 }
 
 /* Subroutine mpegAudiocodecQueryMem - Address 0x000072F4 */
