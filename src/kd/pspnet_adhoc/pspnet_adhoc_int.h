@@ -282,14 +282,14 @@ void gameModeTerm(void);
 /* Removes the thread from the list of those using the socket. */
 static inline void adhocSockRemoveThread(AdhocSocket *sock, AdhocThread *thread)
 {
-    AdhocThread *cur = sock->threads;
+    AdhocThread *cur;
 
-    if (cur == thread) {
+    if (sock->threads == thread) {
         sock->threads = thread->next;
     } else {
-        while (cur->next != thread)
-            cur = cur->next;
-        cur->next = thread->next;
+        for (cur = sock->threads; cur->next != thread; cur = cur->next)
+            ;
+        cur->next = cur->next->next;
     }
 }
 
@@ -321,7 +321,7 @@ static inline void adhocMbufGetCluster(struct mbuf *m)
     }
 }
 
-/* IF_ENQUEUE() and IF_DEQUEUE() of NetBSD, on a queue of packets given by its head and tail. */
+/* Appends a packet to a queue given by its head and tail. */
 #define ADHOC_ENQUEUE(head, tail, m)            \
     do {                                        \
         (m)->m_nextpkt = NULL;                  \
@@ -332,14 +332,26 @@ static inline void adhocMbufGetCluster(struct mbuf *m)
         (tail) = (m);                           \
     } while (0)
 
-#define ADHOC_DEQUEUE(head, tail, m)            \
+/* IF_ENQUEUE() and IF_DEQUEUE() of NetBSD, on an interface queue. */
+#define ADHOC_IF_ENQUEUE(q, m)                  \
     do {                                        \
-        (m) = (head);                           \
+        (m)->m_nextpkt = NULL;                  \
+        if ((q)->tail == NULL)                  \
+            (q)->head = (m);                    \
+        else                                    \
+            (q)->tail->m_nextpkt = (m);         \
+        (q)->tail = (m);                        \
+        (q)->len++;                             \
+    } while (0)
+
+#define ADHOC_IF_DEQUEUE(q, m)                  \
+    do {                                        \
+        (m) = (q)->head;                        \
         if ((m) != NULL) {                      \
-            (head) = (m)->m_nextpkt;            \
-            if ((head) == NULL)                 \
-                (tail) = NULL;                  \
+            if (((q)->head = (m)->m_nextpkt) == NULL) \
+                (q)->tail = NULL;               \
             (m)->m_nextpkt = NULL;              \
+            (q)->len--;                         \
         }                                       \
     } while (0)
 

@@ -46,6 +46,18 @@ static inline void gameModeFreeBuffer(GameModeBuffer *buf)
     sceNetFreeInternal(buf);
 }
 
+/* Deletes the buffer with the given ID. */
+static inline s32 gameModeRemoveBuffer(s32 id)
+{
+    GameModeBuffer *buf = gameModeFindBuffer(id);
+
+    if (buf == NULL)
+        return SCE_NET_ADHOC_ERROR_NOT_CREATED;
+
+    gameModeFreeBuffer(buf);
+    return 0;
+}
+
 /* Subroutine sceNetAdhocGameModeCreateMaster - Address 0x00006BC0 */
 s32 sceNetAdhocGameModeCreateMaster(void *data, SceSize size)
 {
@@ -64,21 +76,21 @@ s32 sceNetAdhocGameModeCreateMaster(void *data, SceSize size)
     if (intr < 0)
         return intr;
 
-    if (g_initialized == 0) {
-        ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else if (sceWlanDevIsGameMode() == 0) {
-        ret = SCE_NET_ADHOC_ERROR_NOT_IN_GAMEMODE;
-    } else {
-        ret = sceNetGetLocalEtherAddr(addr);
-        if (ret >= 0) {
-            ret = gameModeCreateBuffer(addr, data, size);
-            if (ret >= 0) {
-                g_masterId = ret;
-                ret = 0;
-            }
-        }
-    }
-
+    ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
+    if (g_initialized == 0)
+        goto end;
+    ret = SCE_NET_ADHOC_ERROR_NOT_IN_GAMEMODE;
+    if (sceWlanDevIsGameMode() == 0)
+        goto end;
+    ret = sceNetGetLocalEtherAddr(addr);
+    if (ret < 0)
+        goto end;
+    ret = gameModeCreateBuffer(addr, data, size);
+    if (ret < 0)
+        goto end;
+    g_masterId = ret;
+    ret = 0;
+end:
     _sce_pspnet_splunlock(intr);
     return ret;
 }
@@ -100,13 +112,14 @@ s32 sceNetAdhocGameModeCreateReplica(const u8 *addr, void *data, SceSize size)
     if (intr < 0)
         return intr;
 
+    ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
     if (g_initialized == 0)
-        ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    else if (sceWlanDevIsGameMode() == 0)
-        ret = SCE_NET_ADHOC_ERROR_NOT_IN_GAMEMODE;
-    else
-        ret = gameModeCreateBuffer(addr, data, size);
-
+        goto end;
+    ret = SCE_NET_ADHOC_ERROR_NOT_IN_GAMEMODE;
+    if (sceWlanDevIsGameMode() == 0)
+        goto end;
+    ret = gameModeCreateBuffer(addr, data, size);
+end:
     _sce_pspnet_splunlock(intr);
     return ret;
 }
@@ -125,24 +138,26 @@ s32 sceNetAdhocGameModeUpdateMaster(void)
     if (intr < 0)
         return intr;
 
-    if (g_initialized == 0) {
-        ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else if (sceWlanDevIsGameMode() == 0) {
-        ret = SCE_NET_ADHOC_ERROR_NOT_IN_GAMEMODE;
-    } else if (g_masterId < 0) {
+    ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
+    if (g_initialized == 0)
+        goto end;
+    ret = SCE_NET_ADHOC_ERROR_NOT_IN_GAMEMODE;
+    if (sceWlanDevIsGameMode() == 0)
+        goto end;
+    ret = SCE_NET_ADHOC_ERROR_NOT_CREATED;
+    if (g_masterId < 0)
+        goto end;
+    buf = gameModeFindBuffer(g_masterId);
+    if (buf == NULL) {
         ret = SCE_NET_ADHOC_ERROR_NOT_CREATED;
-    } else {
-        buf = gameModeFindBuffer(g_masterId);
-        if (buf == NULL) {
-            ret = SCE_NET_ADHOC_ERROR_NOT_CREATED;
-        } else {
-            sceKernelMemcpy(buf->buf, buf->data, buf->size);
-            ret = sceNetAdhocAuth_lib_AAB06250(buf->buf, buf->bufSize);
-            if (ret >= 0)
-                ret = sceWlanGPSend(GAMEMODE_MASTER_SEND_ID, buf->buf, buf->bufSize);
-        }
+        goto end;
     }
-
+    sceKernelMemcpy(buf->buf, buf->data, buf->size);
+    ret = sceNetAdhocAuth_lib_AAB06250(buf->buf, buf->bufSize);
+    if (ret < 0)
+        goto end;
+    ret = sceWlanGPSend(GAMEMODE_MASTER_SEND_ID, buf->buf, buf->bufSize);
+end:
     _sce_pspnet_splunlock(intr);
     return ret;
 }
@@ -160,19 +175,11 @@ s32 sceNetAdhocGameModeDeleteMaster(void)
     if (intr < 0)
         return intr;
 
-    if (g_initialized == 0) {
-        ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else if (g_masterId < 0) {
+    ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
+    if (g_initialized != 0) {
         ret = SCE_NET_ADHOC_ERROR_NOT_CREATED;
-    } else {
-        GameModeBuffer *buf = gameModeFindBuffer(g_masterId);
-
-        if (buf == NULL) {
-            ret = SCE_NET_ADHOC_ERROR_NOT_CREATED;
-        } else {
-            gameModeFreeBuffer(buf);
-            ret = 0;
-        }
+        if (g_masterId >= 0)
+            ret = gameModeRemoveBuffer(g_masterId);
     }
 
     _sce_pspnet_splunlock(intr);
@@ -291,42 +298,45 @@ static s32 gameModeUpdateBuffer(s32 id, SceNetAdhocGameModeOptData *opt, s32 int
     s32 intr;
     s32 ret;
     GameModeBuffer *buf;
+    SceNetAdhocGameModeOptData info;
 
     intr = _sce_pspnet_spllock();
     if (intr < 0)
         return intr;
 
-    if (g_initialized == 0) {
-        ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else if (sceWlanDevIsGameMode() == 0) {
-        ret = SCE_NET_ADHOC_ERROR_NOT_IN_GAMEMODE;
-    } else {
-        buf = gameModeFindBuffer(id);
-        if (buf == NULL) {
-            ret = SCE_NET_ADHOC_ERROR_NOT_CREATED;
-        } else {
-            SceNetAdhocGameModeOptData info = { sizeof(info), 0, 0 };
-
-            ret = sceWlanGPRecv(id, buf->buf, buf->bufSize, &info);
-            if (ret >= 0) {
-                if (info.flag & 1) {
-                    ret = sceNetAdhocAuth_lib_015A8A64(buf->buf, buf->bufSize);
-                    if (ret >= 0)
-                        sceKernelMemcpy(buf->data, buf->buf, buf->size);
-                }
-                if (ret >= 0 && opt != NULL) {
-                    if (opt->size >= sizeof(*opt))
-                        opt->timeStamp = info.timeStamp;
-                    if (opt->size >= 8) {
-                        opt->flag = info.flag;
-                        if (!internal)
-                            opt->flag = info.flag & 0xFFFF;
-                    }
-                }
-            }
-        }
+    ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
+    if (g_initialized == 0)
+        goto end;
+    ret = SCE_NET_ADHOC_ERROR_NOT_IN_GAMEMODE;
+    if (sceWlanDevIsGameMode() == 0)
+        goto end;
+    buf = gameModeFindBuffer(id);
+    if (buf == NULL) {
+        ret = SCE_NET_ADHOC_ERROR_NOT_CREATED;
+        goto end;
     }
-
+    info.size = sizeof(info);
+    info.flag = 0;
+    info.timeStamp = 0;
+    ret = sceWlanGPRecv(id, buf->buf, buf->bufSize, &info);
+    if (ret < 0)
+        goto end;
+    if (info.flag & 1) {
+        ret = sceNetAdhocAuth_lib_015A8A64(buf->buf, buf->bufSize);
+        if (ret < 0)
+            goto end;
+        sceKernelMemcpy(buf->data, buf->buf, buf->size);
+    }
+    if (opt == NULL)
+        goto end;
+    if (opt->size >= sizeof(*opt))
+        opt->timeStamp = info.timeStamp;
+    if (opt->size >= 8) {
+        opt->flag = info.flag;
+        if (!internal)
+            opt->flag = info.flag & 0xFFFF;
+    }
+end:
     _sce_pspnet_splunlock(intr);
     return ret;
 }

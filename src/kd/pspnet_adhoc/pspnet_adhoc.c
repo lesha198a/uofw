@@ -95,6 +95,7 @@ s32 sceNetAdhocTerm(void)
 {
     s32 intr;
     s32 ret = 0;
+    struct mbuf *mbuf;
 
     if (_sceKernelCheckThreadStack() < 2016)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -103,27 +104,24 @@ s32 sceNetAdhocTerm(void)
     if (intr < 0)
         return intr;
 
-    if (g_initialized != 0) {
-        if (adhocSockHasThreads() != 0) {
-            ret = SCE_NET_ADHOC_ERROR_BUSY;
-        } else {
-            struct mbuf *mbuf;
-            gameModeTerm();
-            _sce_pspnet_stop_of_adhoc_module_in_if_ethersubr_core();
-            _sce_pspnet_stop_of_adhoc_module_in_netintr();
-            ptpTerm();
-            pdpTerm();
-            adhocSockTerm();
-            while (g_recvQueue.head != NULL) {
-                ADHOC_DEQUEUE(g_recvQueue.head, g_recvQueue.tail, mbuf);
-                if (mbuf != NULL)
-                    g_recvQueue.len--;
-                sceNetMFreem(mbuf);
-            }
-            g_initialized = 0;
-        }
+    if (g_initialized == 0)
+        goto end;
+    if (adhocSockHasThreads() != 0) {
+        ret = SCE_NET_ADHOC_ERROR_BUSY;
+        goto end;
     }
-
+    gameModeTerm();
+    _sce_pspnet_stop_of_adhoc_module_in_if_ethersubr_core();
+    _sce_pspnet_stop_of_adhoc_module_in_netintr();
+    ptpTerm();
+    pdpTerm();
+    adhocSockTerm();
+    while (g_recvQueue.head != NULL) {
+        ADHOC_IF_DEQUEUE(&g_recvQueue, mbuf);
+        sceNetMFreem(mbuf);
+    }
+    g_initialized = 0;
+end:
     _sce_pspnet_splunlock(intr);
     return ret;
 }
@@ -134,13 +132,10 @@ static void adhocRecvIntr(void)
     struct mbuf *mbuf;
     u8 proto;
 
-    while ((mbuf = g_recvQueue.head) != NULL) {
-        g_recvQueue.head = mbuf->m_nextpkt;
-        if (g_recvQueue.head == NULL)
-            g_recvQueue.tail = NULL;
-        mbuf->m_nextpkt = NULL;
-        g_recvQueue.len--;
-
+    for (;;) {
+        ADHOC_IF_DEQUEUE(&g_recvQueue, mbuf);
+        if (mbuf == NULL)
+            break;
         if (mbuf->m_pkthdr.len < 49) {
             sceNetMFreem(mbuf);
             continue;
@@ -150,12 +145,17 @@ static void adhocRecvIntr(void)
         else
             proto = mbuf->m_data[48];
 
-        if (proto == 1)
+        switch (proto) {
+        case ADHOC_PROTO_PDP:
             pdpInput(mbuf);
-        else if (proto == 2)
+            break;
+        case ADHOC_PROTO_PTP:
             ptpInput(mbuf);
-        else
+            break;
+        default:
             sceNetMFreem(mbuf);
+            break;
+        }
     }
 }
 
@@ -164,27 +164,21 @@ void adhocIfOutput(AdhocIfnet *ifp, struct mbuf *m)
 {
     /* A packet for the interface's own address is received instead of sent. */
     if (sceNetMemcmp(m->m_data, ADHOC_IF_ADDR(ifp), 6) == 0) {
-        if (g_recvQueue.len < g_recvQueue.maxLen) {
-            m->m_pkthdr.rcvif = ifp;
-            ADHOC_ENQUEUE(g_recvQueue.head, g_recvQueue.tail, m);
-            g_recvQueue.len++;
-            _sce_pspnet_schednetintr_with_evf(29);
-        } else {
-            g_recvQueue.drops++;
-            sceNetMFreem(m);
-        }
-    } else {
-        m->m_nextpkt = NULL;
-        m->m_flags |= M_ADHOC_AUTH;
-        if (ifp->sendQueue.tail != NULL)
-            ifp->sendQueue.tail->m_nextpkt = m;
-        else
-            ifp->sendQueue.head = m;
-        ifp->sendQueue.tail = m;
-        ifp->sendQueue.len++;
-        if (!(ifp->flags & IFF_OACTIVE))
-            ifp->start(ifp);
+        if (g_recvQueue.len >= g_recvQueue.maxLen)
+            goto drop;
+        m->m_pkthdr.rcvif = ifp;
+        ADHOC_IF_ENQUEUE(&g_recvQueue, m);
+        _sce_pspnet_schednetintr_with_evf(29);
+        return;
     }
+    m->m_flags |= M_ADHOC_AUTH;
+    ADHOC_IF_ENQUEUE(&ifp->sendQueue, m);
+    if (!(ifp->flags & IFF_OACTIVE))
+        ifp->start(ifp);
+    return;
+drop:
+    g_recvQueue.drops++;
+    sceNetMFreem(m);
 }
 
 /* Subroutine adhocGetRecvQueue - Address 0x0000047C */
@@ -347,18 +341,19 @@ s32 sceNetAdhocPollSocket(SceNetAdhocPollSd *sds, s32 count, u32 timeout, s32 fl
 /* Subroutine adhocPollSockets - Address 0x00000974 */
 static s32 adhocPollSockets(AdhocPollEntry *entries, s32 count)
 {
-    s32 ready = 0;
     s32 i;
+    s32 ready = 0;
 
-    for (i = 0; i < count; i++) {
-        AdhocSocket *sock = entries[i].sock;
-        SceNetAdhocPollSd *sd = entries[i].sd;
-        if (sock->type == 1)
-            sd->revents = pdpPollEvents(sock, sd->events);
-        else if (sock->type == 2)
-            sd->revents = ptpPollEvents(sock, sd->events);
-        if (sd->revents != 0)
-            ready++;
+    for (i = 0; i < count; i++, entries++) {
+        switch (entries->sock->type) {
+        case ADHOC_SOCK_PTP:
+            entries->sd->revents = ptpPollEvents(entries->sock, entries->sd->events);
+            break;
+        case ADHOC_SOCK_PDP:
+            entries->sd->revents = pdpPollEvents(entries->sock, entries->sd->events);
+            break;
+        }
+        ready += entries->sd->revents != 0;
     }
     return ready;
 }
@@ -368,6 +363,8 @@ s32 sceNetAdhocSetSocketAlert(s32 id, s32 alertMask)
 {
     s32 ret = 0;
     s32 intr;
+    s32 wake = 0;
+    AdhocSocket *sock;
 
     if (_sceKernelCheckThreadStack() < 2016)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -378,68 +375,67 @@ s32 sceNetAdhocSetSocketAlert(s32 id, s32 alertMask)
 
     if (g_initialized == 0) {
         ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else {
-        AdhocSocket *sock = g_sockList.head;
-        while (sock != NULL && sock->id != id)
-            sock = sock->next;
-
-        if (sock == NULL) {
-            ret = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
-        } else {
-            s32 wake = 0;
-            if ((alertMask & 0x10) != 0) {
-                if ((sock->flags & SCE_NET_ADHOC_F_ALERTSEND) == 0) {
-                    sock->flags |= SCE_NET_ADHOC_F_ALERTSEND;
-                    wake++;
-                }
-            } else {
-                sock->flags &= ~SCE_NET_ADHOC_F_ALERTSEND;
-            }
-            if ((alertMask & 0x20) != 0) {
-                if ((sock->flags & SCE_NET_ADHOC_F_ALERTRECV) == 0) {
-                    sock->flags |= SCE_NET_ADHOC_F_ALERTRECV;
-                    wake++;
-                }
-            } else {
-                sock->flags &= ~SCE_NET_ADHOC_F_ALERTRECV;
-            }
-            if ((alertMask & 0x40) != 0) {
-                if ((sock->flags & SCE_NET_ADHOC_F_ALERTPOLL) == 0) {
-                    sock->flags |= SCE_NET_ADHOC_F_ALERTPOLL;
-                    wake++;
-                }
-            } else {
-                sock->flags &= ~SCE_NET_ADHOC_F_ALERTPOLL;
-            }
-            if ((alertMask & 0x80) != 0) {
-                if ((sock->flags & 0x80u) == 0) {
-                    sock->flags |= 0x80u;
-                    wake++;
-                }
-            } else {
-                sock->flags &= ~0x80u;
-            }
-            if ((alertMask & 0x100) != 0) {
-                if ((sock->flags & 0x100u) == 0) {
-                    sock->flags |= 0x100u;
-                    wake++;
-                }
-            } else {
-                sock->flags &= ~0x100u;
-            }
-            if ((alertMask & 0x200) != 0) {
-                if ((sock->flags & 0x200u) == 0) {
-                    sock->flags |= 0x200u;
-                    wake++;
-                }
-            } else {
-                sock->flags &= ~0x200u;
-            }
-            if (wake != 0)
-                _sce_pspnet_adhoc_sabort(sock, alertMask);
-        }
+        goto end;
     }
-
+    for (sock = g_sockList.head; sock != NULL; sock = sock->next) {
+        if (sock->id == id)
+            break;
+    }
+    if (sock == NULL) {
+        ret = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
+        goto end;
+    }
+    if ((alertMask & 0x10) != 0) {
+        if ((sock->flags & SCE_NET_ADHOC_F_ALERTSEND) == 0) {
+            sock->flags |= SCE_NET_ADHOC_F_ALERTSEND;
+            wake++;
+        }
+    } else {
+        sock->flags &= ~SCE_NET_ADHOC_F_ALERTSEND;
+    }
+    if ((alertMask & 0x20) != 0) {
+        if ((sock->flags & SCE_NET_ADHOC_F_ALERTRECV) == 0) {
+            sock->flags |= SCE_NET_ADHOC_F_ALERTRECV;
+            wake++;
+        }
+    } else {
+        sock->flags &= ~SCE_NET_ADHOC_F_ALERTRECV;
+    }
+    if ((alertMask & 0x40) != 0) {
+        if ((sock->flags & SCE_NET_ADHOC_F_ALERTPOLL) == 0) {
+            sock->flags |= SCE_NET_ADHOC_F_ALERTPOLL;
+            wake++;
+        }
+    } else {
+        sock->flags &= ~SCE_NET_ADHOC_F_ALERTPOLL;
+    }
+    if ((alertMask & 0x80) != 0) {
+        if ((sock->flags & 0x80) == 0) {
+            sock->flags |= 0x80;
+            wake++;
+        }
+    } else {
+        sock->flags &= ~0x80;
+    }
+    if ((alertMask & 0x100) != 0) {
+        if ((sock->flags & 0x100) == 0) {
+            sock->flags |= 0x100;
+            wake++;
+        }
+    } else {
+        sock->flags &= ~0x100;
+    }
+    if ((alertMask & 0x200) != 0) {
+        if ((sock->flags & 0x200) == 0) {
+            sock->flags |= 0x200;
+            wake++;
+        }
+    } else {
+        sock->flags &= ~0x200;
+    }
+    if (wake != 0)
+        _sce_pspnet_adhoc_sabort(sock, alertMask);
+end:
     _sce_pspnet_splunlock(intr);
     return ret;
 }
@@ -449,6 +445,7 @@ s32 sceNetAdhocGetSocketAlert(s32 id, s32 *alertOut)
 {
     s32 ret = 0;
     s32 intr;
+    AdhocSocket *sock;
 
     if (_sceKernelCheckThreadStack() < 2032)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -461,30 +458,30 @@ s32 sceNetAdhocGetSocketAlert(s32 id, s32 *alertOut)
 
     if (g_initialized == 0) {
         ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else {
-        AdhocSocket *sock = g_sockList.head;
-        while (sock != NULL && sock->id != id)
-            sock = sock->next;
-
-        if (sock == NULL) {
-            ret = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
-        } else {
-            *alertOut = 0;
-            if ((sock->flags & SCE_NET_ADHOC_F_ALERTSEND) != 0)
-                *alertOut = 0x10;
-            if ((sock->flags & SCE_NET_ADHOC_F_ALERTRECV) != 0)
-                *alertOut |= 0x20;
-            if ((sock->flags & SCE_NET_ADHOC_F_ALERTPOLL) != 0)
-                *alertOut |= 0x40;
-            if ((sock->flags & 0x80u) != 0)
-                *alertOut |= 0x80;
-            if ((sock->flags & 0x100u) != 0)
-                *alertOut |= 0x100;
-            if ((sock->flags & 0x200u) != 0)
-                *alertOut |= 0x200;
-        }
+        goto end;
     }
-
+    for (sock = g_sockList.head; sock != NULL; sock = sock->next) {
+        if (sock->id == id)
+            break;
+    }
+    if (sock == NULL) {
+        ret = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
+        goto end;
+    }
+    *alertOut = 0;
+    if ((sock->flags & SCE_NET_ADHOC_F_ALERTSEND) != 0)
+        *alertOut = 0x10;
+    if ((sock->flags & SCE_NET_ADHOC_F_ALERTRECV) != 0)
+        *alertOut |= 0x20;
+    if ((sock->flags & SCE_NET_ADHOC_F_ALERTPOLL) != 0)
+        *alertOut |= 0x40;
+    if ((sock->flags & 0x80) != 0)
+        *alertOut |= 0x80;
+    if ((sock->flags & 0x100) != 0)
+        *alertOut |= 0x100;
+    if ((sock->flags & 0x200) != 0)
+        *alertOut |= 0x200;
+end:
     _sce_pspnet_splunlock(intr);
     return ret;
 }
@@ -529,32 +526,31 @@ static void adhocSockTerm(void)
 /* Subroutine adhocSockFind - Address 0x00000E90 */
 AdhocSocket *adhocSockFind(u8 type, s32 id)
 {
-    AdhocSocket *sock = g_sockList.head;
+    AdhocSocket *sock;
 
-    while (sock != NULL) {
-        if (type == 0 || sock->type == type) {
-            if (sock->id == id)
-                return sock;
-        }
-        sock = sock->next;
+    for (sock = g_sockList.head; sock != NULL; sock = sock->next) {
+        if ((type == 0 || sock->type == type) && sock->id == id)
+            break;
     }
-    return NULL;
+    return sock;
 }
 
 /* Subroutine adhocSockAllocId - Address 0x00000ED8 */
 s32 adhocSockAllocId(void)
 {
-    s32 cand = (g_lastSockId == 255) ? 1 : (g_lastSockId + 1);
+    s32 cand;
+    AdhocSocket *sock;
 
-    while (cand != g_lastSockId) {
-        AdhocSocket *sock = g_sockList.head;
-        while (sock != NULL && sock->id != cand)
-            sock = sock->next;
+    cand = (g_lastSockId == 255) ? 1 : g_lastSockId + 1;
+    for (; cand != g_lastSockId; cand = (cand == 255) ? 1 : cand + 1) {
+        for (sock = g_sockList.head; sock != NULL; sock = sock->next) {
+            if (sock->id == cand)
+                break;
+        }
         if (sock == NULL) {
             g_lastSockId = cand;
             return cand;
         }
-        cand = (cand == 255) ? 1 : (cand + 1);
     }
     return -1;
 }
@@ -608,21 +604,16 @@ static s32 adhocSockHasThreads(void)
 /* Subroutine adhocSockAbort - Address 0x00001078 */
 static void adhocSockAbort(AdhocSocket *sock, s32 flag)
 {
-    AdhocThread *thread = sock->threads;
-    s32 maskPoll = flag & 0x40;
-    s32 maskSend = flag & 0x210;
-    s32 maskRecv = flag & 0x1A0;
+    AdhocThread *thread;
 
-    while (thread != NULL) {
-        void *chan = thread->waitChan;
-        if (chan != NULL) {
-            if ((maskSend != 0 && chan == sock->sendChan) ||
-                (maskRecv != 0 && chan == sock->recvChan) ||
-                (maskPoll != 0 && chan == sock->pollChan)) {
+    for (thread = sock->threads; thread != NULL; thread = thread->next) {
+        if (thread->waitChan != NULL) {
+            if (((flag & 0x210) && thread->waitChan == sock->sendChan)
+                || ((flag & 0x1A0) && thread->waitChan == sock->recvChan)
+                || ((flag & 0x40) && thread->waitChan == sock->pollChan)) {
                 thread->waitChan = NULL;
                 sceKernelSignalSema(thread->semaId, 1);
             }
         }
-        thread = thread->next;
     }
 }

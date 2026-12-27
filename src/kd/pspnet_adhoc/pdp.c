@@ -53,6 +53,33 @@ static inline void pdpUnlinkPcb(AdhocSocket *sock)
     sceNetFreeInternal(pdp);
 }
 
+/* The PCB bound to the given address and port. */
+static inline PdpPcb *pdpFindPcb(const u8 *mac, u16 port)
+{
+    PdpPcb *pdp;
+
+    for (pdp = g_pdpList.head; pdp != NULL; pdp = pdp->next) {
+        if (sceNetMemcmp(pdp->addr, mac, 6) == 0 && pdp->port == port)
+            break;
+    }
+    return pdp;
+}
+
+/* A free port in 0x4000 - 0x7FFF for the address, or 0. */
+static inline u16 pdpAllocPort(const u8 *mac)
+{
+    u16 port;
+
+    for (port = (g_pdpAnonPort == 0x7FFF) ? 0x4000 : g_pdpAnonPort + 1; port != g_pdpAnonPort;
+         port = (port == 0x7FFF) ? 0x4000 : port + 1) {
+        if (pdpFindPcb(mac, port) == NULL) {
+            g_pdpAnonPort = port;
+            return port;
+        }
+    }
+    return 0;
+}
+
 /* Subroutine sceNetAdhocPdpCreate - Address 0x00001130 */
 s32 sceNetAdhocPdpCreate(const u8 *mac, u16 port, u32 bufSize, s32 flags)
 {
@@ -108,8 +135,9 @@ s32 sceNetAdhocPdpCreate(const u8 *mac, u16 port, u32 bufSize, s32 flags)
 /* Subroutine sceNetAdhocPdpSend - Address 0x000012AC */
 s32 sceNetAdhocPdpSend(s32 id, const u8 *dstAddr, u16 dport, const void *buf, s32 len, u32 timeout, s32 flags)
 {
-    s32 err = 0;
+    s32 err;
     AdhocThread *thread;
+    AdhocSocket *sock;
     s32 intr;
 
     if (_sceKernelCheckThreadStack() < 1984)
@@ -124,27 +152,29 @@ s32 sceNetAdhocPdpSend(s32 id, const u8 *dstAddr, u16 dport, const void *buf, s3
     intr = _sce_pspnet_spllock();
     if (intr < 0) {
         err = intr;
-    } else if (g_initialized == 0) {
-        err = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else {
-        AdhocSocket *sock = adhocSockFind(1, id);
-        if (sock == NULL) {
-            err = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
-        } else {
-            thread->next = sock->threads;
-            sock->threads = thread;
-            err = pdpSendInternal(sock, dstAddr, dport, buf, len, timeout, flags);
-            adhocSockRemoveThread(sock, thread);
-            if ((sock->flags & ADHOC_SOCK_DELETED) != 0) {
-                if (sock->threads == NULL) {
-                    pdpFreePcb(sock);
-                    adhocSockTryFree(sock);
-                }
-                err = SCE_NET_ADHOC_ERROR_SOCKET_DELETED;
-            }
-        }
+        goto end;
     }
-
+    if (g_initialized == 0) {
+        err = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    sock = adhocSockFind(1, id);
+    if (sock == NULL) {
+        err = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
+        goto end;
+    }
+    thread->next = sock->threads;
+    sock->threads = thread;
+    err = pdpSendInternal(sock, dstAddr, dport, buf, len, timeout, flags);
+    adhocSockRemoveThread(sock, thread);
+    if ((sock->flags & ADHOC_SOCK_DELETED) != 0) {
+        if (sock->threads == NULL) {
+            pdpFreePcb(sock);
+            adhocSockTryFree(sock);
+        }
+        err = SCE_NET_ADHOC_ERROR_SOCKET_DELETED;
+    }
+end:
     _sce_pspnet_splunlock(intr);
     _sce_pspnet_thread_leave(thread, 0);
     return err;
@@ -155,6 +185,9 @@ s32 sceNetAdhocPdpDelete(s32 id, s32 flags)
 {
     s32 ret = 0;
     s32 intr;
+    AdhocSocket *sock;
+    PdpPcb *pdp;
+    AdhocIfnet *ifp;
 
     if (_sceKernelCheckThreadStack() < 2016)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -167,48 +200,47 @@ s32 sceNetAdhocPdpDelete(s32 id, s32 flags)
 
     if (g_initialized == 0) {
         ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else {
-        AdhocSocket *sock = adhocSockFind(1, id);
-        if (sock == NULL) {
-            ret = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
-        } else {
-            PdpPcb *pdp = (PdpPcb *)sock->pcb;
-            AdhocIfnet *ifp;
+        goto end;
+    }
+    sock = adhocSockFind(1, id);
+    if (sock == NULL) {
+        ret = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
+        goto end;
+    }
+    pdp = (PdpPcb *)sock->pcb;
 
-            if ((pdp->recvWaitFlags & ADHOC_WAIT_CALL) != 0) {
-                pdp->recvWaitFlags &= ~ADHOC_WAIT_CALL;
-                _sce_pspnet_wakeup(&pdp->recvHead);
-            }
-            if ((pdp->recvWaitFlags & ADHOC_WAIT_POLL) != 0) {
-                pdp->recvWaitFlags &= ~ADHOC_WAIT_POLL;
-                _sce_pspnet_wakeup(&g_pollChan);
-            }
-
-            ifp = _sce_pspnet_ifplookup_lladdr(pdp->addr);
-            if (ifp != NULL) {
-                if ((ifp->waitFlags & ADHOC_WAIT_CALL) != 0) {
-                    ifp->waitFlags &= ~1u;
-                    _sce_pspnet_wakeup(&ifp->sendQueue.head);
-                }
-                if ((ifp->waitFlags & ADHOC_WAIT_POLL) != 0) {
-                    ifp->waitFlags &= ~2u;
-                    _sce_pspnet_wakeup(&g_pollChan);
-                }
-            } else {
-                _sce_pspnet_wakeup(sock->sendChan);
-                _sce_pspnet_wakeup(&g_pollChan);
-            }
-
-            pdpFlushQueues(pdp);
-            sock->flags |= ADHOC_SOCK_DELETED;
-            sock->id = -1;
-            if (sock->threads == NULL) {
-                pdpFreePcb(sock);
-                adhocSockTryFree(sock);
-            }
-        }
+    if ((pdp->recvWaitFlags & ADHOC_WAIT_CALL) != 0) {
+        pdp->recvWaitFlags &= ~ADHOC_WAIT_CALL;
+        _sce_pspnet_wakeup(&pdp->recvHead);
+    }
+    if ((pdp->recvWaitFlags & ADHOC_WAIT_POLL) != 0) {
+        pdp->recvWaitFlags &= ~ADHOC_WAIT_POLL;
+        _sce_pspnet_wakeup(&g_pollChan);
     }
 
+    ifp = _sce_pspnet_ifplookup_lladdr(pdp->addr);
+    if (ifp != NULL) {
+        if ((ifp->waitFlags & ADHOC_WAIT_CALL) != 0) {
+            ifp->waitFlags &= ~ADHOC_WAIT_CALL;
+            _sce_pspnet_wakeup(&ifp->sendQueue.head);
+        }
+        if ((ifp->waitFlags & ADHOC_WAIT_POLL) != 0) {
+            ifp->waitFlags &= ~ADHOC_WAIT_POLL;
+            _sce_pspnet_wakeup(&g_pollChan);
+        }
+    } else {
+        _sce_pspnet_wakeup(sock->sendChan);
+        _sce_pspnet_wakeup(&g_pollChan);
+    }
+
+    pdpFlushQueues(pdp);
+    sock->flags |= ADHOC_SOCK_DELETED;
+    sock->id = -1;
+    if (sock->threads == NULL) {
+        pdpFreePcb(sock);
+        adhocSockTryFree(sock);
+    }
+end:
     _sce_pspnet_splunlock(intr);
     return ret;
 }
@@ -521,37 +553,41 @@ s32 sceNetAdhoc_lib_1059683E(void *stat)
 static s32 pdpRecvById(s32 id, u8 *srcAddr, u16 *sport, void *buf, s32 *len, u32 timeout, s32 flags,
                        SceNetAdhocPdpRfInfo *extra)
 {
-    s32 err = 0;
-    AdhocThread *thread = _sce_pspnet_thread_enter(&err);
+    s32 err;
+    AdhocThread *thread;
+    AdhocSocket *sock;
     s32 intr;
 
+    thread = _sce_pspnet_thread_enter(&err);
     if (thread == NULL)
         return err;
 
     intr = _sce_pspnet_spllock();
     if (intr < 0) {
         err = intr;
-    } else if (g_initialized == 0) {
-        err = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
-    } else {
-        AdhocSocket *sock = adhocSockFind(1, id);
-        if (sock == NULL) {
-            err = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
-        } else {
-            thread->next = sock->threads;
-            sock->threads = thread;
-            err = pdpRecvInternal(sock, srcAddr, sport, buf, len, timeout, flags, extra);
-            adhocSockRemoveThread(sock, thread);
-            if ((sock->flags & ADHOC_SOCK_DELETED) != 0) {
-                if (sock->threads == NULL) {
-                    pdpFreePcb(sock);
-                    adhocSockTryFree(sock);
-                }
-                err = SCE_NET_ADHOC_ERROR_SOCKET_DELETED;
-            }
-        }
+        goto end;
     }
-
+    if (g_initialized == 0) {
+        err = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    sock = adhocSockFind(1, id);
+    if (sock == NULL) {
+        err = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
+        goto end;
+    }
+    thread->next = sock->threads;
+    sock->threads = thread;
+    err = pdpRecvInternal(sock, srcAddr, sport, buf, len, timeout, flags, extra);
+    adhocSockRemoveThread(sock, thread);
+    if ((sock->flags & ADHOC_SOCK_DELETED) != 0) {
+        if (sock->threads == NULL) {
+            pdpFreePcb(sock);
+            adhocSockTryFree(sock);
+        }
+        err = SCE_NET_ADHOC_ERROR_SOCKET_DELETED;
+    }
+end:
     _sce_pspnet_splunlock(intr);
     _sce_pspnet_thread_leave(thread, 0);
     return err;
@@ -563,12 +599,12 @@ static void pdpFlushQueues(PdpPcb *pdp)
     struct mbuf *mbuf;
     PdpFrag *frag;
 
-    while ((mbuf = pdp->recvHead) != NULL) {
-        pdp->recvHead = mbuf->m_nextpkt;
-        if (pdp->recvHead == NULL)
+    while (pdp->recvHead != NULL) {
+        mbuf = pdp->recvHead;
+        if ((pdp->recvHead = mbuf->m_nextpkt) == NULL)
             pdp->recvTail = NULL;
         mbuf->m_nextpkt = NULL;
-        pdp->recvLen = pdp->recvLen - (u32)mbuf->m_pkthdr.len + 60u;
+        pdp->recvLen = pdp->recvLen - mbuf->m_pkthdr.len + ADHOC_HDR_SIZE;
         sceNetMFreem(mbuf);
     }
     pdp->recvSize = 0;
@@ -839,69 +875,51 @@ void pdpTerm(void)
 static s32 pdpAllocPcb(AdhocSocket *sock)
 {
     PdpPcb *pdp = (PdpPcb *)sceNetMallocInternal(sizeof(PdpPcb));
-    PdpPcb **oldTail;
 
     if (pdp == NULL)
         return SCE_NET_ERROR_NO_MEMORY;
 
     sceKernelMemset(pdp, 0, sizeof(PdpPcb));
+    pdp->fragHead = NULL;
+    pdp->fragTail = &pdp->fragHead;
+    pdp->sock = sock;
+    sock->pcb = pdp;
     pdp->next = NULL;
     pdp->prev = g_pdpList.tail;
-    oldTail = g_pdpList.tail;
-    sock->pcb = pdp;
+    *g_pdpList.tail = pdp;
     g_pdpList.tail = &pdp->next;
-    *oldTail = pdp;
-    ((PdpPcb *)sock->pcb)->fragHead = NULL;
-    ((PdpPcb *)sock->pcb)->sock = sock;
-    ((PdpPcb *)sock->pcb)->fragTail = &pdp->fragHead;
     return 0;
 }
 
 /* Subroutine pdpBindPcb - Address 0x00002B2C */
 static s32 pdpBindPcb(PdpPcb *pdp, const u8 *mac, u16 port)
 {
-    AdhocIfnet *ifp = _sce_pspnet_ifplookup_lladdr(mac);
-    u16 chosenPort = port;
+    AdhocIfnet *ifp;
+    AdhocSocket *sock;
+    u16 chosenPort;
 
+    ifp = _sce_pspnet_ifplookup_lladdr(mac);
     if (ifp == NULL)
         return SCE_NET_ADHOC_ERROR_INVALID_ADDR;
 
-    if (chosenPort == 0) {
-        u16 cand = (g_pdpAnonPort == 0x7FFF) ? 0x4000 : (u16)(g_pdpAnonPort + 1);
-        chosenPort = 0;
-        while (cand != g_pdpAnonPort) {
-            PdpPcb *cur = g_pdpList.head;
-            while (cur != NULL) {
-                if (sceNetMemcmp(cur->addr, mac, 6) == 0 && cur->port == cand)
-                    break;
-                cur = cur->next;
-            }
-            if (cur == NULL) {
-                g_pdpAnonPort = cand;
-                chosenPort = cand;
-                break;
-            }
-            cand = (cand == 0x7FFF) ? 0x4000 : (u16)(cand + 1);
-        }
+    if (port == 0) {
+        chosenPort = pdpAllocPort(mac);
         if (chosenPort == 0)
             return SCE_NET_ADHOC_ERROR_PORT_NOT_AVAIL;
     } else {
-        PdpPcb *cur;
-        if (chosenPort == 0xFFFF)
+        if (port == 0xFFFF)
             return SCE_NET_ADHOC_ERROR_INVALID_PORT;
-        cur = g_pdpList.head;
-        while (cur != NULL) {
-            if (sceNetMemcmp(cur->addr, mac, 6) == 0 && cur->port == chosenPort)
-                return SCE_NET_ADHOC_ERROR_PORT_IN_USE;
-            cur = cur->next;
-        }
+        if (pdpFindPcb(mac, port) != NULL)
+            return SCE_NET_ADHOC_ERROR_PORT_IN_USE;
+        chosenPort = port;
     }
 
     sceKernelMemcpy(pdp->addr, mac, 6);
     pdp->port = chosenPort;
-    pdp->sock->sendChan = &ifp->sendQueue.head;
-    pdp->sock->recvChan = &pdp->recvHead;
-    pdp->sock->pollChan = &g_pollChan;
+    sock = pdp->sock;
+    sock->sendChan = &ifp->sendQueue.head;
+    sock->recvChan = &pdp->recvHead;
+    sock->pollChan = &g_pollChan;
     return 0;
 }
 
@@ -934,17 +952,18 @@ void pdpIfSent(AdhocIfnet *ifp)
 /* Subroutine pdpPollEvents - Address 0x00002DC4 */
 s32 pdpPollEvents(AdhocSocket *sock, s32 events)
 {
-    PdpPcb *pdp = (PdpPcb *)sock->pcb;
-    AdhocIfnet *ifp = _sce_pspnet_ifplookup_lladdr(pdp->addr);
+    PdpPcb *pdp;
+    AdhocIfnet *ifp;
     s32 revents = 0;
+
+    pdp = (PdpPcb *)sock->pcb;
+    ifp = _sce_pspnet_ifplookup_lladdr(pdp->addr);
 
     if ((events & SCE_NET_ADHOC_EV_RECV) != 0 && pdp->recvHead != NULL)
         revents = SCE_NET_ADHOC_EV_RECV;
 
-    if ((events & SCE_NET_ADHOC_EV_SEND) != 0) {
-        if (ifp == NULL || ifp->sendQueue.len < ifp->sendQueue.maxLen)
-            revents |= SCE_NET_ADHOC_EV_SEND;
-    }
+    if ((events & SCE_NET_ADHOC_EV_SEND) != 0 && (ifp == NULL || ifp->sendQueue.len < ifp->sendQueue.maxLen))
+        revents |= SCE_NET_ADHOC_EV_SEND;
 
     if (revents == 0) {
         if ((events & SCE_NET_ADHOC_EV_RECV) != 0)
