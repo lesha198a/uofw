@@ -83,7 +83,7 @@ PSP_EXPORT_FUNC_NID(sceKernelLoadModuleForLoadExecVSHMs6, 0xE8422026)
 PSP_EXPORT_FUNC_NID(sceKernelLoadModuleBufferBootInitConfig, 0xE8B9D19D)
 PSP_EXPORT_FUNC_NID(sceKernelStopUnloadSelfModule, 0xE97E0DB7)
 PSP_EXPORT_FUNC_NID(sceKernelStopUnloadSelfModuleWithStatus, 0xEE6E8F49)
-PSP_EXPORT_FUNC_NID(sceKernelLoadModuleByID, 0xEEC2A745)
+PSP_EXPORT_FUNC_NID(sceKernelLoadModuleByIDForKernel, 0xEEC2A745)
 PSP_EXPORT_FUNC_NID(sceKernelLoadModuleBootInitConfig, 0xF7C7FEBC)
 PSP_EXPORT_FUNC_NID(sceKernelLoadModuleForLoadExecVSHMs1, 0xFE61F16D)
 PSP_EXPORT_END

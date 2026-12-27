@@ -1939,7 +1939,7 @@ SceUID sceKernelLoadModuleToBlock(const char *path, SceUID blockId, SceUID *pNew
 
     //0x0000378C, 0x00003798 - 0x000037AC
     if ((status = _checkCallConditionKernel()) < 0 || (status = _checkPathConditions(path)) < 0
-            || _checkLMOptionConditions(pOption)) {
+            || (status = _checkLMOptionConditions(pOption)) < 0) {
         pspSetK1(oldK1);
         return status;
     }
@@ -2030,7 +2030,8 @@ SceUID sceKernelLoadModuleBootInitConfig(const char *path, s32 flag, const SceKe
     }
 
     //0x00003A24 - 0x00003A5C
-    if ((status = _checkCallConditionKernel()) < 0 || (status = _checkLMOptionConditions(pOption)) < 0) {
+    if ((status = _checkCallConditionKernel()) < 0 || (status = _checkPathConditions(path)) < 0
+            || (status = _checkLMOptionConditions(pOption)) < 0) {
         pspSetK1(oldK1);
         return status;
     }
@@ -2091,7 +2092,8 @@ SceUID sceKernelLoadModuleDeci(const char *path, s32 flag, const SceKernelLMOpti
     }
 
     //0x00003C10 - 0x00003C48
-    if ((status = _checkCallConditionKernel()) < 0 || (status = _checkLMOptionConditions(pOption)) < 0) {
+    if ((status = _checkCallConditionKernel()) < 0 || (status = _checkPathConditions(path)) < 0
+            || (status = _checkLMOptionConditions(pOption)) < 0) {
         pspSetK1(oldK1);
         return status;
     }

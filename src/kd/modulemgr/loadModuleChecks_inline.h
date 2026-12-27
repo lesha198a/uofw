@@ -45,7 +45,7 @@ static inline s32 _checkPathConditions(const char *path)
 // sub_00007620
 static inline s32 _checkLMOptionConditions(const SceKernelLMOption *pOption)
 {
-    s32 sdkVersion;
+    u32 sdkVersion;
 
     if (pOption == NULL)
         return SCE_ERROR_OK;
@@ -63,7 +63,7 @@ static inline s32 _checkLMOptionConditions(const SceKernelLMOption *pOption)
 // sub_00007620
 static inline s32 _checkSMOptionConditions(const SceKernelSMOption *pOption)
 {
-    s32 sdkVersion;
+    u32 sdkVersion;
 
     if (pOption == NULL)
         return SCE_ERROR_OK;
@@ -81,21 +81,17 @@ static inline s32 _checkSMOptionConditions(const SceKernelSMOption *pOption)
     return SCE_ERROR_OK;
 }
 
-static inline s32 _checkMemoryBlockInfoConditions(const SceSysmemMemoryBlockInfo *pBlkInfo, u64 offset)
+static inline s32 _checkMemoryBlockInfoConditions(const SceSysmemMemoryBlockInfo *pBlkInfo, SceOff offset)
 {
-    u32 offsetLow;
-    u32 offsetHigh;
-
     if (!pspK1DynBufOk((void *)pBlkInfo->addr, pBlkInfo->memSize)) // 0x00000D00
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
 
-    offsetLow = (u32)offset;
-    offsetHigh = (u32)(offset >> 32);
-    if (offsetHigh > 0 || ((offsetHigh == 0) && (pBlkInfo->memSize < offsetLow))) //0x00000D10 & 0x00000D18 & 0x00000E08
+    // UOFW: a negative offset is not refused here.
+    if (offset > (SceOff)pBlkInfo->memSize) //0x00000D10 & 0x00000D18 & 0x00000E08
         return SCE_ERROR_KERNEL_INVALID_ARGUMENT;
 
     /* Only allow offsets which are a multiple of 64. */
-    if (offsetLow & 0x3F) // 0x00000D38
+    if (offset & 0x3F) // 0x00000D38
         return SCE_ERROR_KERNEL_INVALID_ARGUMENT;
 
     return SCE_ERROR_OK;
