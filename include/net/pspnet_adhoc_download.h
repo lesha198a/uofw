@@ -78,7 +78,7 @@ typedef struct SceNetAdhocDownloadServerInfo {
     u8 padding[2]; // 150
 } SceNetAdhocDownloadServerInfo; /* Size of SceNetAdhocDownloadServerInfo: 152 */
 
-/** The status of one worker of a distribution server, see sceNetAdhocDownload_0A531FBE(). */
+/** The status of one worker of a distribution server, see sceNetAdhocDistributeGetWorkerStatus(). */
 typedef struct {
     /** 0: stopped, 1: waiting for a client, 2: selecting it, 3: sending, 4: done. */
     s32 state;
@@ -130,28 +130,28 @@ s32 sceNetAdhocDownloadAbortRecv(void);
 /* Distribution server */
 
 /* Initialize (like sceNetAdhocDownloadInitServer() and sceNetAdhocDownload_04077014()). */
-s32 sceNetAdhocDownload_48252AF0(SceSize poolSize);
+s32 sceNetAdhocDistributeInitServer(SceSize poolSize);
 s32 sceNetAdhocDownload_E01A6429(SceSize poolSize, s32 partition);
 /* Terminate. */
-s32 sceNetAdhocDownload_827157E2(void);
+s32 sceNetAdhocDistributeTermServer(void);
 /* Create. */
-s32 sceNetAdhocDownload_3B6A7B35(s32 maxWorkers, s32 workerPriority, s32 workerStackSize, SceSize dataLen,
-                                 const void *data, const void *extra, s32 totalSize, void *arg,
-                                 SceNetAdhocDownloadDistributeHandler handler, s32 maxConcurrent);
+s32 sceNetAdhocDistributeCreateServer(s32 maxWorkers, s32 workerPriority, s32 workerStackSize, SceSize dataLen,
+                                      const void *data, const void *extra, s32 totalSize, void *arg,
+                                      SceNetAdhocDownloadDistributeHandler handler, s32 maxConcurrent);
 s32 sceNetAdhocDownload_90B616A4(s32 maxWorkers, s32 workerPriority, s32 workerStackSize, s32 workerPartition,
                                  SceSize dataLen, const void *data, const void *extra, s32 totalSize, void *arg,
                                  SceNetAdhocDownloadDistributeHandler handler, s32 maxConcurrent);
 /* Delete. */
-s32 sceNetAdhocDownload_A45230D9(void);
+s32 sceNetAdhocDistributeDeleteServer(void);
 /* Start. */
-s32 sceNetAdhocDownload_8A987F07(s32 eventPriority, s32 eventStackSize, s32 inputPriority, s32 inputStackSize);
+s32 sceNetAdhocDistributeStartServer(s32 eventPriority, s32 eventStackSize, s32 inputPriority, s32 inputStackSize);
 s32 sceNetAdhocDownload_3E91D2DC(s32 eventPriority, s32 eventStackSize, s32 eventPartition, s32 inputPriority,
                                  s32 inputStackSize, s32 inputPartition);
 /* Stop. */
-s32 sceNetAdhocDownload_4C542FD1(void);
+s32 sceNetAdhocDistributeStopServer(void);
 /* Lets a finished worker take the next client. */
-s32 sceNetAdhocDownload_48F87AB1(s32 workerId);
+s32 sceNetAdhocDistributeRestartWorker(s32 workerId);
 /* Gets the status of a worker. */
-s32 sceNetAdhocDownload_0A531FBE(s32 workerId, SceNetAdhocDownloadWorkerStatus *status);
+s32 sceNetAdhocDistributeGetWorkerStatus(s32 workerId, SceNetAdhocDownloadWorkerStatus *status);
 
 #endif /* PSPNET_ADHOC_DOWNLOAD_H */

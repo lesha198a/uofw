@@ -47,7 +47,7 @@ s32 sceNetAdhocMatchingCancelTarget(s32 id, u8 *addr);
 /* Replaces the optional data sent with the "hello" packets. */
 s32 sceNetAdhocMatchingSetHelloOpt(s32 id, s32 optLen, void *opt);
 /* sceNetAdhocMatchingStart() which also takes the memory partitions of the two threads' stacks. */
-s32 sceNetAdhocMatching_E8454C65(s32 id, s32 eventPriority, s32 eventStackSize, s32 eventPartition,
-                                 s32 inputPriority, s32 inputStackSize, s32 inputPartition, s32 optLen, void *opt);
+s32 sceNetAdhocMatchingStartInternal(s32 id, s32 eventPriority, s32 eventStackSize, s32 eventPartition,
+                                     s32 inputPriority, s32 inputStackSize, s32 inputPartition, s32 optLen, void *opt);
 
 #endif /* PSPNET_ADHOC_MATCHING_H */

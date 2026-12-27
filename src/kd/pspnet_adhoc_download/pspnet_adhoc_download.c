@@ -686,9 +686,9 @@ static s32 ServerStart(s32 eventPriority, s32 eventStackSize, s32 eventPartition
         return SCE_NET_ADHOC_DOWNLOAD_ERROR_INVALID_STATE;
 
     g_server->state = SERVER_STATE_LISTENING;
-    res = sceNetAdhocMatching_E8454C65(g_server->matchingId, eventPriority, eventStackSize, eventPartition,
-                                       inputPriority, inputStackSize, inputPartition, g_server->optLen,
-                                       g_server->opt);
+    res = sceNetAdhocMatchingStartInternal(g_server->matchingId, eventPriority, eventStackSize, eventPartition,
+                                           inputPriority, inputStackSize, inputPartition, g_server->optLen,
+                                           g_server->opt);
     if (res < 0) {
         g_server->state = SERVER_STATE_STOPPED;
         return res;
@@ -1163,8 +1163,8 @@ s32 sceNetAdhocDownloadStartClient(s32 eventPriority, s32 eventStackSize, s32 in
         return SCE_NET_ADHOC_DOWNLOAD_ERROR_INVALID_STATE;
 
     g_client->state = CLIENT_STATE_SEARCHING;
-    res = sceNetAdhocMatching_E8454C65(g_client->matchingId, eventPriority, eventStackSize, USER_PARTITION,
-                                       inputPriority, inputStackSize, USER_PARTITION, 0, NULL);
+    res = sceNetAdhocMatchingStartInternal(g_client->matchingId, eventPriority, eventStackSize, USER_PARTITION,
+                                           inputPriority, inputStackSize, USER_PARTITION, 0, NULL);
     if (res < 0) {
         g_client->state = CLIENT_STATE_STOPPED;
         return res;
@@ -1188,8 +1188,8 @@ s32 sceNetAdhocDownload_24FD9B7A(s32 eventPriority, s32 eventStackSize, s32 even
         return SCE_NET_ADHOC_DOWNLOAD_ERROR_INVALID_STATE;
 
     g_client->state = CLIENT_STATE_SEARCHING;
-    res = sceNetAdhocMatching_E8454C65(g_client->matchingId, eventPriority, eventStackSize, eventPartition,
-                                       inputPriority, inputStackSize, inputPartition, 0, NULL);
+    res = sceNetAdhocMatchingStartInternal(g_client->matchingId, eventPriority, eventStackSize, eventPartition,
+                                           inputPriority, inputStackSize, inputPartition, 0, NULL);
     if (res < 0) {
         g_client->state = CLIENT_STATE_STOPPED;
         return res;
@@ -1410,8 +1410,8 @@ static void QueueRemove(Queue *queue, QueueItem *item)
     item->next = NULL;
 }
 
-/* Subroutine sceNetAdhocDownload_4C542FD1 - Address 0x00002708 */
-s32 sceNetAdhocDownload_4C542FD1(void)
+/* Subroutine sceNetAdhocDistributeStopServer - Address 0x00002708 */
+s32 sceNetAdhocDistributeStopServer(void)
 {
     QueueItem *item;
     Worker *worker;
@@ -1445,8 +1445,8 @@ s32 sceNetAdhocDownload_4C542FD1(void)
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceNetAdhocDownload_A45230D9 - Address 0x00002840 */
-s32 sceNetAdhocDownload_A45230D9(void)
+/* Subroutine sceNetAdhocDistributeDeleteServer - Address 0x00002840 */
+s32 sceNetAdhocDistributeDeleteServer(void)
 {
     Worker *worker;
     s32 i;
@@ -1478,8 +1478,8 @@ s32 sceNetAdhocDownload_A45230D9(void)
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceNetAdhocDownload_48F87AB1 - Address 0x00002960 */
-s32 sceNetAdhocDownload_48F87AB1(s32 workerId)
+/* Subroutine sceNetAdhocDistributeRestartWorker - Address 0x00002960 */
+s32 sceNetAdhocDistributeRestartWorker(s32 workerId)
 {
     Worker *worker;
 
@@ -1500,8 +1500,8 @@ s32 sceNetAdhocDownload_48F87AB1(s32 workerId)
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceNetAdhocDownload_0A531FBE - Address 0x00002A1C */
-s32 sceNetAdhocDownload_0A531FBE(s32 workerId, SceNetAdhocDownloadWorkerStatus *status)
+/* Subroutine sceNetAdhocDistributeGetWorkerStatus - Address 0x00002A1C */
+s32 sceNetAdhocDistributeGetWorkerStatus(s32 workerId, SceNetAdhocDownloadWorkerStatus *status)
 {
     Worker *worker;
     s32 intr;
@@ -1673,7 +1673,7 @@ static s32 WorkerThread(SceSize args __attribute__((unused)), void *argp)
             sceKernelCpuResumeIntr(intr);
         }
 
-        /* Wait for sceNetAdhocDownload_48F87AB1(). */
+        /* Wait for sceNetAdhocDistributeRestartWorker(). */
         res = sceKernelWaitEventFlag(worker->eventId, EVENT_DONE | EVENT_ABORT,
                                      SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_ALL, &bits, NULL);
         if (res < 0 || (bits & EVENT_ABORT))
@@ -1778,8 +1778,8 @@ end:
     return res;
 }
 
-/* Subroutine sceNetAdhocDownload_48252AF0 - Address 0x0000334C */
-s32 sceNetAdhocDownload_48252AF0(SceSize poolSize)
+/* Subroutine sceNetAdhocDistributeInitServer - Address 0x0000334C */
+s32 sceNetAdhocDistributeInitServer(SceSize poolSize)
 {
     s32 res;
 
@@ -1812,10 +1812,10 @@ s32 sceNetAdhocDownload_E01A6429(SceSize poolSize, s32 partition)
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceNetAdhocDownload_3B6A7B35 - Address 0x00003478 */
-s32 sceNetAdhocDownload_3B6A7B35(s32 maxWorkers, s32 workerPriority, s32 workerStackSize, SceSize dataLen,
-                                 const void *data, const void *extra, s32 totalSize, void *arg,
-                                 SceNetAdhocDownloadDistributeHandler handler, s32 maxConcurrent)
+/* Subroutine sceNetAdhocDistributeCreateServer - Address 0x00003478 */
+s32 sceNetAdhocDistributeCreateServer(s32 maxWorkers, s32 workerPriority, s32 workerStackSize, SceSize dataLen,
+                                      const void *data, const void *extra, s32 totalSize, void *arg,
+                                      SceNetAdhocDownloadDistributeHandler handler, s32 maxConcurrent)
 {
     if (_sceKernelCheckThreadStack() < 0xFC0)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -1834,8 +1834,8 @@ s32 sceNetAdhocDownload_90B616A4(s32 maxWorkers, s32 workerPriority, s32 workerS
                             totalSize, arg, handler, maxConcurrent);
 }
 
-/* Subroutine sceNetAdhocDownload_8A987F07 - Address 0x0000360C */
-s32 sceNetAdhocDownload_8A987F07(s32 eventPriority, s32 eventStackSize, s32 inputPriority, s32 inputStackSize)
+/* Subroutine sceNetAdhocDistributeStartServer - Address 0x0000360C */
+s32 sceNetAdhocDistributeStartServer(s32 eventPriority, s32 eventStackSize, s32 inputPriority, s32 inputStackSize)
 {
     if (_sceKernelCheckThreadStack() < 0xFD0)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -1853,8 +1853,8 @@ s32 sceNetAdhocDownload_3E91D2DC(s32 eventPriority, s32 eventStackSize, s32 even
                            inputPartition);
 }
 
-/* Subroutine sceNetAdhocDownload_827157E2 - Address 0x00003724 */
-s32 sceNetAdhocDownload_827157E2(void)
+/* Subroutine sceNetAdhocDistributeTermServer - Address 0x00003724 */
+s32 sceNetAdhocDistributeTermServer(void)
 {
     if (_sceKernelCheckThreadStack() < 0xFF0)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -2023,9 +2023,9 @@ static s32 DistributeStart(s32 eventPriority, s32 eventStackSize, s32 eventParti
         }
     }
 
-    res = sceNetAdhocMatching_E8454C65(g_distribute->matchingId, eventPriority, eventStackSize, eventPartition,
-                                       inputPriority, inputStackSize, inputPartition, g_distribute->optLen,
-                                       g_distribute->opt);
+    res = sceNetAdhocMatchingStartInternal(g_distribute->matchingId, eventPriority, eventStackSize, eventPartition,
+                                           inputPriority, inputStackSize, inputPartition, g_distribute->optLen,
+                                           g_distribute->opt);
     if (res >= 0)
         return SCE_ERROR_OK;
 
