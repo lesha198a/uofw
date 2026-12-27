@@ -220,8 +220,8 @@ s32 sceMpegBaseCscAvcRange(void *dst, void *dst2, SceMpegBaseCscRange *range, s3
     return ret;
 }
 
-/* Subroutine sceMpegbase_0530BE4E - Address 0x000007B0 */
-s32 sceMpegbase_0530BE4E(s32 mode)
+/* Subroutine sceMpegBaseCscChangePixelFormat - Address 0x000007B0 */
+s32 sceMpegBaseCscChangePixelFormat(s32 mode)
 {
     g_mpegBaseCscMode = mode;
     return mpegBaseCscSetup(mode, g_mpegBaseFrameWidth, &g_mpegBaseCscMatrix);

@@ -164,7 +164,7 @@ static const struct {
     { 0, 0 }, { 0, 4 }, { 0, 4 }, { 0, 2 }, { 0, 0 }, { 0, 2 }, { 0, 0 }
 };
 
-/* 0x7EB4: argument of sceMpegbase_0530BE4E() for each pixel mode. */
+/* 0x7EB4: argument of sceMpegBaseCscChangePixelFormat() for each pixel mode. */
 static const s32 g_pixelModes[4] = { 1, 2, 3, 0 };
 
 /* 0x7EC4: size of the optional PES header fields, indexed by the four flags before the extension flag. */
@@ -715,7 +715,7 @@ static s32 mpegAvcDecodeModeInternal(SceMpeg *mpeg, SceMpegAvcMode *mode)
             goto invalid;
         if (mode->pixelMode > 3)
             goto invalid;
-        sceMpegbase_0530BE4E(g_pixelModes[mode->pixelMode]);
+        sceMpegBaseCscChangePixelFormat(g_pixelModes[mode->pixelMode]);
     }
     return 0;
 

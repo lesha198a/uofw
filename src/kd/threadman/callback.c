@@ -911,8 +911,8 @@ void sub_000026CC(SceThreadmanThread *thread)
  *
  * @return The callback depth on success, < 0 on error.
  */
-// Subroutine ThreadManForUser_8672E3D0 - Address 0x0000272C
-s32 ThreadManForUser_8672E3D0(void)
+// Subroutine sceKernelGetCallbackNest - Address 0x0000272C
+s32 sceKernelGetCallbackNest(void)
 {
     s32 oldK1;
     s32 depth;
@@ -930,8 +930,6 @@ s32 ThreadManForUser_8672E3D0(void)
     pspSetK1(oldK1);
     return depth;
 }
-
-s32 ThreadManForKernel_8672E3D0(void) __attribute__((alias("ThreadManForUser_8672E3D0")));
 
 // Subroutine sub_000027B4 - Address 0x000027B4
 /* End the callback call of thread, which exits from within the callback. */

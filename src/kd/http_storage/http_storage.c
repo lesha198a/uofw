@@ -11,7 +11,7 @@
 
 SCE_MODULE_INFO("sceHttpStorage_Service", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_EXCLUSIVE_START | SCE_MODULE_ATTR_EXCLUSIVE_LOAD,
     1, 3);
-SCE_MODULE_STOP("sceHttpStorage_driver_C59AC98A");
+SCE_MODULE_STOP("sceHttpStorageEnd");
 SCE_SDK_VERSION(SDK_VERSION);
 
 #define HTTP_STORAGE_AUTH       0 /* flash1:/net/http/auth.dat */
@@ -25,15 +25,6 @@ s32 sceHttpStorageWrite(s32 index, const void *buf, SceSize size);
 s32 sceHttpStorageLseek(s32 index, SceOff offset, s32 whence);
 s32 sceHttpStorageGetstat(s32 index, SceIoStat *stat);
 s32 sceHttpStorageEnd(SceSize args, const void *argp);
-
-s32 sceHttpStorage_driver_24AA94F4(s32 index, const void *buf, SceSize size)
-    __attribute__((alias("sceHttpStorageWrite")));
-s32 sceHttpStorage_driver_2D8DAE58(s32 index, SceIoStat *stat) __attribute__((alias("sceHttpStorageGetstat")));
-s32 sceHttpStorage_driver_700AAD44(s32 index, s32 flags, SceMode mode) __attribute__((alias("sceHttpStorageOpen")));
-s32 sceHttpStorage_driver_B33389CE(s32 index, SceOff offset, s32 whence) __attribute__((alias("sceHttpStorageLseek")));
-s32 sceHttpStorage_driver_CDA3D8F6(s32 index) __attribute__((alias("sceHttpStorageClose")));
-s32 sceHttpStorage_driver_CDDF1103(s32 index, void *buf, SceSize size) __attribute__((alias("sceHttpStorageRead")));
-s32 sceHttpStorage_driver_C59AC98A(SceSize args, const void *argp) __attribute__((alias("sceHttpStorageEnd")));
 
 // .data - 0x9C0
 /* The open file of each storage file, -1 when it is closed. */
