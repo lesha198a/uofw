@@ -1186,10 +1186,13 @@ int _sceGeInterrupt(int arg0 __attribute__ ((unused)), int arg1
     // No FINISH, it it must be a SIGNAL, with or without an END
     if ((attr & HW_GE_INTFIN) == 0) {
         // 21AC
-        if ((attr & HW_GE_INTSIG) == 0 && (attr & HW_GE_INTEND) != 0) {   // 2208
-            // 21FC dup
-            HW_GE_INTERRUPT_TYPE3 = HW_GE_INTEND;
-        } else if ((attr & HW_GE_INTSIG) != 0 && (attr & HW_GE_INTEND) == 0) {
+        if ((attr & HW_GE_INTSIG) == 0) {
+            // 2208
+            if ((attr & HW_GE_INTEND) != 0) {
+                // 21FC dup
+                HW_GE_INTERRUPT_TYPE3 = HW_GE_INTEND;
+            }
+        } else if ((attr & HW_GE_INTEND) == 0) {
             // 21FC dup
             HW_GE_INTERRUPT_TYPE3 = HW_GE_INTSIG;
         } else {
@@ -1424,7 +1427,7 @@ int sceGeEdramSetRefreshParam(int mode, int arg1, int arg2, int arg3)
     int oldIntr = sceKernelCpuSuspendIntr();
     // Disable eDram function while setting internal parameters?
     int old44 = HW(0xBC000044);
-    HW(0xBC000044) &= 0xFF9BFFFF;
+    HW(0xBC000044) = old44 & 0xFF9BFFFF;
     if (mode != 0) {
         // 2858
         if (mode == 1) {
