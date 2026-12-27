@@ -792,8 +792,8 @@ s32 sceDrmBBCipherFinal(SceBBCipherKey *ckey)
 
     for (i = 0; i < 16; i++)
         ckey->key[i] = 0;
-    ckey->seed = 0;
     ckey->type = 0;
+    ckey->seed = 0;
 
     return 0;
 }
