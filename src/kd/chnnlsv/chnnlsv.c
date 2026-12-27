@@ -124,40 +124,33 @@ s32 _SdCrypt(void *buf, u8 *data, u32 size, u8 *data2, u8 *unk4, u32 mode)
 //Subroutine module_start - Address 0x00000418
 s32 module_start(SceSize args __attribute__((unused)), void *argp __attribute__((unused)))
 {
-	s32 ret = 1;
+	g_sema1 = sceKernelCreateSema("SceChnnlsv1", 0, 1, 1, NULL);
+	if (g_sema1 <= 0)
+		return 1;
 
-	g_chnnlsv.sema1 = sceKernelCreateSema("SceChnnlsv1", 0, 1, 1, NULL);
-
-	if (g_chnnlsv.sema1 > 0) { //0x00000460
-		g_chnnlsv.sema2 = sceKernelCreateSema("SceChnnlsv2", 0, 1, 1, NULL);
-
-		if (g_chnnlsv.sema2 < 1) //0x00000478
-			sceKernelDeleteSema(g_chnnlsv.sema1);
-		else
-			ret = SCE_ERROR_OK;
+	g_sema2 = sceKernelCreateSema("SceChnnlsv2", 0, 1, 1, NULL);
+	if (g_sema2 <= 0) {
+		sceKernelDeleteSema(g_sema1);
+		return 1;
 	}
 
-	return ret;
+	return 0;
 }
 
 //Subroutine module_stop - Address 0x000004A4
 s32 module_stop(SceSize args __attribute__((unused)), void *argp __attribute__((unused)))
 {
-	s32 ret = 1;
-
 	SceUInt timeout = 1000000;
 
-	if (sceKernelWaitSema(g_chnnlsv.sema1, 1, &timeout) == 0) { //0x000004D8
-		sceKernelDeleteSema(g_chnnlsv.sema1);
+	if (sceKernelWaitSema(g_sema1, 1, &timeout) != 0)
+		return 1;
+	sceKernelDeleteSema(g_sema1);
 
-		if (sceKernelWaitSema(g_chnnlsv.sema2, 1, &timeout) == 0) { //0x00000510
-			sceKernelDeleteSema(g_chnnlsv.sema2);
+	if (sceKernelWaitSema(g_sema2, 1, &timeout) != 0)
+		return 1;
+	sceKernelDeleteSema(g_sema2);
 
-			ret = SCE_ERROR_OK;
-		}
-	}
-
-	return ret;
+	return 0;
 }
 
 /**
@@ -224,7 +217,7 @@ s32 sceSdRemoveValue(SceSdCtx2 *ctx, u8 *data, u32 size)
 
 	//0x000005DC & 0x000005F0
 	if (pspK1DynBufOk(data, size) && pspK1StaBufOk(ctx, sizeof(SceSdCtx2))) {
-		if (sceKernelWaitSema(g_chnnlsv.sema1, 1, NULL) == 0) { //0x00000644
+		if (sceKernelWaitSema(g_sema1, 1, NULL) == 0) { //0x00000644
 			if (ctx->size < 17) { //0x00000658
 				if ((ctx->size + size) < 17) { //0x00000668
 					if (size != 0) { //0x000007E0
@@ -252,7 +245,7 @@ s32 sceSdRemoveValue(SceSdCtx2 *ctx, u8 *data, u32 size)
 
 					if (ctx->size != 0) { //0x000006B0
 						for (i = 0; i < ctx->size; i++) //0x000006C0
-							g_chnnlsv.kirk_buf2[i] = ctx->key[i];
+							g_pKirkData1[i] = ctx->key[i];
 					}
 
 					u32 oldsize = ctx->size;
@@ -271,7 +264,7 @@ s32 sceSdRemoveValue(SceSdCtx2 *ctx, u8 *data, u32 size)
 					if (newsize != 0) { //0x00000730
 						for (i = 0; i < newsize; i++) {
 							if (oldsize == 2048) { //0x00000750
-								ret = _kirk4Xor(g_chnnlsv.kirk_buf1, 2048, ctx->data, scramble_code);
+								ret = _kirk4Xor(g_kirkBuf1, 2048, ctx->data, scramble_code);
 
 								if (ret != 0) //0x000007D0
 									goto signalsema;
@@ -279,19 +272,19 @@ s32 sceSdRemoveValue(SceSdCtx2 *ctx, u8 *data, u32 size)
 								oldsize = 0;
 							}
 
-							g_chnnlsv.kirk_buf2[oldsize] = data[i];
+							g_pKirkData1[oldsize] = data[i];
 							oldsize++;
 						}
 					}
 
 					if (oldsize != 0) //0x0000077C
-						ret = _kirk4Xor(g_chnnlsv.kirk_buf1, oldsize, ctx->data, scramble_code);
+						ret = _kirk4Xor(g_kirkBuf1, oldsize, ctx->data, scramble_code);
 				}
 			} else
 				ret = SCE_CHNNLSV_ERROR_ILLEGAL_SIZE;
 
 signalsema:
-			if (sceKernelSignalSema(g_chnnlsv.sema1, 1) != 0) //0x0000078C
+			if (sceKernelSignalSema(g_sema1, 1) != 0) //0x0000078C
 				ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
 		} else
 			ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
@@ -333,7 +326,7 @@ s32 sceSdGetLastIndex(SceSdCtx2 *ctx, u8 *hash, u8 *key)
 
 	//0x00000870, 0x00000884 & 0x00000898
 	if (pspK1StaBufOk(hash, 16) && pspK1StaBufOk(key, 16) && pspK1StaBufOk(ctx, sizeof(SceSdCtx2))) {
-		if (sceKernelWaitSema(g_chnnlsv.sema1, 1, NULL) == 0) { //0x000008EC
+		if (sceKernelWaitSema(g_sema1, 1, NULL) == 0) { //0x000008EC
 			if (ctx->size < 17) { //0x000008FC
 				if (ctx->mode == 6) //0x0000090C
 					scramble_code = 17;
@@ -351,13 +344,13 @@ s32 sceSdGetLastIndex(SceSdCtx2 *ctx, u8 *hash, u8 *key)
 				}
 
 				for (i = 0; i < 16; i++) //0x00000950
-					g_chnnlsv.kirk_buf2[i] = 0;
+					g_pKirkData1[i] = 0;
 
-				ret = _kirk4(g_chnnlsv.kirk_buf1, 16, scramble_code);
+				ret = _kirk4(g_kirkBuf1, 16, scramble_code);
 
 				if (ret == 0) { //0x0000097C
 					for (i = 0; i < 16; i++) //0x0000098C
-						block1[i] = g_chnnlsv.kirk_buf2[i];
+						block1[i] = g_pKirkData1[i];
 
 					xorbyte = (block1[0] & 0x80) ? 135 : 0;
 
@@ -394,12 +387,12 @@ s32 sceSdGetLastIndex(SceSdCtx2 *ctx, u8 *hash, u8 *key)
 						ctx->key[i] ^= block1[i];
 
 					for (i = 0; i < 16; i++) //0x00000ABC
-						g_chnnlsv.kirk_buf2[i] = ctx->key[i];
+						g_pKirkData1[i] = ctx->key[i];
 
 					for (i = 0; i < 16; i++) //0x00000AE4
 						block2[i] = ctx->data[i];
 
-					ret = _kirk4Xor(g_chnnlsv.kirk_buf1, 16, block2, scramble_code);
+					ret = _kirk4Xor(g_kirkBuf1, 16, block2, scramble_code);
 
 					if (ret == 0) { //0x00000B18
 						if ((ctx->mode - 3) < 2) { //0x00000B2C
@@ -416,20 +409,20 @@ s32 sceSdGetLastIndex(SceSdCtx2 *ctx, u8 *hash, u8 *key)
 						//0x00000B78 & 0x00000B84
 						if ((xor2 != 0) || (ctx->mode == 6)) {
 							for (i = 0; i < 16; i++) //0x00000CA0
-								g_chnnlsv.kirk_buf2[i] = block2[i];
+								g_pKirkData1[i] = block2[i];
 
-							ret = _kirk5(g_chnnlsv.kirk_buf1, 16);
+							ret = _kirk5(g_kirkBuf1, 16);
 
 							if (ret != 0) //0x00000CD0
 								goto signalsema;
 
-							ret = _kirk4(g_chnnlsv.kirk_buf1, 16, scramble_code);
+							ret = _kirk4(g_kirkBuf1, 16, scramble_code);
 
 							if (ret != 0) //0x00000CE8
 								goto signalsema;
 
 							for (i = 0; i < 16; i++) //0x00000CF8
-								block2[i] = g_chnnlsv.kirk_buf2[i];
+								block2[i] = g_pKirkData1[i];
 						}
 
 						if (key != 0) { //0x00000B8C
@@ -437,15 +430,15 @@ s32 sceSdGetLastIndex(SceSdCtx2 *ctx, u8 *hash, u8 *key)
 								block2[i] ^= key[i];
 
 							for (i = 0; i < 16; i++) //0x00000BC0
-								g_chnnlsv.kirk_buf2[i] = block2[i];
+								g_pKirkData1[i] = block2[i];
 
-							ret = _kirk4(g_chnnlsv.kirk_buf1, 16, scramble_code);
+							ret = _kirk4(g_kirkBuf1, 16, scramble_code);
 
 							if (ret != 0) //0x00000BF4
 								goto signalsema;
 
 							for (i = 0; i < 16; i++) //0x00000C04
-								block2[i] = g_chnnlsv.kirk_buf2[i];
+								block2[i] = g_pKirkData1[i];
 						}
 
 						for (i = 0; i < 16; i++) //0x00000C24
@@ -466,7 +459,7 @@ s32 sceSdGetLastIndex(SceSdCtx2 *ctx, u8 *hash, u8 *key)
 				ret = SCE_CHNNLSV_ERROR_ILLEGAL_SIZE;
 
 signalsema:
-			if (sceKernelSignalSema(g_chnnlsv.sema1, 1) != 0) //0x00000C80
+			if (sceKernelSignalSema(g_sema1, 1) != 0) //0x00000C80
 				ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
 		} else
 			ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
@@ -502,7 +495,7 @@ s32 sceSdCreateList(SceSdCtx1 *ctx, int mode, int genMode, u8 *data, u8 *key)
 
 	//0x00000DB0, 0x00000DC4 & 0x00000DD8
 	if (pspK1StaBufOk(data, 16) && pspK1StaBufOk(key, 16) && pspK1StaBufOk(ctx, sizeof(SceSdCtx1))) {
-		if (sceKernelWaitSema(g_chnnlsv.sema2, 1, NULL) == 0) { //0x00000E18
+		if (sceKernelWaitSema(g_sema2, 1, NULL) == 0) { //0x00000E18
 			ctx->mode = mode;
 			ctx->unk4 = 1;
 
@@ -517,59 +510,59 @@ s32 sceSdCreateList(SceSdCtx1 *ctx, int mode, int genMode, u8 *data, u8 *key)
 
 				ret = SCE_ERROR_OK;
 			} else if (genMode == 1) { //0x00000E44
-				ret = _kirk14(g_chnnlsv.kirk_buf3);
+				ret = _kirk14(g_pKirkBuf2);
 
 				if (ret == 0) { //0x00000E70
 					for (i = 15; (int)i >= 0; i--) //0x00000E7C
-						g_chnnlsv.kirk_buf4[i] = g_chnnlsv.kirk_buf3[i];
+						g_pKirkBuf2[20 + i] = g_pKirkBuf2[i];
 
-					for (i = 12; i < 16; i++) //0x00000E98
-						g_chnnlsv.kirk_buf4[i] = 0;
+					for (i = 0; i < 4; i++) //0x00000E98
+						g_pKirkBuf2[32 + i] = 0;
 
 					if (ctx->mode == 6) { //0x00000EB8
 						for (i = 0; i < 16; i++) //0x0000113C
-							g_chnnlsv.kirk_buf4[i] ^= SceSdKey5[i];
+							g_pKirkData2[i] ^= SceSdKey5[i];
 
-						ret = _kirk5(g_chnnlsv.kirk_buf3, 16);
+						ret = _kirk5(g_kirkBuf2, 16);
 
 						for (i = 0; i < 16; i++) //0x00001184
-							g_chnnlsv.kirk_buf4[i] ^= SceSdKey6[i];
+							g_pKirkData2[i] ^= SceSdKey6[i];
 					} else if (ctx->mode == 4) { //0x00000EC0
 						for (i = 0; i < 16; i++) //0x000010B4
-							g_chnnlsv.kirk_buf4[i] ^= SceSdKey2[i];
+							g_pKirkData2[i] ^= SceSdKey2[i];
 
-						ret = _kirk5(g_chnnlsv.kirk_buf3, 16);
+						ret = _kirk5(g_kirkBuf2, 16);
 
 						for (i = 0; i < 16; i++) //0x000010FC
-							g_chnnlsv.kirk_buf4[i] ^= SceSdKey3[i];
+							g_pKirkData2[i] ^= SceSdKey3[i];
 					} else if (ctx->mode == 2) { //0x00000EC8
-						ret = _kirk5(g_chnnlsv.kirk_buf3, 16);
+						ret = _kirk5(g_kirkBuf2, 16);
 					} else if (ctx->mode == 1) { //0x00000ED0
-						ret = _kirk4(g_chnnlsv.kirk_buf3, 16, 4);
+						ret = _kirk4(g_kirkBuf2, 16, 4);
 					} else if (ctx->mode == 3) { //0x00000ED8
 						for (i = 0; i < 16; i++) //0x00000FF4
-							g_chnnlsv.kirk_buf4[i] ^= SceSdKey2[i];
+							g_pKirkData2[i] ^= SceSdKey2[i];
 
-						ret = _kirk4(g_chnnlsv.kirk_buf3, 16, 14);
+						ret = _kirk4(g_kirkBuf2, 16, 14);
 
 						for (i = 0; i < 16; i++) //0x00001040
-							g_chnnlsv.kirk_buf4[i] ^= SceSdKey3[i];
+							g_pKirkData2[i] ^= SceSdKey3[i];
 					} else {
 						for (i = 0; i < 16; i++) //0x00000EEC
-							g_chnnlsv.kirk_buf4[i] ^= SceSdKey5[i];
+							g_pKirkData2[i] ^= SceSdKey5[i];
 
-						ret = _kirk4(g_chnnlsv.kirk_buf3, 16, 18);
+						ret = _kirk4(g_kirkBuf2, 16, 18);
 
 						for (i = 0; i < 16; i++) //0x00000F38
-							g_chnnlsv.kirk_buf4[i] ^= SceSdKey6[i];
+							g_pKirkData2[i] ^= SceSdKey6[i];
 					}
 
 					if (ret == 0) { //0x00000F60
 						for (i = 0; i < 16; i++) //0x00000F6C
-							ctx->data[i] = g_chnnlsv.kirk_buf4[i];
+							ctx->data[i] = g_pKirkData2[i];
 
 						for (i = 0; i < 16; i++) //0x00000F90
-							data[i] = g_chnnlsv.kirk_buf4[i];
+							data[i] = g_pKirkData2[i];
 
 						if (key != 0) { //0x00000FB0
 							for (i = 0; i < 16; i++) //0x00000FB8
@@ -580,7 +573,7 @@ s32 sceSdCreateList(SceSdCtx1 *ctx, int mode, int genMode, u8 *data, u8 *key)
 			} else
 				ret = SCE_ERROR_OK; //0x00000E4C
 
-			if (sceKernelSignalSema(g_chnnlsv.sema2, 1) != 0)
+			if (sceKernelSignalSema(g_sema2, 1) != 0)
 				ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
 		} else
 			ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
@@ -613,13 +606,13 @@ s32 sceSdSetMember(SceSdCtx1 *ctx, u8 *data, u32 size)
 
 	//0x00001258 & 0x0000126C
 	if (pspK1DynBufOk(data, size) && pspK1StaBufOk(ctx, sizeof(SceSdCtx1))) {
-		if (sceKernelWaitSema(g_chnnlsv.sema2, 1, NULL) == 0) { //0x000012C0
+		if (sceKernelWaitSema(g_sema2, 1, NULL) == 0) { //0x000012C0
 			if (size != 0) { //0x00001338
 				if ((size & 0xF) == 0) { //0x000012D4
 					u32 length = 0;
 
 					while (size >= 2048) { //0x000012E0
-						ret = _SdCrypt(g_chnnlsv.kirk_buf3, data + length, 2048, ctx->data, (u8 *)&ctx->unk4, ctx->mode);
+						ret = _SdCrypt(g_kirkBuf2, data + length, 2048, ctx->data, (u8 *)&ctx->unk4, ctx->mode);
 
 						size -= 2048;
 						length += 2048;
@@ -629,14 +622,14 @@ s32 sceSdSetMember(SceSdCtx1 *ctx, u8 *data, u32 size)
 					}
 
 					if (size != 0) //0x0000132C
-						ret = _SdCrypt(g_chnnlsv.kirk_buf3, data + length, size, ctx->data, (u8 *)&ctx->unk4, ctx->mode);
+						ret = _SdCrypt(g_kirkBuf2, data + length, size, ctx->data, (u8 *)&ctx->unk4, ctx->mode);
 				} else
 					ret = SCE_CHNNLSV_ERROR_ILLEGAL_ALIGNMENT_SIZE;
 			} else
 				ret = SCE_ERROR_OK;
 
 signalsema:
-			if (sceKernelSignalSema(g_chnnlsv.sema2, 1) != 0) //0x00001338
+			if (sceKernelSignalSema(g_sema2, 1) != 0) //0x00001338
 				ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
 		} else
 			ret = SCE_CHNNLSV_ERROR_SEMA_ERROR;
@@ -669,8 +662,8 @@ s32 sceSdCleanList(SceSdCtx1 *ctx)
 		for (i = 0; i < 16; i++) //0x000013A0
 			ctx->data[i] = 0;
 
-		ctx->unk4 = 0;
 		ctx->mode = 0;
+		ctx->unk4 = 0;
 		ret = SCE_ERROR_OK;
 	}
 
@@ -688,14 +681,10 @@ s32 _kirk4(void *buf, u32 size, u32 scramble_code)
 	((u32 *)buf)[2] = 0;
 	((u32 *)buf)[4] = size;
 
-	size += 20;
+	if (sceUtilsBufferCopyWithRange(buf, size + 20, buf, size + 20, 4) != 0)
+		return SCE_CHNNLSV_ERROR_KIRK_IV_ERROR;
 
-	s32 ret = SCE_CHNNLSV_ERROR_KIRK_IV_ERROR;
-
-	if (sceUtilsBufferCopyWithRange(buf, size, buf, size, 4) == 0)
-		ret = SCE_ERROR_OK;
-
-	return ret;
+	return SCE_ERROR_OK;
 }
 
 //Subroutine _kirk7 - Address 0x00001418
@@ -707,14 +696,10 @@ s32 _kirk7(void *buf, u32 size, u32 scramble_code)
 	((u32 *)buf)[2] = 0;
 	((u32 *)buf)[4] = size;
 
-	size += 20;
+	if (sceUtilsBufferCopyWithRange(buf, size + 20, buf, size + 20, 7) != 0)
+		return SCE_CHNNLSV_ERROR_KIRK_IV_ERROR;
 
-	s32 ret = SCE_CHNNLSV_ERROR_KIRK_IV_ERROR;
-
-	if (sceUtilsBufferCopyWithRange(buf, size, buf, size, 7) == 0)
-		ret = SCE_ERROR_OK;
-
-	return ret;
+	return SCE_ERROR_OK;
 }
 
 //Subroutine _kirk5 - Address 0x00001468
@@ -726,14 +711,10 @@ s32 _kirk5(void *buf, u32 size)
 	((u32 *)buf)[2] = 0;
 	((u32 *)buf)[4] = size;
 
-	size += 20;
+	if (sceUtilsBufferCopyWithRange(buf, size + 20, buf, size + 20, 5) != 0)
+		return SCE_CHNNLSV_ERROR_KIRK_IV_FUSE_ERROR;
 
-	s32 ret = SCE_CHNNLSV_ERROR_KIRK_IV_FUSE_ERROR;
-
-	if (sceUtilsBufferCopyWithRange(buf, size, buf, size, 5) == 0)
-		ret = SCE_ERROR_OK;
-
-	return ret;
+	return SCE_ERROR_OK;
 }
 
 //Subroutine _kirk8 - Address 0x000014BC
@@ -745,14 +726,10 @@ s32 _kirk8(void *buf, u32 size)
 	((u32 *)buf)[2] = 0;
 	((u32 *)buf)[4] = size;
 
-	size += 20;
+	if (sceUtilsBufferCopyWithRange(buf, size + 20, buf, size + 20, 8) != 0)
+		return SCE_CHNNLSV_ERROR_KIRK_IV_FUSE_ERROR;
 
-	s32 ret = SCE_CHNNLSV_ERROR_KIRK_IV_FUSE_ERROR;
-
-	if (sceUtilsBufferCopyWithRange(buf, size, buf, size, 8) == 0)
-		ret = SCE_ERROR_OK;
-
-	return ret;
+	return SCE_ERROR_OK;
 }
 
 //Subroutine _kirk4Xor - Address 0x00001510
@@ -760,7 +737,7 @@ s32 _kirk4Xor(void *buf, u32 size, u8 *data, u32 scramble_code)
 {
 	s32 ret;
 
-	u32 i;
+	u32 i, j;
 
 	for (i = 0; i < 16; i++) //0x00001538
 		((u8 *)buf)[20 + i] ^= data[i];
@@ -768,8 +745,10 @@ s32 _kirk4Xor(void *buf, u32 size, u8 *data, u32 scramble_code)
 	ret = _kirk4(buf, size, scramble_code);
 
 	if (ret == 0) { //0x00001568
-		for (i = 0; i < 16; i++) //0x00001578
-			data[i] = ((u8 *)buf)[size + 4 + i];
+		for (j = 0; j < 16; j++) //0x00001578
+			data[j] = ((u8 *)buf + size)[4 + j];
+
+		ret = SCE_ERROR_OK;
 	}
 
 	return ret;
@@ -780,21 +759,23 @@ s32 _kirk7Xor(void *buf, u32 size, u8 *data, u32 scramble_code)
 {
 	s32 ret;
 
-	u32 i;
+	u32 i, j, k;
 
 	u8 block[16];
 
 	for (i = 0; i < 16; i++) //0x000015D4
-		block[i] = ((u8 *)buf)[size + 4 + i];
+		block[i] = ((u8 *)buf + size)[4 + i];
 
 	ret = _kirk7(buf, size, scramble_code);
 
 	if (ret == 0) { //0x000015F8
-		for (i = 0; i < 16; i++) //0x00001604
-			((u8 *)buf)[i] ^= data[i];
+		for (j = 0; j < 16; j++) //0x00001604
+			((u8 *)buf)[j] ^= data[j];
 
-		for (i = 0; i < 16; i++) //0x0000162C
-			data[i] = block[i];
+		for (k = 0; k < 16; k++) //0x0000162C
+			data[k] = block[k];
+
+		ret = SCE_ERROR_OK;
 	}
 
 	return ret;
@@ -806,7 +787,7 @@ s32 _kirk5Xor(void *buf, u32 size, u8 *data)
 {
 	s32 ret;
 
-	u32 i;
+	u32 i, j;
 
 	for (i = 0; i < 16; i++) //0x00001684
 		((u8 *)buf)[20 + i] ^= data[i];
@@ -814,8 +795,10 @@ s32 _kirk5Xor(void *buf, u32 size, u8 *data)
 	ret = _kirk5(buf, size);
 
 	if (ret == 0) { //0x000016B4
-		for (i = 0; i < 16; i++) //0x000016C4
-			data[i] = ((u8 *)buf)[size + 4 + i];
+		for (j = 0; j < 16; j++) //0x000016C4
+			data[j] = ((u8 *)buf + size)[4 + j];
+
+		ret = SCE_ERROR_OK;
 	}
 
 	return ret;
@@ -827,21 +810,23 @@ s32 _kirk8Xor(void *buf, u32 size, u8 *data)
 {
 	s32 ret;
 
-	u32 i;
+	u32 i, j, k;
 
 	u8 block[16];
 
 	for (i = 0; i < 16; i++) //0x0000171C
-		block[i] = ((u8 *)buf)[size + 4 + i];
+		block[i] = ((u8 *)buf + size)[4 + i];
 
 	ret = _kirk8(buf, size);
 
 	if (ret == 0) { //0x00001740
-		for (i = 0; i < 16; i++) //0x0000174C
-			((u8 *)buf)[i] ^= data[i];
+		for (j = 0; j < 16; j++) //0x0000174C
+			((u8 *)buf)[j] ^= data[j];
 
-		for (i = 0; i < 16; i++) //0x00001774
-			data[i] = block[i];
+		for (k = 0; k < 16; k++) //0x00001774
+			data[k] = block[k];
+
+		ret = SCE_ERROR_OK;
 	}
 
 	return ret;

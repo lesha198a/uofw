@@ -18,23 +18,18 @@ typedef struct {
 	u32 size;
 } SceSdCtx2;
 
-typedef struct {
-	u8 kirk_buf1[0x14];	//0x00001A80
-	u8 kirk_buf2[0x82C];	//0x00001A94
-	u8 kirk_buf3[0x14];	//0x000022C0
-	u8 kirk_buf4[0x800];	//0x000022D4
-	SceUID sema1;		//0x00002AD4
-	SceUID sema2;		//0x00002AD8
-} g_chnnlsv_struct;
+#define CHNNLSV_KIRK_HEADER_SIZE (0x14)
+#define CHNNLSV_KIRK_DATA_SIZE (0x800)
 
-g_chnnlsv_struct g_chnnlsv = {
-	{0},
-	{0},
-	{0},
-	{0},
-	0,
-	0
-};
+/* Input/output buffers for Kirk, a header (KIRK_AES128CBC_HEADER) followed by the data. One for each semaphore. */
+static u8 g_kirkBuf1[CHNNLSV_KIRK_HEADER_SIZE + CHNNLSV_KIRK_DATA_SIZE] __attribute__((aligned(64))); //0x00001A80
+static u8 g_kirkBuf2[CHNNLSV_KIRK_HEADER_SIZE + CHNNLSV_KIRK_DATA_SIZE] __attribute__((aligned(64))); //0x000022C0
+static SceUID g_sema1; //0x00002AD4
+static SceUID g_sema2; //0x00002AD8
+
+static u8 *g_pKirkData1 = &g_kirkBuf1[CHNNLSV_KIRK_HEADER_SIZE]; //0x00001A44
+static u8 *g_pKirkBuf2 = g_kirkBuf2; //0x00001A48
+static u8 *g_pKirkData2 = &g_kirkBuf2[CHNNLSV_KIRK_HEADER_SIZE]; //0x00001A4C
 
 //0x0000198C
 const u8 SceSdKey1[16] = {
