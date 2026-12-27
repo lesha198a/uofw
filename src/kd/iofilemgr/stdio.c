@@ -647,23 +647,23 @@ int _sceKernelRegisterStdPipe(int fd, SceUID id)
             return sceKernelStderrReset();
         return 0;
     }
-    if (sceKernelGetThreadmanIdType(id) == 7)
+    if (sceKernelGetThreadmanIdType(id) != SCE_KERNEL_TMID_Mpipe)
         return SCE_ERROR_KERNEL_ILLEGAL_ARGUMENT;
     SceSysmemUidCB *blk;
     if (sceKernelGetUIDcontrolBlock(id, &blk) != 0)
         return SCE_ERROR_KERNEL_ILLEGAL_PERMISSION;
-    if (pspK1IsUserMode() && (blk->PARENT0->attr & 2) != 0)
+    if (pspK1IsUserMode() && (blk->attr & 2) == 0)
         return SCE_ERROR_KERNEL_ILLEGAL_PERMISSION;
     SceKernelMppInfo mpp;
     mpp.size = 56;
     int ret = sceKernelReferMsgPipeStatus(id, &mpp);
     if (ret < 0)
         return ret;
-    if (STDOUT == 1) {
+    if (fd == STDOUT) {
         // 0DB8
         ret = sceKernelStdoutReopen("ttyproxy1:", 2, 0x1FF);
     }
-    else if (STDERR == 2) {
+    else if (fd == STDERR) {
         // 0DA0
         ret = sceKernelStderrReopen("ttyproxy2:", 2, 0x1FF);
     }

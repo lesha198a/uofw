@@ -1549,8 +1549,11 @@ int preobe_fdhook(SceIoIob *iob, char *file, int flags, SceMode mode)
 int sceIoGetUID(int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
-    if (fd < 0 || fd >= 64)
+    if (fd < 0)
         return SCE_ERROR_KERNEL_BAD_FILE_DESCRIPTOR;
+    /* A larger number is not a descriptor, but already the UID of a file opened by the kernel. */
+    if (fd >= 64)
+        return fd;
     SceUID uid = g_UIDs[fd];
     if (uid == 0)
         return SCE_ERROR_KERNEL_BAD_FILE_DESCRIPTOR;
