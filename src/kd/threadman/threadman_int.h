@@ -1238,7 +1238,8 @@ typedef struct SceThreadmanDeadThreads {
 } SceThreadmanDeadThreads; // size: 40
 
 /**
- * The first word of the interrupt manager's state (intInfo, a variable imported from InterruptManagerForKernel).
+ * The last argument of sceKernelRegisterUserSpaceIntrStack(), a user address (offset 116 of the interrupt manager's state,
+ * a variable imported from InterruptManagerForKernel).
  * Read by the dispatcher: if not NULL, it receives the $k0 register value of the next thread.
  */
 extern u32 *intInfo;

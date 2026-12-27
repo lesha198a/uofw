@@ -534,17 +534,17 @@ sceKernelCallUserIntrHandler:
     mfc0       $t2, $12
     mtic       $0, $0
     lui        $t3, %hi(intInfo+112)
-    lw         $t3, %lo(intInfo+112)
+    lw         $t3, %lo(intInfo+112)($t3)
     addiu      $t1, $t1, -32
     addiu      $t3, $t3, -7552
     sltu       $v0, $t1, $t3
     bnez       $v0, loc_00000914
     lui        $v1, %hi(intInfo+97)
-    lbu        $v0, %lo(intInfo+97)
+    lbu        $v0, %lo(intInfo+97)($v1)
     cache      0x18, -64($sp)
     move       $t3, $sp
     addiu      $v0, $v0, 1
-    sb         $v0, %lo(intInfo+97)
+    sb         $v0, %lo(intInfo+97)($v1)
     addiu      $sp, $sp, -400
     ins        $sp, $0, 0, 6
     cfc0       $v0, $15
@@ -560,7 +560,7 @@ sceKernelCallUserIntrHandler:
     lui        $at, 0xDEAD
     ori        $at, $at, 0xBEEF
     lui        $t4, %hi(intInfo+116)
-    lw         $t4, %lo(intInfo+116)
+    lw         $t4, %lo(intInfo+116)($t4)
     beqz       $t4, loc_076C
     move       $t5, $0
     lw         $t5, 0($t4)
@@ -639,7 +639,7 @@ sub_0864:
     cfc0       $v0, $4
     cfc0       $sp, $15
     lui        $a1, %hi(intInfo+97)
-    lbu        $a0, %lo(intInfo+97)
+    lbu        $a0, %lo(intInfo+97)($a1)
     lw         $t4, 364($sp)
     mfc0       $t5, $12
     lw         $t8, 368($sp)
@@ -655,11 +655,11 @@ sub_0864:
     lw         $k0, 352($sp)                                                                                
     lw         $fp, 356($sp)
     addiu      $a0, $a0, -1
-    sb         $a0, %lo(intInfo+97)
+    sb         $a0, %lo(intInfo+97)($a1)
     ctc0       $t8, $23
     move       $k1, $0
     lui        $t0, %hi(intInfo+116)
-    lw         $t0, %lo(intInfo+116)
+    lw         $t0, %lo(intInfo+116)($t0)
     beqz       $t0, loc_08D8
     lw         $t1, 392($sp)
     sw         $t1, 0($t0)
@@ -777,7 +777,7 @@ loc_00000978:
     ctc0       $v0, $4
     ctc0       $v1, $5
     lui        $v0, %hi(intInfo+108)
-    lw         $v0, %lo(intInfo+108)
+    lw         $v0, %lo(intInfo+108)($v0)
     jr         $v0
     lw         $sp, 180($sp)
 
@@ -951,9 +951,9 @@ InterruptManagerForKernel_A6978B70:
     .globl InterruptManagerForKernel_1373F20E
 InterruptManagerForKernel_1373F20E:
     lui        $at, %hi(mod_02F8)
-    sw         $0, %lo(mod_02F8)
-    cache      0x1B, %lo(mod_02F8)
-    cache      0x8, %lo(mod_02F8)
+    sw         $0, %lo(mod_02F8)($at)
+    cache      0x1B, %lo(mod_02F8)($at)
+    cache      0x8, %lo(mod_02F8)($at)
     jr         $ra
     sync
 
@@ -969,7 +969,7 @@ sub_0CC0:
     cfc0       $v0, $0
     mtc0       $v0, $14
     lui        $v0, %hi(syscallExcepHandler)
-    lw         $v0, %lo(syscallExcepHandler)
+    lw         $v0, %lo(syscallExcepHandler)($v0)
     jr         $v0
     nop
 
@@ -1117,7 +1117,6 @@ loc_00000E98:
     break      0x003, 0x3FE  # (0x00FFE)
 
     # OHNOES alignment :O :O
-    nop
     nop
     nop
     nop

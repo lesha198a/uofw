@@ -822,9 +822,9 @@ typedef struct SceSyscallTable {
     struct SceSyscallTable *next;
     /** Partly defines the location of the system call table. */
     s32 seed;
-    /** Size of the structure (including the syscalls array). */
-    s32 funcTableSize;
     /** Size of the syscalls array. */
+    s32 funcTableSize;
+    /** Size of the structure (including the syscalls array). */
     s32 tableSize;
     /** Variable-size array containing a list of syscalls. */
     void (*syscalls[])();

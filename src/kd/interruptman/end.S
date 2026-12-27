@@ -8,6 +8,8 @@ sceKernelCpuSuspendIntr:
     mfic $v0, $0
     mtic $zr, $0
     beqz $v0, loc_3164
+    nop
+    nop
 
 loc_3154:
     nop
