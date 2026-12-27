@@ -158,14 +158,16 @@ s32 sceHprmResume(void)
 /* Subroutine hprmUartInit - Address 0x0000030C */
 static void hprmUartInit(void)
 {
-    HW(HPRM_UART_CR) = 0x300;
-    HW(HPRM_UART_IBRD) = 312;
-    HW(HPRM_UART_FBRD) = 32;
-    HW(HPRM_UART_LCRH) = 0x70;
-    HW(HPRM_UART_IFLS) = 0;
-    HW(HPRM_UART_IMSC) = 0x10;
-    HW(HPRM_UART_RSR) = HW(HPRM_UART_RSR);
-    HW(HPRM_UART_CR) = 0x301;
+    vu32 *uart = (vu32 *)HPRM_UART_DR;
+
+    uart[HPRM_UART_REG(CR)] = 0x300;
+    uart[HPRM_UART_REG(IBRD)] = 312;
+    uart[HPRM_UART_REG(FBRD)] = 32;
+    uart[HPRM_UART_REG(LCRH)] = 0x70;
+    uart[HPRM_UART_REG(IFLS)] = 0;
+    uart[HPRM_UART_REG(IMSC)] = 0x10;
+    uart[HPRM_UART_REG(RSR)] = uart[HPRM_UART_REG(RSR)];
+    uart[HPRM_UART_REG(CR)] = 0x301;
 }
 
 /* Subroutine hprmHRPowerCallback - Address 0x00000350 */
@@ -1062,10 +1064,12 @@ static void hprmHPConnectCallback(s32 connect, void *argp)
 /* Subroutine hprmUartIntrHandler - Address 0x000018A0 */
 static s32 hprmUartIntrHandler(s32 intrNum, void *arg)
 {
+    vu32 *uart = (vu32 *)HPRM_UART_DR;
+
     (void)intrNum;
     (void)arg;
 
-    HW(HPRM_UART_ICR) = HW(HPRM_UART_MIS);
+    uart[HPRM_UART_REG(ICR)] = uart[HPRM_UART_REG(MIS)];
     hprmUartService();
     return -1;
 }
@@ -1224,18 +1228,21 @@ static s32 hprmUartPutByte(u8 byte)
 static s32 hprmUartFlushRx(void)
 {
     s32 intr;
+    s32 ret;
 
     intr = sceKernelCpuSuspendIntr();
     if (g_hprm.rxCount == 0)
         hprmUartService();
-    if (g_hprm.rxCount != 0) {
+    if (g_hprm.rxCount == 0) {
+        sceKernelCpuResumeIntr(intr);
+        ret = 0;
+    } else {
         g_hprm.rxReadPos = (g_hprm.rxReadPos + g_hprm.rxCount - 1) % HPRM_UART_BUF_SIZE;
         g_hprm.rxCount = 1;
         sceKernelCpuResumeIntr(intr);
-        return 1;
+        ret = 1;
     }
-    sceKernelCpuResumeIntr(intr);
-    return 0;
+    return ret;
 }
 
 /* Subroutine hprmUartGetByte - Address 0x00001E80 */

@@ -23,6 +23,8 @@
 #define HPRM_UART_IMSC 0xBE500038
 #define HPRM_UART_MIS  0xBE500040
 #define HPRM_UART_ICR  0xBE500044
+/* index of a register in the UART, for code that keeps its base address in a pointer */
+#define HPRM_UART_REG(reg) ((HPRM_UART_##reg - HPRM_UART_DR) / 4)
 
 #define HPRM_UART_FR_RXFE 0x10
 #define HPRM_UART_FR_TXFF 0x20
