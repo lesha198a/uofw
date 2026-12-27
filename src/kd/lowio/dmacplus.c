@@ -343,8 +343,8 @@ static s32 dmacplusLcdcInit(void)
     if (HW(0xBC800110) & 0x1) {
         g_dmacplusStatus.flags |= 0x1;
         g_dmacplusLcdc.unk10 = HW(0xBC80010C);
-        g_dmacplusLcdc.unk14 = HW(0xBC800104);
         g_dmacplusLcdc.unkC = HW(0xBC800108);
+        g_dmacplusLcdc.unk14 = HW(0xBC800104);
         if (g_dmacplusLcdc.unk10 != 0)
             addr = HW(0xBC800100);
     }
