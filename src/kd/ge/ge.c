@@ -3437,12 +3437,13 @@ int _sceGeListEnQueue(void *list, void *stall, int cbid, SceGeListArgs *arg, int
         }
         if (arg->size >= 16) {
             numStacks = arg->numStacks;
-            if (numStacks >= 256) {
+            if ((u32)numStacks >= 256) {
                 // 5CBC
                 pspSetK1(oldK1);
                 return SCE_ERROR_INVALID_SIZE;
             }
-            if (!pspK1DynBufOk(arg->stacks, numStacks * 32)) {
+            stack = arg->stacks;
+            if (!pspK1DynBufOk(stack, numStacks * 32)) {
                 pspSetK1(oldK1);
                 return SCE_ERROR_PRIV_REQUIRED;
             }
