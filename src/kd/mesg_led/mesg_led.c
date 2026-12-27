@@ -1062,8 +1062,11 @@ static s32 kirkDecrypt(u8 *buf, u32 size, u32 keyId, s32 poll)
     hdr->unk4 = 0;
     hdr->unk8 = 0;
     hdr->dataSize = size;
-    return kirkCmd(buf, size + sizeof(KirkAESHeader), buf, size + sizeof(KirkAESHeader),
-        KIRK_CMD_DECRYPT_AES_CBC_IV_NONE, poll);
+    if (poll != 0)
+        return sceUtilsBufferCopyByPollingWithRange(buf, size + sizeof(KirkAESHeader), buf,
+            size + sizeof(KirkAESHeader), KIRK_CMD_DECRYPT_AES_CBC_IV_NONE);
+    return sceUtilsBufferCopyWithRange(buf, size + sizeof(KirkAESHeader), buf, size + sizeof(KirkAESHeader),
+        KIRK_CMD_DECRYPT_AES_CBC_IV_NONE);
 }
 
 /* Return 1 if the hash at offset 0x140 of the header is one of the size / 16 hashes of the blacklist. */
