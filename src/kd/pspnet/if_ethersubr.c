@@ -120,8 +120,8 @@ void ether_ifdetach(struct ifnet *ifp)
 {
     struct sockaddr_dl *sdl = ifp->if_sadl;
     sceKernelMemset(sdl->sdl_data + sdl->sdl_nlen, 0, 6);
-    sdl->sdl_type = 0;
     sdl->sdl_alen = 0;
+    sdl->sdl_type = 0;
 }
 
 /* Subroutine ether_multiaddr - Address 0x000075C0 */
@@ -143,14 +143,13 @@ static s32 ether_multiaddr(struct sockaddr *sa, u8 *addrlo, u8 *addrhi)
 /* Subroutine _sce_pspnet_ifplookup_lladdr - Address 0x00007664 */
 struct ifnet *_sce_pspnet_ifplookup_lladdr(const void *mac)
 {
-    struct ifnet *ifp = g_ifnet.tqh_first;
-    while (ifp != NULL) {
-        struct sockaddr_dl *sdl = ifp->if_sadl;
-        if (sceNetMemcmp(sdl->sdl_data + sdl->sdl_nlen, mac, 6) == 0)
-            return ifp;
-        ifp = ifp->if_next;
+    struct ifnet *ifp;
+
+    for (ifp = g_ifnet.tqh_first; ifp != NULL; ifp = ifp->if_next) {
+        if (sceNetMemcmp(LLADDR(ifp->if_sadl), mac, 6) == 0)
+            break;
     }
-    return NULL;
+    return ifp;
 }
 
 /* Subroutine _sce_pspnet_start_of_inet_module_in_if_ethersubr_core - Address 0x000076CC */
@@ -434,13 +433,19 @@ s32 ether_ioctl(struct ifnet *ifp, u32 cmd, void *req_ptr)
 /* Subroutine ether_start - Address 0x000080B0 */
 void ether_start(struct ifnet *ifp)
 {
-    while (ifp->if_snd.ifq_head != NULL) {
-        struct mbuf *mbuf = ifp->if_snd.ifq_head;
-        ifp->if_snd.ifq_head = mbuf->m_nextpkt;
-        if (ifp->if_snd.ifq_head == NULL)
-            ifp->if_snd.ifq_tail = NULL;
-        mbuf->m_nextpkt = NULL;
-        ifp->if_snd.ifq_len--;
+    struct mbuf *mbuf;
+
+    for (;;) {
+        /* IF_DEQUEUE(&ifp->if_snd, mbuf) */
+        mbuf = ifp->if_snd.ifq_head;
+        if (mbuf != NULL) {
+            if ((ifp->if_snd.ifq_head = mbuf->m_nextpkt) == NULL)
+                ifp->if_snd.ifq_tail = NULL;
+            mbuf->m_nextpkt = NULL;
+            ifp->if_snd.ifq_len--;
+        }
+        if (mbuf == NULL)
+            break;
         if (ifp->if_bpf != NULL)
             bpf_mtap(ifp->if_bpf, mbuf);
         sceNetIfhandleIfStart((SceNetIfnet *)ifp, mbuf);

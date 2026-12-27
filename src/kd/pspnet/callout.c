@@ -167,44 +167,52 @@ void _sce_pspnet_callout_cleanup(SceNetCallout *co)
 /* Subroutine _sce_pspnet_callout_reset - Address 0x00003CBC */
 void _sce_pspnet_callout_reset(SceNetCallout *co, u32 ticks, void (*fn)(void *), void *arg)
 {
-    if (ticks == 0)
-        ticks = 1;
-    if (ticks <= 0x68DB8u)
-        _sce_pspnet_callout_reset_usec(co, ticks * 10000u, fn, arg);
+    u32 t = ticks;
+
+    if (ticks <= 0x68DB8u) {
+        if (t == 0)
+            t = 1;
+        _sce_pspnet_callout_reset_usec(co, t * 10000u, fn, arg);
+    }
 }
 
 /* Subroutine callout_thread - Address 0x00003CFC */
 static s32 callout_thread(SceSize args, void *argp)
 {
+    s32 s;
+
     (void)args;
     (void)argp;
+loop:
+    sceKernelWaitSema(g_calloutSema, 1, NULL);
+    s = _sce_pspnet_spllock();
     for (;;) {
-        sceKernelWaitSema(g_calloutSema, 1, NULL);
-        s32 s = _sce_pspnet_spllock();
-        for (;;) {
-            s32 intr = sceKernelCpuSuspendIntr();
-            SceNetCallout *co = g_ready.head;
-            if (co == NULL) {
-                sceKernelCpuResumeIntr(intr);
-                break;
-            }
-            if (co->c_ready_next != NULL)
-                co->c_ready_next->c_ready_prev = co->c_ready_prev;
-            else
-                g_ready.tail = co->c_ready_prev;
-            *co->c_ready_prev = co->c_ready_next;
-            void (*fn)(void *) = co->c_func;
-            void *arg = co->c_arg;
-            co->c_flags &= ~2u;
-            co->c_ready_next = NULL;
-            co->c_ready_prev = NULL;
-            co->c_func = NULL;
+        s32 intr = sceKernelCpuSuspendIntr();
+        SceNetCallout *co = g_ready.head;
+        void (*fn)(void *);
+        void *arg;
+
+        if (co == NULL) {
             sceKernelCpuResumeIntr(intr);
-            fn(arg);
+            break;
         }
-        _sce_pspnet_splunlock(s);
+        if (co->c_ready_next != NULL)
+            co->c_ready_next->c_ready_prev = co->c_ready_prev;
+        else
+            g_ready.tail = co->c_ready_prev;
+        *co->c_ready_prev = co->c_ready_next;
+        co->c_flags &= ~2u;
+        co->c_ready_prev = NULL;
+        arg = co->c_arg;
+        fn = co->c_func;
+        co->c_func = NULL;
+        co->c_ready_next = NULL;
+        sceKernelCpuResumeIntr(intr);
+        fn(arg);
     }
-    return 0;
+    _sce_pspnet_splunlock(s);
+    goto loop;
+    return 0; /* not reached */
 }
 
 /* Subroutine callout_alarm_cb - Address 0x00003DCC */

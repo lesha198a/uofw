@@ -70,59 +70,60 @@ s32 sceNetBpfPoll(u32 unit, s32 events, s32 timeout_ms)
 /* Subroutine sceNetBpfOpen - Address 0x00003618 */
 s32 sceNetBpfOpen(void)
 {
-    s32 err = 0;
-    u32 unit = 0;
+    s32 err;
+    s32 fd = 0;
+    s32 unit = 0;
     SceNetThread *thread = _sce_pspnet_thread_enter(&err);
     if (thread == NULL)
         return -1;
 
-    for (;;) {
-        err = bpf_open_dev(unit);
-        if (err == 0)
-            break;
+again:
+    err = bpf_open_dev(unit);
+    if (err == 0) {
+        fd = unit;
+    } else if (err == NET_EBUSY) {
         unit++;
-        if (err != 16)
-            break;
+        goto again;
     }
-    if (_sce_pspnet_thread_leave(thread, err) < 0)
-        return -1;
-    return (s32)unit;
+    return (_sce_pspnet_thread_leave(thread, err) < 0) ? -1 : fd;
 }
 
 /* Subroutine sceNetBpfClose - Address 0x000036A0 */
 s32 sceNetBpfClose(u32 unit)
 {
-    s32 err = 0;
+    s32 err;
     SceNetThread *thread = _sce_pspnet_thread_enter(&err);
     if (thread == NULL)
         return -1;
     err = bpf_close_dev(unit);
-    return _sce_pspnet_thread_leave(thread, err);
+    err = _sce_pspnet_thread_leave(thread, err);
+    return err;
 }
 
 /* Subroutine sceNetBpfRead - Address 0x000036FC */
 s32 sceNetBpfRead(u32 unit, void *buf, u32 len)
 {
-    s32 err = 0;
     struct uio uio;
     struct iovec iov;
-    SceNetThread *thread = _sce_pspnet_thread_enter(&err);
+    s32 err;
+    SceNetThread *thread;
+    s32 transferred;
+
+    thread = _sce_pspnet_thread_enter(&err);
     if (thread == NULL)
         return -1;
 
-    iov.iov_base = buf;
-    iov.iov_len = len;
     uio.uio_iov = &iov;
     uio.uio_iovcnt = 1;
+    iov.iov_base = buf;
+    uio.uio_rw = UIO_READ;
     uio.uio_offset = 0;
     uio.uio_resid = len;
-    uio.uio_rw = 0;
+    iov.iov_len = len;
 
     err = bpf_read_dev(unit, &uio);
-    s32 transferred = (s32)(len - uio.uio_resid);
-    if (_sce_pspnet_thread_leave(thread, err) < 0)
-        return -1;
-    return transferred;
+    transferred = len - uio.uio_resid;
+    return (_sce_pspnet_thread_leave(thread, err) < 0) ? -1 : transferred;
 }
 
 /* Subroutine sceNetBpfWrite - Address 0x000037A8 */
@@ -153,10 +154,11 @@ s32 sceNetBpfWrite(u32 unit, void *buf, u32 len)
 /* Subroutine sceNetBpfIoctl - Address 0x00003854 */
 s32 sceNetBpfIoctl(u32 unit, u32 cmd, void *arg)
 {
-    s32 err = 0;
+    s32 err;
     SceNetThread *thread = _sce_pspnet_thread_enter(&err);
     if (thread == NULL)
         return -1;
     err = bpf_ioctl_dev(unit, cmd, arg);
-    return _sce_pspnet_thread_leave(thread, err);
+    err = _sce_pspnet_thread_leave(thread, err);
+    return err;
 }

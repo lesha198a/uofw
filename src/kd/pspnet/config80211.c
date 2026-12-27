@@ -483,10 +483,11 @@ s32 sceNetConfig80211ScanRequest(const char *ifname, void *scan_req, u32 *len_in
     req.len = *len_inout;
     req.buf = buf;
     s32 ret = _sce_pspnet_ifioctl(NULL, 0xC02069D4u, &req, 1);
-    if (ret == 0) {
-        *len_inout = req.len;
-        *status_out = req.status;
-    }
+    if (ret != 0)
+        goto end;
+    *len_inout = req.len;
+    *status_out = req.status;
+end:
     return ret;
 }
 
@@ -498,8 +499,10 @@ s32 sceNetConfig80211CreateRequest(const char *ifname, void *arg, u32 *out)
     sceNetStrncpy(req.name, ifname, 16);
     req.arg = arg;
     s32 ret = _sce_pspnet_ifioctl(NULL, 0xC01869D5u, &req, 1);
-    if (ret == 0)
-        *out = req.val;
+    if (ret != 0)
+        goto end;
+    *out = req.val;
+end:
     return ret;
 }
 
@@ -511,8 +514,10 @@ s32 sceNetConfig80211JoinRequest(const char *ifname, void *arg, u32 *out)
     sceNetStrncpy(req.name, ifname, 16);
     req.arg = arg;
     s32 ret = _sce_pspnet_ifioctl(NULL, 0xC01869D6u, &req, 1);
-    if (ret == 0)
-        *out = req.val;
+    if (ret != 0)
+        goto end;
+    *out = req.val;
+end:
     return ret;
 }
 
@@ -569,8 +574,10 @@ s32 sceNetConfig80211GetPowerSave(const char *ifname, u32 *out)
     sceKernelMemset(&req, 0, 20);
     sceNetStrncpy(req.name, ifname, 16);
     s32 ret = _sce_pspnet_ifioctl(NULL, 0x401469E0u, &req, 1);
-    if (ret == 0)
-        *out = req.val;
+    if (ret != 0)
+        goto end;
+    *out = req.val;
+end:
     return ret;
 }
 
@@ -583,8 +590,10 @@ s32 sceNetConfig80211EnterGameMode(const char *ifname, u32 key_type, u32 key_fla
     req.key_type = key_type;
     req.key_flags = key_flags;
     s32 ret = _sce_pspnet_ifioctl(NULL, 0xC01C69E1u, &req, 1);
-    if (ret == 0)
-        *out = req.out;
+    if (ret != 0)
+        goto end;
+    *out = req.out;
+end:
     return ret;
 }
 
@@ -615,10 +624,11 @@ s32 sceNetConfigUpInterface(const char *ifname)
     sceKernelMemset(&req, 0, 32);
     sceNetStrncpy(req.name, ifname, 16);
     s32 ret = _sce_pspnet_ifioctl(NULL, 0xC0206911u, &req, 1);
-    if (ret == 0) {
-        req.flags |= 1;
-        return _sce_pspnet_ifioctl(NULL, 0x80206910u, &req, 1);
-    }
+    if (ret != 0)
+        goto end;
+    req.flags |= 1;
+    ret = _sce_pspnet_ifioctl(NULL, 0x80206910u, &req, 1);
+end:
     return ret;
 }
 
@@ -629,10 +639,11 @@ s32 sceNetConfigDownInterface(const char *ifname)
     sceKernelMemset(&req, 0, 32);
     sceNetStrncpy(req.name, ifname, 16);
     s32 ret = _sce_pspnet_ifioctl(NULL, 0xC0206911u, &req, 1);
-    if (ret == 0) {
-        req.flags &= ~1u;
-        return _sce_pspnet_ifioctl(NULL, 0x80206910u, &req, 1);
-    }
+    if (ret != 0)
+        goto end;
+    req.flags &= ~1u;
+    ret = _sce_pspnet_ifioctl(NULL, 0x80206910u, &req, 1);
+end:
     return ret;
 }
 
@@ -650,14 +661,18 @@ s32 sceNetConfigGetEtherAddr(const char *ifname, u8 *addr)
 /* Subroutine sceNetGetLocalEtherAddr - Address 0x00001FE0 */
 s32 sceNetGetLocalEtherAddr(u8 *addr)
 {
+    struct ifnet *ifp;
+    s32 ret;
+
     if (_sceKernelCheckThreadStack() < 1008)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
-    struct ifnet *ifp = _sce_pspnet_ifunit("wlan");
+    ret = 0;
+    ifp = _sce_pspnet_ifunit("wlan");
     if (ifp == NULL)
-        return SCE_NET_CORE_ERROR_NO_INTERFACE;
-    struct sockaddr_dl *sdl = ifp->if_sadl;
-    sceKernelMemcpy(addr, sdl->sdl_data + sdl->sdl_nlen, 6);
-    return 0;
+        ret = SCE_NET_CORE_ERROR_NO_INTERFACE;
+    else
+        sceKernelMemcpy(addr, LLADDR(ifp->if_sadl), 6);
+    return ret;
 }
 
 /* Subroutine sceNetConfigGetIfEvent - Address 0x00002060 */
@@ -670,10 +685,11 @@ s32 sceNetConfigGetIfEvent(const char *ifname, u32 *code_out, u32 *value_out)
     req.ptr = vals;
     sceKernelMemset(vals, 0, 8);
     s32 ret = _sce_pspnet_ifioctl(NULL, 0xC020693Du, &req, 1);
-    if (ret == 0) {
-        *code_out = vals[0];
-        *value_out = vals[1];
-    }
+    if (ret != 0)
+        goto end;
+    *code_out = vals[0];
+    *value_out = vals[1];
+end:
     return ret;
 }
 
@@ -700,10 +716,11 @@ s32 sceNetConfigGetIfEventFlag(const char *ifname, u32 *mask_out, u32 *arg_out)
     req.ptr = vals;
     sceKernelMemset(vals, 0, 8);
     s32 ret = _sce_pspnet_ifioctl(NULL, 0xC020693Eu, &req, 1);
-    if (ret == 0) {
-        *mask_out = vals[0];
-        *arg_out = vals[1];
-    }
+    if (ret != 0)
+        goto end;
+    *mask_out = vals[0];
+    *arg_out = vals[1];
+end:
     return ret;
 }
 

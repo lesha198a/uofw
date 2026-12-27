@@ -60,8 +60,8 @@ static const char rcsid[] =
 
 #include "pspnet_int.h"
 
-static u32 m_xword(struct mbuf *m, u32 k, s32 *err);
-static u32 m_xhalf(struct mbuf *m, u32 k, s32 *err);
+static u32 m_xword(struct mbuf *m, s32 k, s32 *err);
+static u32 m_xhalf(struct mbuf *m, s32 k, s32 *err);
 
 /* Subroutine bpf_filter - Address 0x00005840 */
 u32 bpf_filter(const struct bpf_insn *pc, u8 *pkt, u32 wirelen, u32 buflen)
@@ -242,22 +242,23 @@ u32 bpf_filter(const struct bpf_insn *pc, u8 *pkt, u32 wirelen, u32 buflen)
 s32 bpf_validate(const struct bpf_insn *insns, s32 len)
 {
     s32 idx;
+    const struct bpf_insn *insn;
+
     for (idx = 0; idx < len; idx++) {
-        const struct bpf_insn *insn = &insns[idx];
+        insn = &insns[idx];
         if ((insn->code & 7) == 5) {
-            if ((insn->code & 0xF0) != 0) {
-                if (idx + 1 + insn->jt >= len || idx + 1 + insn->jf >= len)
+            s32 from = idx + 1;
+
+            if ((insn->code & 0xF0) == 0) {
+                if ((s32)insn->k < 0 || from + (s32)insn->k >= len || from + (s32)insn->k < 0)
                     return 0;
-            } else {
-                s32 rel = (s32)insn->k;
-                if (rel < 0 || idx + 1 + rel >= len || idx + 1 + rel < 0)
-                    return 0;
+            } else if (from + insn->jt >= len || from + insn->jf >= len) {
+                return 0;
             }
         }
-        if ((insn->code & 7) == 2 || (insn->code & 0xE7) == 0x60) {
-            if (insn->k >= 16)
-                return 0;
-        }
+        if (((insn->code & 7) == 2 || ((insn->code & 7) == 0 && (insn->code & 0xE0) == 0x60))
+            && (insn->k >= 16 || (s32)insn->k < 0))
+            return 0;
         if (insn->code == 0x34 && insn->k == 0)
             return 0;
     }
@@ -265,61 +266,72 @@ s32 bpf_validate(const struct bpf_insn *insns, s32 len)
 }
 
 /* Subroutine m_xword - Address 0x00005E3C */
-static u32 m_xword(struct mbuf *mbuf, u32 offset, s32 *err)
+static u32 m_xword(struct mbuf *mbuf, s32 offset, s32 *err)
 {
-    s32 len = mbuf->m_len;
+    struct mbuf *next;
+    s32 len;
+    u8 *cp;
+    u8 *np;
 
+    len = mbuf->m_len;
     /* The original leaves *err untouched when the chain ends here (NetBSD sets it). */
-    while ((s32)offset >= len) {
+    while (offset >= len) {
         offset -= len;
         mbuf = mbuf->m_next;
         if (mbuf == NULL)
             return 0;
         len = mbuf->m_len;
     }
-    u8 *cp = mbuf->m_data + offset;
-    s32 rem = len - offset;
-    if (rem >= 4) {
+    cp = mbuf->m_data + offset;
+    if (len - offset >= 4) {
         *err = 0;
         return ((u32)cp[0] << 24) | ((u32)cp[1] << 16) | ((u32)cp[2] << 8) | cp[3];
     }
-    struct mbuf *next = mbuf->m_next;
-    if (next != NULL && (s32)next->m_len + rem >= 4) {
-        u8 *np = next->m_data;
-        *err = 0;
-        if (rem == 1)
-            return ((u32)cp[0] << 24) | ((u32)np[0] << 16) | ((u32)np[1] << 8) | np[2];
-        if (rem == 2)
-            return ((u32)cp[0] << 24) | ((u32)cp[1] << 16) | ((u32)np[0] << 8) | np[1];
+    next = mbuf->m_next;
+    if (next == NULL || (s32)next->m_len + len - offset < 4)
+        goto bad;
+    *err = 0;
+    np = next->m_data;
+    switch (len - offset) {
+    case 1:
+        return ((u32)cp[0] << 24) | ((u32)np[0] << 16) | ((u32)np[1] << 8) | np[2];
+    case 2:
+        return ((u32)cp[0] << 24) | ((u32)cp[1] << 16) | ((u32)np[0] << 8) | np[1];
+    default:
         return ((u32)cp[0] << 24) | ((u32)cp[1] << 16) | ((u32)cp[2] << 8) | np[0];
     }
+bad:
     *err = 1;
     return 0;
 }
 
 /* Subroutine m_xhalf - Address 0x00005F50 */
-static u32 m_xhalf(struct mbuf *mbuf, u32 offset, s32 *err)
+static u32 m_xhalf(struct mbuf *mbuf, s32 offset, s32 *err)
 {
-    s32 len = mbuf->m_len;
+    struct mbuf *next;
+    s32 len;
+    u8 *cp;
 
+    len = mbuf->m_len;
     /* The original leaves *err untouched when the chain ends here (NetBSD sets it). */
-    while ((s32)offset >= len) {
+    while (offset >= len) {
         offset -= len;
         mbuf = mbuf->m_next;
         if (mbuf == NULL)
             return 0;
         len = mbuf->m_len;
     }
-    u8 *cp = mbuf->m_data + offset;
-    if ((s32)(len - offset) < 2) {
-        struct mbuf *next = mbuf->m_next;
-        if (next != NULL) {
-            *err = 0;
-            return ((u32)cp[0] << 8) | next->m_data[0];
-        }
-        *err = 1;
-        return 0;
+    cp = mbuf->m_data + offset;
+    if (len - offset >= 2) {
+        *err = 0;
+        return ((u32)cp[0] << 8) | cp[1];
     }
+    next = mbuf->m_next;
+    if (next == NULL)
+        goto bad;
     *err = 0;
-    return ((u32)cp[0] << 8) | cp[1];
+    return ((u32)cp[0] << 8) | next->m_data[0];
+bad:
+    *err = 1;
+    return 0;
 }

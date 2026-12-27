@@ -118,26 +118,29 @@ u64 _sce_pspnet_microtime(struct timeval *tv)
 s32 _sce_pspnet_uiomove(void *cp, s32 len, struct uio *uio)
 {
     u8 *cursor = (u8 *)cp;
+    struct iovec *iov;
+    u32 cnt;
+
     while (len > 0 && uio->uio_resid != 0) {
-        struct iovec *iov = uio->uio_iov;
-        u32 cnt = iov->iov_len;
+        iov = uio->uio_iov;
+        cnt = iov->iov_len;
         if (cnt == 0) {
             uio->uio_iov++;
             uio->uio_iovcnt--;
             continue;
         }
-        if ((u32)len < cnt)
-            cnt = (u32)len;
-        if (uio->uio_rw != 0)
-            sceNetBcopy(iov->iov_base, cursor, (s32)cnt);
+        if (cnt > (u32)len)
+            cnt = len;
+        if (uio->uio_rw == UIO_READ)
+            sceNetBcopy(cursor, iov->iov_base, cnt);
         else
-            sceNetBcopy(cursor, iov->iov_base, (s32)cnt);
+            sceNetBcopy(iov->iov_base, cursor, cnt);
         iov->iov_base = (u8 *)iov->iov_base + cnt;
         iov->iov_len -= cnt;
-        uio->uio_resid -= cnt;
         uio->uio_offset += cnt;
+        uio->uio_resid -= cnt;
         cursor += cnt;
-        len -= (s32)cnt;
+        len -= cnt;
     }
     return 0;
 }

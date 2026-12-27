@@ -188,11 +188,12 @@ static inline void slowtimo(void)
 /* Subroutine _sce_pspnet_if_attach - Address 0x00005FE4 */
 void _sce_pspnet_if_attach(struct ifnet *ifp)
 {
-    u32 indexLim = 1;
+    s32 index;
     struct ifnet *cur;
     struct ifaddr *ifa;
     struct sockaddr_dl *sdl;
     s32 namelen;
+    s32 masklen;
     u32 socksize;
     u32 ifasize;
 
@@ -200,28 +201,29 @@ void _sce_pspnet_if_attach(struct ifnet *ifp)
     ifp->if_addrtail = &ifp->if_addrhead;
 
     /* The smallest free index. */
-    for (;;) {
+    for (index = 1; index < IFNET_MAX; index++) {
         for (cur = g_ifnet.tqh_first; cur != NULL; cur = cur->if_next) {
-            if (cur->if_index == indexLim)
+            if (cur->if_index == index)
                 break;
         }
-        if (cur == NULL || ++indexLim >= IFNET_MAX)
+        if (cur == NULL)
             break;
     }
 
-    ifp->if_index = indexLim;
-    if ((s32)indexLim > g_ifIndex)
-        g_ifIndex = indexLim;
+    if (g_ifIndex < index)
+        g_ifIndex = index;
 
     /* TAILQ_INSERT_TAIL(&ifnet, ifp, if_list) */
     ifp->if_next = NULL;
     ifp->if_prev = g_ifnet.tqh_last;
     *g_ifnet.tqh_last = ifp;
     g_ifnet.tqh_last = &ifp->if_next;
-    g_ifindex2ifnet[(u16)indexLim] = ifp;
+    ifp->if_index = index;
+    g_ifindex2ifnet[ifp->if_index] = ifp;
 
     namelen = sceNetStrlen(ifp->if_xname);
-    socksize = 8 + namelen + ifp->if_data.ifi_addrlen;
+    masklen = 8 + namelen;
+    socksize = masklen + ifp->if_data.ifi_addrlen;
     if (socksize < sizeof(struct sockaddr_dl))
         socksize = sizeof(struct sockaddr_dl);
     socksize = ((socksize - 1) | (sizeof(long) - 1)) + 1;
@@ -256,7 +258,7 @@ void _sce_pspnet_if_attach(struct ifnet *ifp)
 
     sdl = (struct sockaddr_dl *)(socksize + (u8 *)sdl);
     ifa->ifa_netmask = (struct sockaddr *)sdl;
-    sdl->sdl_len = 8 + namelen;
+    sdl->sdl_len = masklen;
     while (namelen != 0)
         sdl->sdl_data[--namelen] = 0xFF;
 
@@ -272,37 +274,38 @@ void _sce_pspnet_if_attach(struct ifnet *ifp)
 /* Subroutine _sce_pspnet_if_detach - Address 0x00006238 */
 void _sce_pspnet_if_detach(struct ifnet *ifp)
 {
-    s32 s = _sce_pspnet_spllock();
     struct ifaddr *ifa;
     struct ifnet *next;
+    s32 family;
+    s32 s;
 
+    s = _sce_pspnet_spllock();
     _sce_pspnet_if_down(ifp);
 
     /* Rip all the addresses off the interface. */
-    while ((ifa = ifp->if_addrhead) != NULL) {
-        if (ifa->ifa_addr->sa_family != AF_LINK) {
+    for (ifa = ifp->if_addrhead; ifa != NULL; ifa = ifp->if_addrhead) {
+        family = ifa->ifa_addr->sa_family;
+        if (family == AF_LINK) {
             if (g_ifHooked > 0)
-                g_ifPurgeAddrs(ifp, ifa->ifa_addr->sa_family);
+                g_ifPurgeLinkAddr(ifa);
+            if (ifa->ifa_next != NULL)
+                ifa->ifa_next->ifa_prev = ifa->ifa_prev;
+            else
+                ifp->if_addrtail = ifa->ifa_prev;
+            *ifa->ifa_prev = ifa->ifa_next;
+            if (--ifa->ifa_refcnt == 0)
+                sceNetFreeInternal(ifa);
             continue;
         }
-
         if (g_ifHooked > 0)
-            g_ifPurgeLinkAddr(ifa);
-        if (ifa->ifa_next != NULL)
-            ifa->ifa_next->ifa_prev = ifa->ifa_prev;
-        else
-            ifp->if_addrtail = ifa->ifa_prev;
-        *ifa->ifa_prev = ifa->ifa_next;
-        if (--ifa->ifa_refcnt == 0)
-            sceNetFreeInternal(ifa);
+            g_ifPurgeAddrs(ifp, family);
     }
 
     if (g_ifHooked > 0)
         g_ifPurgeRoutes(ifp);
 
-    ifa = g_ifnetAddrs[ifp->if_index];
-    if (--ifa->ifa_refcnt == 0)
-        sceNetFreeInternal(ifa);
+    if (--g_ifnetAddrs[ifp->if_index]->ifa_refcnt == 0)
+        sceNetFreeInternal(g_ifnetAddrs[ifp->if_index]);
     g_ifnetAddrs[ifp->if_index] = NULL;
 
     if (g_ifHooked > 0)
@@ -333,52 +336,56 @@ void _sce_pspnet_if_down(struct ifnet *ifp)
 /* Subroutine ifq_purge - Address 0x00006460 */
 static void ifq_purge(struct ifqueue *ifq)
 {
-    struct mbuf *m;
-    struct mbuf *next;
+    struct mbuf *m = ifq->ifq_head;
+    struct mbuf *next = m;
 
-    for (m = ifq->ifq_head; m != NULL; m = next) {
-        next = m->m_nextpkt;
+    while (next != NULL) {
+        next = next->m_nextpkt;
         sceNetMFreem(m);
+        m = next;
     }
-    ifq->ifq_len = 0;
     ifq->ifq_head = NULL;
     ifq->ifq_tail = NULL;
+    ifq->ifq_len = 0;
 }
 
 /* Subroutine _sce_pspnet_ifioctl - Address 0x000064B0 */
 s32 _sce_pspnet_ifioctl(struct socket *so, u32 cmd, void *data, s32 wait)
 {
-    struct ifnet *ifp = ifunit(data);
-    s32 error;
+    struct ifnet *ifp;
     s32 ret = 0;
+    s32 error;
 
+    ifp = ifunit(data);
     if (ifp == NULL)
         return SCE_NET_CORE_ERROR_NO_INTERFACE;
 
-    if (wait > 0)
+    if (wait > 0) {
         sceKernelWaitSema(ifp->if_ioctl_lock_sema, 1, NULL);
-    else if (sceKernelPollSema(ifp->if_ioctl_lock_sema, 1) < 0)
-        return SCE_NET_CORE_ERROR_INTERFACE_BUSY;
+    } else {
+        if (sceKernelPollSema(ifp->if_ioctl_lock_sema, 1) < 0)
+            return SCE_NET_CORE_ERROR_INTERFACE_BUSY;
+    }
 
     ifp->if_ioctl_result = 0;
     error = ifioctl(so, cmd, data);
-    if (error == 0) {
-        if (wait > 0) {
-            while (ifp->if_ioctl_pending > 0) {
-                sceKernelWaitSema(ifp->if_ioctl_done_sema, 1, NULL);
-                ifp->if_ioctl_pending--;
-            }
-            ret = ifp->if_ioctl_result;
+    if (error != 0) {
+        if (error == NET_ECANCELED)
+            ret = SCE_NET_CORE_ERROR_IOCTL_CANCELED;
+        else
+            ret = (error == NET_ENOENT) ? SCE_NET_CORE_ERROR_IOCTL_NOT_FOUND : SCE_NET_CORE_ERROR_IOCTL_FAILED;
+        goto done;
+    }
+    if (wait > 0) {
+        while (ifp->if_ioctl_pending > 0) {
+            sceKernelWaitSema(ifp->if_ioctl_done_sema, 1, NULL);
+            ifp->if_ioctl_pending--;
         }
-    } else if (error == NET_ECANCELED) {
-        ret = SCE_NET_CORE_ERROR_IOCTL_CANCELED;
-    } else if (error == NET_ENOENT) {
-        ret = SCE_NET_CORE_ERROR_IOCTL_NOT_FOUND;
-    } else {
-        ret = SCE_NET_CORE_ERROR_IOCTL_FAILED;
+        ret = ifp->if_ioctl_result;
     }
 
-    if (wait > 0 || error != 0)
+done:
+    if ((wait > 0) | (error != 0))
         sceKernelSignalSema(ifp->if_ioctl_lock_sema, 1);
     return ret;
 }
@@ -446,7 +453,20 @@ struct ifnet *_sce_pspnet_ifunit(const char *name)
 /* Subroutine _sce_pspnet_if_exist - Address 0x00006978 */
 s32 _sce_pspnet_if_exist(const char *name)
 {
-    return ifunit(name) != NULL;
+    struct ifnet *ifp;
+    s32 s;
+
+    s = _sce_pspnet_spllock();
+    for (ifp = g_ifnet.tqh_first; ifp != NULL; ifp = ifp->if_next) {
+        if (ifp->if_output == _sce_pspnet_if_nulloutput)
+            continue;
+        if (sceNetStrcmp(ifp->if_xname, name) == 0) {
+            _sce_pspnet_splunlock(s);
+            return 1;
+        }
+    }
+    _sce_pspnet_splunlock(s);
+    return 0;
 }
 
 /* Subroutine _sce_pspnet_ifioctl_sync - Address 0x00006A14 */
@@ -584,7 +604,7 @@ s32 _sce_pspnet_stop_of_inet_module_in_if_core(void)
 {
     struct ifnet *ifp;
     struct ifaddr *ifa;
-    u8 family;
+    s32 family;
     s32 s;
 
     g_ifHooked = 0;
@@ -598,10 +618,10 @@ s32 _sce_pspnet_stop_of_inet_module_in_if_core(void)
             if (family == AF_LINK) {
                 g_ifPurgeLinkAddr(ifa);
                 ifa = ifa->ifa_next;
-            } else {
-                g_ifPurgeAddrs(ifp, family);
-                ifa = ifp->if_addrhead;
+                continue;
             }
+            g_ifPurgeAddrs(ifp, family);
+            ifa = ifp->if_addrhead;
         }
 
         g_ifPurgeRoutes(ifp);
@@ -611,11 +631,11 @@ s32 _sce_pspnet_stop_of_inet_module_in_if_core(void)
 
     g_linkRtrequest = NULL;
     g_ifInit = NULL;
+    g_ifAttach = NULL;
     g_ifPurgeLinkAddr = NULL;
     g_ifPurgeAddrs = NULL;
     g_ifPurgeRoutes = NULL;
     g_ifDetach = NULL;
-    g_ifAttach = NULL;
     g_ifDown = NULL;
     g_ifDownMsg = NULL;
     g_ifUpMsg = NULL;

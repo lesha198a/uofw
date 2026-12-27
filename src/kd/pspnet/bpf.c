@@ -102,10 +102,10 @@ struct bpf_d {
     u32 bd_hlen; /* 20 */
     u32 bd_bufsize; /* 24 */
     struct bpf_if *bd_bif; /* 28 */
-    s32 bd_rtout; /* 32 */
+    unsigned long bd_rtout; /* 32: u_long in NetBSD */
     struct bpf_insn *bd_filter; /* 36 */
-    u32 bd_rcount; /* 40 */
-    u32 bd_dcount; /* 44 */
+    unsigned long bd_rcount; /* 40: u_long in NetBSD */
+    unsigned long bd_dcount; /* 44 */
     u8 bd_promisc; /* 48 */
     u8 bd_state; /* 49 */
     u8 bd_immediate; /* 50 */
@@ -119,9 +119,9 @@ static s32 bpf_setf(struct bpf_d *desc, struct bpf_program *fp);
 static s32 bpf_setif(struct bpf_d *desc, const char *name);
 static void bpf_ifname(struct ifnet *ifp, struct ifreq *ifr);
 static s32 bpf_allocbufs(struct bpf_d *desc);
-static void bpf_mcopy(void *dst, void *src, u32 len);
+static u8 *bpf_mcopy(u8 *dst, void *src, u32 len);
 static void bpf_catchpacket(struct bpf_d *desc, void *pkt, u32 pktlen, u32 snaplen,
-    void (*cpfn)(void *dst, void *src, u32 len));
+    u8 *(*cpfn)(u8 *dst, void *src, u32 len));
 
 static u32 g_bpfBufsize = 0x2000;
 static struct bpf_if *g_bpfIflist;
@@ -134,10 +134,23 @@ static inline void bpf_detachd(struct bpf_d *desc)
 
     while (*pp != desc)
         pp = &(*pp)->bd_next;
-    *pp = desc->bd_next;
+    *pp = (*pp)->bd_next;
     if (bp->bif_dlist == NULL)
         *bp->bif_driverp = NULL;
     desc->bd_bif = NULL;
+}
+
+/** Drops what a device has captured. */
+static inline void bpf_reset_d(struct bpf_d *desc)
+{
+    if (desc->bd_hbuf != NULL) {
+        desc->bd_fbuf = desc->bd_hbuf;
+        desc->bd_hbuf = NULL;
+    }
+    desc->bd_slen = 0;
+    desc->bd_hlen = 0;
+    desc->bd_rcount = 0;
+    desc->bd_dcount = 0;
 }
 
 /* Subroutine bpf_read_dev - Address 0x0000483C */
@@ -160,7 +173,7 @@ s32 bpf_read_dev(u32 unit, struct uio *uio)
             break;
         }
         err = 11;
-        if (desc->bd_rtout != -1)
+        if (desc->bd_rtout != (unsigned long)-1)
             err = _sce_pspnet_tsleep(desc, (u32)desc->bd_rtout);
         if (err == 11) {
             if (desc->bd_hbuf != NULL)
@@ -196,17 +209,23 @@ s32 bpf_read_dev(u32 unit, struct uio *uio)
 s32 bpf_write_dev(u32 unit, struct uio *uio)
 {
     struct bpf_d *desc = &g_bpfDtab[unit];
-    if (desc->bd_bif == NULL)
-        return 6;
+    struct ifnet *ifp;
+    struct mbuf *mbuf;
+    s32 err;
+    s32 spl;
+    u32 len;
 
-    struct ifnet *ifp = desc->bd_bif->bif_ifp;
-    u32 len = uio->uio_resid;
+    if (desc->bd_bif == NULL)
+        return NET_ENXIO;
+
+    ifp = desc->bd_bif->bif_ifp;
+    len = uio->uio_resid;
     if (len == 0)
         return 0;
 
-    struct mbuf *mbuf = (struct mbuf *)sceNetMallocInternal(sizeof(struct mbuf));
+    mbuf = (struct mbuf *)sceNetMallocInternal(sizeof(struct mbuf));
     if (mbuf == NULL)
-        return 105;
+        return NET_ENOBUFS;
 
     mbuf->m_type = 1;
     mbuf->m_data = mbuf->m_pktdat;
@@ -217,7 +236,7 @@ s32 bpf_write_dev(u32 unit, struct uio *uio)
     mbuf->m_pkthdr.rcvif = NULL;
     mbuf->m_pkthdr.len = len;
 
-    if (len >= 209) {
+    if (len > 208) {
         mbuf->m_ext.ext_buf = (u8 *)sceNetMallocInternal(2048);
         if (mbuf->m_ext.ext_buf == NULL)
             mbuf->m_ext.ext_buf = (u8 *)sceNetMallocInternal(2048);
@@ -231,221 +250,216 @@ s32 bpf_write_dev(u32 unit, struct uio *uio)
             mbuf->m_ext.ext_nextref = mbuf;
         }
         if ((mbuf->m_flags & 1) == 0) {
-            sceNetMFreem(mbuf);
-            return 105;
+            err = NET_ENOBUFS;
+            goto bad;
         }
     }
 
-    s32 err = _sce_pspnet_uiomove(mbuf->m_data, (s32)len, uio);
-    if (err != 0) {
-        sceNetMFreem(mbuf);
-        return err;
-    }
+    err = _sce_pspnet_uiomove(mbuf->m_data, len, uio);
+    if (err != 0)
+        goto bad;
 
     mbuf->m_len = len;
-    s32 spl = _sce_pspnet_spllock();
+    spl = _sce_pspnet_spllock();
     if (ifp->if_snd.ifq_len >= ifp->if_snd.ifq_maxlen) {
+        err = NET_ENOBUFS;
         _sce_pspnet_splunlock(spl);
-        sceNetMFreem(mbuf);
-        return 105;
+        goto bad;
     }
-    mbuf->m_nextpkt = NULL;
     ifp->if_data.ifi_obytes += mbuf->m_pkthdr.len;
-    if (ifp->if_snd.ifq_tail != NULL)
-        ifp->if_snd.ifq_tail->m_nextpkt = mbuf;
-    else
+    mbuf->m_nextpkt = NULL;
+    if (ifp->if_snd.ifq_tail == NULL)
         ifp->if_snd.ifq_head = mbuf;
+    else
+        ifp->if_snd.ifq_tail->m_nextpkt = mbuf;
     ifp->if_snd.ifq_tail = mbuf;
     ifp->if_snd.ifq_len++;
-    if ((ifp->if_flags & 0x400) == 0)
+    if ((ifp->if_flags & IFF_OACTIVE) == 0)
         ifp->if_start(ifp);
     _sce_pspnet_splunlock(spl);
     return 0;
+
+bad:
+    sceNetMFreem(mbuf);
+    return err;
 }
 
 /* Subroutine bpf_ioctl_dev - Address 0x00004B84 */
 s32 bpf_ioctl_dev(u32 unit, u32 cmd, void *addr)
 {
     struct bpf_d *desc = &g_bpfDtab[unit];
+    s32 spl;
+    s32 err = 0;
 
     switch (cmd) {
-    case 0x40044266u: /* BIOCGBLEN */
-        *(u32 *)addr = desc->bd_bufsize;
-        return 0;
-    case 0xC0044266u: /* BIOCSBLEN */
-        if (desc->bd_bif != NULL)
-            return 22;
-        {
-            u32 sz = *(u32 *)addr;
-            if (sz > BPF_MAXBUFSIZE) {
-                sz = BPF_MAXBUFSIZE;
-                *(u32 *)addr = sz;
-            } else if (sz < BPF_MINBUFSIZE) {
-                sz = BPF_MINBUFSIZE;
-                *(u32 *)addr = sz;
-            }
-            desc->bd_bufsize = sz;
-        }
-        return 0;
-    case 0x80084267u: /* BIOCSETF */
-        return bpf_setf(desc, (struct bpf_program *)addr);
-    case 0x20004268u: /* BIOCFLUSH */ {
-        s32 spl = _sce_pspnet_spllock();
-        if (desc->bd_hbuf != NULL) {
-            desc->bd_fbuf = desc->bd_hbuf;
-            desc->bd_hbuf = NULL;
-        }
-        desc->bd_dcount = 0;
-        desc->bd_slen = 0;
-        desc->bd_hlen = 0;
-        desc->bd_rcount = 0;
-        _sce_pspnet_splunlock(spl);
-        return 0;
-    }
-    case 0x4004426Au: /* BIOCGDLT */
-        if (desc->bd_bif == NULL)
-            return 22;
-        *(u32 *)addr = desc->bd_bif->bif_dlt;
-        return 0;
-    case 0x4020426Bu: /* BIOCGETIF */
-        if (desc->bd_bif == NULL)
-            return 22;
-        bpf_ifname(desc->bd_bif->bif_ifp, (struct ifreq *)addr);
-        return 0;
-    case 0x8020426Cu: /* BIOCSETIF */
-        return bpf_setif(desc, (const char *)addr);
-    case 0x8008426Du: /* BIOCSRTIMEOUT */ {
-        struct timeval *tv = (struct timeval *)addr;
-        u32 ticks = tv->tv_sec * 100 + tv->tv_usec / 10000;
-        desc->bd_rtout = (s32)ticks;
-        if (ticks == 0 && tv->tv_usec != 0)
-            desc->bd_rtout = 1;
-        return 0;
-    }
-    case 0x4008426Eu: /* BIOCGRTIMEOUT */ {
-        struct timeval *tv = (struct timeval *)addr;
-        u32 ticks = (u32)desc->bd_rtout;
-        tv->tv_sec = ticks / 100;
-        tv->tv_usec = (ticks % 100) * 10000;
-        return 0;
-    }
-    case 0x4008426Fu: /* BIOCGSTATS */ {
-        struct bpf_stat *st = (struct bpf_stat *)addr;
-        st->bs_drop = desc->bd_dcount;
-        st->bs_recv = desc->bd_rcount;
-        return 0;
-    }
-    case 0x80044270u: /* BIOCIMMEDIATE */
-        desc->bd_immediate = *(u8 *)addr;
-        return 0;
-    case 0x40044271u: /* BIOCVERSION */ {
-        struct bpf_version *ver = (struct bpf_version *)addr;
-        ver->bv_minor = 1;
-        ver->bv_major = 1;
-        return 0;
-    }
-    case 0x40044274u: /* BIOCGHDRCMPLT */
-        *(u32 *)addr = desc->bd_hdrcmplt;
-        return 0;
-    case 0x80044275u: /* BIOCSHDRCMPLT */
-        desc->bd_hdrcmplt = (*(u32 *)addr != 0) ? 1 : 0;
-        return 0;
-    case 0x8004667Eu: /* FIONBIO */
-        desc->bd_rtout = (*(u32 *)addr != 0) ? -1 : 0;
-        return 0;
+    default:
+        err = NET_EINVAL;
+        break;
     case 0x4004667Fu: /* FIONREAD */ {
-        s32 spl = _sce_pspnet_spllock();
-        u32 avail = desc->bd_slen;
+        s32 avail;
+        spl = _sce_pspnet_spllock();
+        avail = desc->bd_slen;
         if (desc->bd_hbuf != NULL)
             avail += desc->bd_hlen;
         _sce_pspnet_splunlock(spl);
-        *(u32 *)addr = avail;
-        return 0;
+        *(s32 *)addr = avail;
+        break;
     }
-    default:
-        return 22;
+    case 0x40044266u: /* BIOCGBLEN */
+        *(u32 *)addr = desc->bd_bufsize;
+        break;
+    case 0xC0044266u: /* BIOCSBLEN */
+        if (desc->bd_bif != NULL) {
+            err = NET_EINVAL;
+        } else {
+            u32 sz = *(u32 *)addr;
+            if (sz > BPF_MAXBUFSIZE)
+                *(u32 *)addr = sz = BPF_MAXBUFSIZE;
+            else if (sz < BPF_MINBUFSIZE)
+                *(u32 *)addr = sz = BPF_MINBUFSIZE;
+            desc->bd_bufsize = sz;
+        }
+        break;
+    case 0x80084267u: /* BIOCSETF */
+        err = bpf_setf(desc, (struct bpf_program *)addr);
+        break;
+    case 0x20004268u: /* BIOCFLUSH */
+        spl = _sce_pspnet_spllock();
+        bpf_reset_d(desc);
+        _sce_pspnet_splunlock(spl);
+        break;
+    case 0x4004426Au: /* BIOCGDLT */
+        if (desc->bd_bif == NULL)
+            err = NET_EINVAL;
+        else
+            *(u32 *)addr = desc->bd_bif->bif_dlt;
+        break;
+    case 0x4020426Bu: /* BIOCGETIF */
+        if (desc->bd_bif == NULL)
+            err = NET_EINVAL;
+        else
+            bpf_ifname(desc->bd_bif->bif_ifp, (struct ifreq *)addr);
+        break;
+    case 0x8020426Cu: /* BIOCSETIF */
+        err = bpf_setif(desc, (const char *)addr);
+        break;
+    case 0x8008426Du: /* BIOCSRTIMEOUT */ {
+        struct timeval *tv = (struct timeval *)addr;
+        desc->bd_rtout = tv->tv_sec * 100 + tv->tv_usec / 10000;
+        if (desc->bd_rtout == 0 && tv->tv_usec != 0)
+            desc->bd_rtout = 1;
+        break;
     }
+    case 0x4008426Eu: /* BIOCGRTIMEOUT */ {
+        struct timeval *tv = (struct timeval *)addr;
+        tv->tv_sec = desc->bd_rtout / 100;
+        tv->tv_usec = (desc->bd_rtout % 100) * 10000;
+        break;
+    }
+    case 0x4008426Fu: /* BIOCGSTATS */ {
+        struct bpf_stat *st = (struct bpf_stat *)addr;
+        st->bs_recv = desc->bd_rcount;
+        st->bs_drop = desc->bd_dcount;
+        break;
+    }
+    case 0x80044270u: /* BIOCIMMEDIATE */
+        desc->bd_immediate = *(u8 *)addr;
+        break;
+    case 0x40044271u: /* BIOCVERSION */ {
+        struct bpf_version *ver = (struct bpf_version *)addr;
+        ver->bv_major = 1;
+        ver->bv_minor = 1;
+        break;
+    }
+    case 0x40044274u: /* BIOCGHDRCMPLT */
+        *(u32 *)addr = desc->bd_hdrcmplt;
+        break;
+    case 0x80044275u: /* BIOCSHDRCMPLT */
+        desc->bd_hdrcmplt = (*(u32 *)addr != 0) ? 1 : 0;
+        break;
+    case 0x8004667Eu: /* FIONBIO */
+        if (*(u32 *)addr != 0)
+            desc->bd_rtout = -1;
+        else
+            desc->bd_rtout = 0;
+        break;
+    }
+    return err;
 }
 
 /* Subroutine bpf_setf - Address 0x00004EE4 */
 static s32 bpf_setf(struct bpf_d *desc, struct bpf_program *fp)
 {
-    struct bpf_insn *old = desc->bd_filter;
+    struct bpf_insn *fcode;
+    struct bpf_insn *old;
+    u32 flen;
+    u32 size;
     s32 spl;
 
+    old = desc->bd_filter;
     if (fp->bf_insns == NULL) {
         if (fp->bf_len != 0)
-            return 22;
+            return NET_EINVAL;
         spl = _sce_pspnet_spllock();
         desc->bd_filter = NULL;
-    } else {
-        u32 flen = fp->bf_len;
-        if (flen > BPF_MAXINSNS)
-            return 22;
-        struct bpf_insn *fcode = (struct bpf_insn *)sceNetMallocInternal(flen * sizeof(struct bpf_insn));
-        if (fcode == NULL)
-            return 12;
-        sceNetBcopy(fp->bf_insns, fcode, (s32)(flen * sizeof(struct bpf_insn)));
-        if (!bpf_validate(fcode, (s32)flen)) {
-            sceNetFreeInternal(fcode);
-            return 22;
-        }
+        bpf_reset_d(desc);
+        _sce_pspnet_splunlock(spl);
+        if (old != NULL)
+            sceNetFreeInternal(old);
+        return 0;
+    }
+    flen = fp->bf_len;
+    if (flen > BPF_MAXINSNS)
+        return NET_EINVAL;
+    size = flen * sizeof(struct bpf_insn);
+    fcode = (struct bpf_insn *)sceNetMallocInternal(size);
+    if (fcode == NULL)
+        return NET_ENOMEM;
+    sceNetBcopy(fp->bf_insns, fcode, size);
+    if (bpf_validate(fcode, (s32)flen)) {
         spl = _sce_pspnet_spllock();
         desc->bd_filter = fcode;
+        bpf_reset_d(desc);
+        _sce_pspnet_splunlock(spl);
+        if (old != NULL)
+            sceNetFreeInternal(old);
+        return 0;
     }
-
-    if (desc->bd_hbuf != NULL) {
-        desc->bd_fbuf = desc->bd_hbuf;
-        desc->bd_hbuf = NULL;
-    }
-    desc->bd_slen = 0;
-    desc->bd_hlen = 0;
-    desc->bd_rcount = 0;
-    desc->bd_dcount = 0;
-    _sce_pspnet_splunlock(spl);
-
-    if (old != NULL)
-        sceNetFreeInternal(old);
-    return 0;
+    sceNetFreeInternal(fcode);
+    return NET_EINVAL;
 }
 
 /* Subroutine bpf_setif - Address 0x00005008 */
 static s32 bpf_setif(struct bpf_d *desc, const char *ifr_name)
 {
-    struct bpf_if *bp = g_bpfIflist;
-    while (bp != NULL) {
-        if (bp->bif_ifp != NULL && sceNetStrcmp(bp->bif_ifp->if_xname, ifr_name) == 0)
-            break;
-        bp = bp->bif_next;
-    }
-    if (bp == NULL)
-        return 6;
+    struct bpf_if *bp;
+    s32 spl;
+    s32 err;
 
-    if (desc->bd_sbuf == NULL) {
-        s32 err = bpf_allocbufs(desc);
-        if (err != 0)
-            return err;
-    }
+    for (bp = g_bpfIflist; bp != NULL; bp = bp->bif_next) {
+        struct ifnet *ifp = bp->bif_ifp;
 
-    s32 spl = _sce_pspnet_spllock();
-    if (bp != desc->bd_bif) {
-        if (desc->bd_bif != NULL)
-            bpf_detachd(desc);
-        desc->bd_bif = bp;
-        desc->bd_next = bp->bif_dlist;
-        *bp->bif_driverp = bp;
-        bp->bif_dlist = desc;
+        if (ifp == NULL || sceNetStrcmp(ifp->if_xname, ifr_name) != 0)
+            continue;
+        if (desc->bd_sbuf == NULL) {
+            err = bpf_allocbufs(desc);
+            if (err != 0)
+                return err;
+        }
+        spl = _sce_pspnet_spllock();
+        if (bp != desc->bd_bif) {
+            if (desc->bd_bif != NULL)
+                bpf_detachd(desc);
+            desc->bd_bif = bp;
+            desc->bd_next = bp->bif_dlist;
+            bp->bif_dlist = desc;
+            *bp->bif_driverp = bp;
+        }
+        bpf_reset_d(desc);
+        _sce_pspnet_splunlock(spl);
+        return 0;
     }
-    if (desc->bd_hbuf != NULL) {
-        desc->bd_fbuf = desc->bd_hbuf;
-        desc->bd_hbuf = NULL;
-    }
-    desc->bd_slen = 0;
-    desc->bd_hlen = 0;
-    desc->bd_rcount = 0;
-    desc->bd_dcount = 0;
-    _sce_pspnet_splunlock(spl);
-    return 0;
+    return NET_ENXIO;
 }
 
 /* Subroutine bpf_ifname - Address 0x0000513C */
@@ -473,24 +487,26 @@ static s32 bpf_allocbufs(struct bpf_d *desc)
 /* Subroutine bpf_detach - Address 0x000051CC */
 void bpf_detach(struct ifnet *ifp)
 {
+    struct bpf_if *bp;
+    struct bpf_if **pbp;
+    struct bpf_d *desc;
     s32 idx;
+    s32 spl;
+
     for (idx = 0; idx < NBPFILTER; idx++) {
-        struct bpf_d *desc = &g_bpfDtab[idx];
-        if (desc->bd_next != desc && desc->bd_bif != NULL && desc->bd_bif->bif_ifp == ifp) {
-            s32 spl = _sce_pspnet_spllock();
+        desc = &g_bpfDtab[idx];
+        if (desc != desc->bd_next && desc->bd_bif != NULL && desc->bd_bif->bif_ifp == ifp) {
+            spl = _sce_pspnet_spllock();
             bpf_detachd(desc);
             _sce_pspnet_splunlock(spl);
         }
     }
-    struct bpf_if **pp = &g_bpfIflist;
-    while (*pp != NULL) {
-        if ((*pp)->bif_ifp == ifp) {
-            struct bpf_if *bp = *pp;
-            *pp = bp->bif_next;
+    for (bp = g_bpfIflist, pbp = &g_bpfIflist; bp != NULL; pbp = &bp->bif_next, bp = bp->bif_next) {
+        if (bp->bif_ifp == ifp) {
+            *pbp = bp->bif_next;
             sceNetFreeInternal(bp);
-            return;
+            break;
         }
-        pp = &(*pp)->bif_next;
     }
 }
 
@@ -505,13 +521,15 @@ void bpf_init(s32 count __attribute__((unused)))
 }
 
 /* Subroutine bpf_open_dev - Address 0x00005318 */
-s32 bpf_open_dev(u32 unit)
+s32 bpf_open_dev(s32 unit)
 {
-    if (unit >= NBPFILTER)
-        return 6;
-    struct bpf_d *desc = &g_bpfDtab[unit];
-    if (desc->bd_next != desc)
-        return 16;
+    struct bpf_d *desc;
+
+    if ((u32)unit >= NBPFILTER)
+        return NET_ENXIO;
+    desc = &g_bpfDtab[unit];
+    if (desc != desc->bd_next)
+        return NET_EBUSY;
     sceKernelMemset(desc, 0, sizeof(struct bpf_d));
     desc->bd_bufsize = g_bpfBufsize;
     return 0;
@@ -585,72 +603,69 @@ void bpf_attach(void **bp_ptr, struct ifnet *ifp, u32 dlt, u32 hdrlen)
     bp->bif_ifp = ifp;
     g_bpfIflist = bp;
     bp->bif_dlt = dlt;
-    *bp_ptr = NULL;
-    bp->bif_driverp = bp_ptr;
-    bp->bif_hdrlen = ((hdrlen + 23) & ~3u) - hdrlen;
     bp->bif_dlist = NULL;
+    bp->bif_driverp = bp_ptr;
+    *(struct bpf_if **)bp_ptr = NULL; /* as a struct bpf_if *, like in NetBSD: this keeps the order of the stores */
+    bp->bif_hdrlen = ((hdrlen + 23) & ~3u) - hdrlen;
 }
 
 /* Subroutine bpf_mcopy - Address 0x00005680 */
-static void bpf_mcopy(void *dst, void *src_mbuf, u32 len)
+static u8 *bpf_mcopy(u8 *dst, void *src_mbuf, u32 len)
 {
-    u8 *dp = (u8 *)dst;
     struct mbuf *mbuf = (struct mbuf *)src_mbuf;
-    while (len != 0) {
-        u32 count = mbuf->m_len;
-        if (count > len)
+    u8 *dp = dst;
+    u32 count;
+
+    while (len > 0) {
+        count = mbuf->m_len;
+        if (count >= len)
             count = len;
         sceKernelMemcpy(dp, mbuf->m_data, count);
+        mbuf = mbuf->m_next;
         dp += count;
         len -= count;
-        mbuf = mbuf->m_next;
     }
+    return dst;
 }
 
 /* Subroutine bpf_catchpacket - Address 0x00005700 */
 static void bpf_catchpacket(struct bpf_d *desc, void *pkt, u32 pktlen, u32 snaplen,
-                            void (*cpfn)(void *dst, void *src, u32 len))
+    u8 *(*cpfn)(u8 *dst, void *src, u32 len))
 {
-    u32 curlen, hdrlen, totlen, endlen;
+    struct bpf_hdr *hdr;
+    s32 totlen, curlen;
+    s32 hdrlen = desc->bd_bif->bif_hdrlen;
     struct timeval tv;
 
-    if (snaplen > pktlen)
+    if (snaplen >= pktlen)
         snaplen = pktlen;
-
-    hdrlen = desc->bd_bif->bif_hdrlen;
     totlen = hdrlen + snaplen;
-    if ((s32)totlen > (s32)desc->bd_bufsize)
+    if (totlen > (s32)desc->bd_bufsize)
         totlen = desc->bd_bufsize;
 
     curlen = (desc->bd_slen + 3) & ~3u;
-    endlen = curlen + totlen;
-    if ((s32)endlen > (s32)desc->bd_bufsize) {
+    if (curlen + totlen > (s32)desc->bd_bufsize) {
         if (desc->bd_fbuf == NULL) {
             desc->bd_dcount++;
             return;
         }
-        desc->bd_hlen = desc->bd_slen;
-        desc->bd_slen = 0;
         desc->bd_hbuf = desc->bd_sbuf;
+        desc->bd_hlen = desc->bd_slen;
         desc->bd_sbuf = desc->bd_fbuf;
+        desc->bd_slen = 0;
         desc->bd_fbuf = NULL;
-        curlen = 0;
-        endlen = totlen;
         _sce_pspnet_wakeup(desc);
         _sce_pspnet_selwakeup(&desc->bd_sel);
+        curlen = 0;
     } else if (desc->bd_immediate) {
         _sce_pspnet_wakeup(desc);
         _sce_pspnet_selwakeup(&desc->bd_sel);
     }
-
-    u8 *base = desc->bd_sbuf + curlen;
-    struct bpf_hdr *hdr = (struct bpf_hdr *)base;
+    hdr = (struct bpf_hdr *)(desc->bd_sbuf + curlen);
     _sce_pspnet_microtime(&tv);
-    hdr->bh_hdrlen = (u16)hdrlen;
-    hdr->bh_tstamp.tv_sec = tv.tv_sec;
+    hdr->bh_tstamp = tv;
     hdr->bh_datalen = pktlen;
-    hdr->bh_tstamp.tv_usec = tv.tv_usec;
-    hdr->bh_caplen = totlen - hdrlen;
-    cpfn(base + hdrlen, pkt, totlen - hdrlen);
-    desc->bd_slen = endlen;
+    hdr->bh_hdrlen = hdrlen;
+    cpfn((u8 *)hdr + hdrlen, pkt, (hdr->bh_caplen = totlen - hdrlen));
+    desc->bd_slen = curlen + totlen;
 }

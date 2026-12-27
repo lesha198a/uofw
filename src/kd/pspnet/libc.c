@@ -68,19 +68,21 @@ static const u8 g_ctype_table[129] = {
 /* Subroutine sceNetToupper - Address 0x00008E20 */
 s32 sceNetToupper(s32 ch)
 {
-    s8 sc = (s8)ch;
-    if ((g_ctype_table[sc + 1] & 2) != 0)
-        return (s8)(sc - 32);
-    return sc;
+    char c = ch;
+    s32 type = (s8)g_ctype_table[c + 1];
+    if (type & 2)
+        c -= 32;
+    return c;
 }
 
 /* Subroutine sceNetTolower - Address 0x00008E4C */
 s32 sceNetTolower(s32 ch)
 {
-    s8 sc = (s8)ch;
-    if ((g_ctype_table[sc + 1] & 1) != 0)
-        return (s8)(sc + 32);
-    return sc;
+    char c = ch;
+    s32 type = (s8)g_ctype_table[c + 1];
+    if (type & 1)
+        c += 32;
+    return c;
 }
 
 /* Subroutine sceNetLook_ctype_table - Address 0x00008E78 */
@@ -92,17 +94,15 @@ s32 sceNetLook_ctype_table(s32 ch)
 /* Subroutine sceNetMemcmp - Address 0x00008E8C */
 s32 sceNetMemcmp(const void *lhs, const void *rhs, SceSize n)
 {
-    s32 len = n;
     const u8 *lp = (const u8 *)lhs;
     const u8 *rp = (const u8 *)rhs;
-    if (len <= 0)
-        return 0;
-    while (len > 0) {
-        u32 lb = *lp++;
-        u32 rb = *rp++;
-        len--;
-        if (lb != rb)
-            return (lb < rb) ? -1 : 1;
+    s32 len;
+
+    for (len = n; len > 0; len--) {
+        if (*lp != *rp)
+            return (*lp < *rp) ? -1 : 1;
+        lp++;
+        rp++;
     }
     return 0;
 }
@@ -664,15 +664,14 @@ s32 sceNetStrcmp(const char *lhs, const char *rhs)
     if (lhs == NULL || rhs == NULL) {
         if (lhs == rhs)
             return 0;
-        return (lhs != NULL) ? 1 : -1;
+        return (lhs == NULL) ? -1 : 1;
     }
-    while (*lhs == *rhs) {
-        if (*lhs == '\0')
+
+    while (*lhs == *rhs++) {
+        if (*lhs++ == '\0')
             return 0;
-        lhs++;
-        rhs++;
     }
-    return *lhs - *rhs;
+    return *lhs - *(rhs - 1);
 }
 
 /* Subroutine sceNetStrcpy - Address 0x00009CF4 */
@@ -701,60 +700,55 @@ SceSize sceNetStrlen(const char *str)
 s32 sceNetStrncmp(const char *lhs, const char *rhs, SceSize n)
 {
     s32 len = n;
+
     if (lhs == NULL || rhs == NULL) {
         if (lhs == rhs)
             return 0;
-        return (lhs != NULL) ? 1 : -1;
+        return (lhs == NULL) ? -1 : 1;
     }
-    while (len-- > 0) {
-        if (*lhs != *rhs)
-            return *lhs - *rhs;
-        if (*lhs == '\0')
+
+    len--;
+    while (len >= 0 && *lhs == *rhs++) {
+        if (*lhs++ == '\0')
             return 0;
-        lhs++;
-        rhs++;
+        len--;
     }
-    return 0;
+    return (len < 0) ? 0 : *lhs - *(rhs - 1);
 }
 
 /* Subroutine sceNetStrncpy - Address 0x00009DFC */
 char *sceNetStrncpy(char *dst, const char *src, SceSize n)
 {
-    s32 len = n;
     char *out = dst;
-    s32 idx = 0;
+    s32 len = n;
+    s32 i;
 
     if (dst == NULL || src == NULL)
         return NULL;
-    if (len <= 0)
-        return dst;
 
-    for (;;) {
-        char ch = *src++;
-        *out++ = ch;
-        if (ch == '\0')
-            break;
-        if (++idx >= len)
+    for (i = 0; i < len; i++) {
+        if ((*out++ = *src++) == '\0') {
+            for (i++; i < len; i++)
+                *out++ = '\0';
             return dst;
+        }
     }
-    for (idx = idx + 1; idx < len; idx++)
-        *out++ = '\0';
     return dst;
 }
 
 /* Subroutine sceNetStrchr - Address 0x00009E78 */
 char *sceNetStrchr(const char *str, s32 ch)
 {
-    char target = (char)ch;
+    char target = ch;
+
     if (str == NULL)
         return NULL;
-    for (;;) {
+
+    do {
         if (*str == target)
             return (char *)str;
-        if (*str == '\0')
-            return NULL;
-        str++;
-    }
+    } while (*str++ != '\0');
+    return NULL;
 }
 
 /* Subroutine sceNetStrcasecmp - Address 0x00009EA8 */
@@ -819,20 +813,21 @@ char *sceNetStrcat(char *dst, const char *src)
 /* Subroutine sceNetStrrchr - Address 0x0000A0CC */
 char *sceNetStrrchr(const char *str, s32 ch)
 {
-    char target = (char)ch;
     const char *cursor;
+    char target = ch;
+
+    cursor = str;
     if (str == NULL)
         return NULL;
-    cursor = str;
-    while (*cursor != '\0')
-        cursor++;
-    for (;;) {
+
+    while (*cursor++ != '\0')
+        ;
+    cursor--;
+    do {
         if (*cursor == target)
             return (char *)cursor;
-        if (cursor <= str)
-            return NULL;
-        cursor--;
-    }
+    } while (str < cursor--);
+    return NULL;
 }
 
 /* Subroutine sceNetMemcpy - Address 0x0000A114 */

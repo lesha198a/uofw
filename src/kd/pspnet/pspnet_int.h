@@ -264,7 +264,7 @@ enum uio_rw {
 struct uio {
     struct iovec *uio_iov; /* 0 */
     s32 uio_iovcnt; /* 4 */
-    u32 uio_offset; /* 8 */
+    long uio_offset; /* 8: off_t; with a u32 the original load order is not reproduced */
     u32 uio_resid; /* 12 */
     enum uio_rw uio_rw; /* 16 */
 }; /* size: 20 */
@@ -357,7 +357,7 @@ void bpf_init(s32 count);
 void bpf_attach(void **bpp, struct ifnet *ifp, u32 dlt, u32 hdrlen);
 void bpf_detach(struct ifnet *ifp);
 void bpf_mtap(void *arg, struct mbuf *m);
-s32 bpf_open_dev(u32 unit);
+s32 bpf_open_dev(s32 unit);
 s32 bpf_close_dev(u32 unit);
 s32 bpf_read_dev(u32 unit, struct uio *uio);
 s32 bpf_write_dev(u32 unit, struct uio *uio);

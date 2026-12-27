@@ -183,10 +183,10 @@ s32 sceNetHmacSha1(const void *buf, u32 buf_len, const u8 *key, s32 key_len, u8 
 /* Subroutine sceNetEtherNtostr - Address 0x00008C78 */
 void sceNetEtherNtostr(const u8 *mac, char *str)
 {
-    if (mac != NULL && str != NULL) {
-        sceNetSprintf(str, "%02x:%02x:%02x:%02x:%02x:%02x",
-                            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-    }
+    if (mac == NULL || str == NULL)
+        return;
+
+    sceNetSprintf(str, "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
 /* Subroutine sceNetEtherStrton - Address 0x00008CD4 */
