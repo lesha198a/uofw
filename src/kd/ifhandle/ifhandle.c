@@ -331,17 +331,17 @@ struct mbuf *sceNetIfDequeue(SceNetIfHandle *handle)
     if (handle == NULL)
         return NULL;
 
-    for (;;) {
-        intr = sceKernelCpuSuspendIntr();
-        IF_DEQUEUE(&handle->sendQueue, m);
-        sceKernelCpuResumeIntr(intr);
-        sceKernelSetEventFlag(g_eventFlag, SCE_NET_IFHANDLE_EVENT_SENT);
+again:
+    intr = sceKernelCpuSuspendIntr();
+    IF_DEQUEUE(&handle->sendQueue, m);
+    sceKernelCpuResumeIntr(intr);
+    sceKernelSetEventFlag(g_eventFlag, SCE_NET_IFHANDLE_EVENT_SENT);
 
-        if (m == NULL || !(m->m_flags & M_ADHOC_AUTH))
-            break;
-        if (g_authEnabled > 0 && g_authSending(m) >= 0)
-            break;
-        sceNetMFreem(m);
+    if (m != NULL && (m->m_flags & M_ADHOC_AUTH)) {
+        if (g_authEnabled <= 0 || g_authSending(m) < 0) {
+            sceNetMFreem(m);
+            goto again;
+        }
     }
 
     if (sceWlanDrv_driver_2519EAA7() > 0) {
@@ -613,7 +613,7 @@ s32 sceNetIfhandle_driver_C5623112(SceNetIfHandle *handle, SceNetIfEtherAddr *ad
 
     for (i = 0; i < SCE_NET_IFHANDLE_MAX; i++) {
         if (g_handles[i] == handle) {
-            *addr = handle->ifp->etherAddr;
+            *addr = g_handles[i]->ifp->etherAddr;
             return 0;
         }
     }
