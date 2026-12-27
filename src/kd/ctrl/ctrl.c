@@ -600,22 +600,12 @@ s32 sceCtrlInit(void)
     sceSysconSetAffirmativeRertyMode(0);
 
     appType = sceKernelApplicationType();
-    if (appType == SCE_INIT_APPLICATION_UPDATER)
+    if (appType == SCE_INIT_APPLICATION_VSH || appType == SCE_INIT_APPLICATION_UPDATER
+      || appType == SCE_INIT_APPLICATION_POPS)
         supportedUserButtons = CTRL_USER_MODE_BUTTONS_EXTENDED;
+    else
+        supportedUserButtons = CTRL_USER_MODE_BUTTONS_DEFAULT;
 
-    if (appType > SCE_INIT_APPLICATION_UPDATER) {
-        supportedUserButtons = CTRL_USER_MODE_BUTTONS_DEFAULT;
-        if (appType == SCE_INIT_APPLICATION_POPS)
-            supportedUserButtons = CTRL_USER_MODE_BUTTONS_EXTENDED;
-    }
-    if (appType == 0) {
-        supportedUserButtons = CTRL_USER_MODE_BUTTONS_DEFAULT;
-    }
-    else {
-         supportedUserButtons = CTRL_USER_MODE_BUTTONS_DEFAULT;
-         if (appType == SCE_INIT_APPLICATION_VSH)
-             supportedUserButtons = CTRL_USER_MODE_BUTTONS_EXTENDED;
-    }
     g_ctrl.userModeButtons = supportedUserButtons;
     g_ctrl.maskApplyButtons = 0;
     g_ctrl.maskSupportButtons = supportedUserButtons;
