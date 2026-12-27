@@ -29,6 +29,9 @@ SCE_MODULE_INFO("sceMeCodecWrapper", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_CANT_ST
                                      | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 9);
 SCE_SDK_VERSION(SDK_VERSION);
 
+/* The newest version of the codec structures that is supported. */
+#define ME_CODEC_VERSION 0x05100601u
+
 int meStarted;
 
 MERpc meRpc;
@@ -326,7 +329,7 @@ int sub_00001214(u32 *arg0, int error)
 
 int sceMeVideo_driver_C441994C(int arg0, u32 *arg1)
 {
-	if (arg1[0] != 0x05100601)
+	if (arg1[0] > ME_CODEC_VERSION)
 	    return -2;
 	if (arg1[4] == 0)
 	    return -1;
@@ -354,7 +357,7 @@ int sceMeVideo_driver_C441994C(int arg0, u32 *arg1)
 		ret = sceMeCore_driver_FA398D71(35, arg1[11], arg1[12], arg1[13]);
 		arg1[6] = val;
 		arg1[8] = ret;
-		if (ret <= 0 || val <= 0) {
+		if (ret == 0 || val == 0) {
 			arg1[2] = 0x80000000;
 			return -3;
 		}
@@ -369,23 +372,28 @@ int sceMeVideo_driver_C441994C(int arg0, u32 *arg1)
 int unkVideo;
 int sceMeVideo_driver_E8CD3C75(int arg0, u32 *arg1)
 {
-	if (arg1[0] != 0x05100601)
+	if (arg1[0] > ME_CODEC_VERSION)
 	    return -2;
 	arg1[2] = 0;
 	int intr = sceKernelCpuSuspendIntr();
-	if (sceKernelGetCompiledSdkVersion() > 0x5FFFFFF && unkVideo != 0) {//for firmware 6.00 and above?
-		sceKernelCpuResumeIntr(intr);
-		return -4;
-	}	
-	if ((unkVideo >> arg0) & 1) {
-		sceKernelCpuResumeIntr(intr);
-		return -4;
+	int opened = unkVideo;
+	if (sceKernelGetCompiledSdkVersion() > 0x5FFFFFF) {
+		/* Several codecs can be open, but not 0 and 1 at the same time. */
+		if (((opened >> arg0) & 1) || ((opened | (1 << arg0)) & 3) == 3) {
+			sceKernelCpuResumeIntr(intr);
+			return -4;
+		}
+		opened |= 1 << arg0;
 	}
-	unkVideo = (1 << arg0) | unkVideo;
-	if ((unkVideo & 3) == 3) {
-		sceKernelCpuResumeIntr(intr);
-		return -4;
+	else {
+		/* Older programs: only one codec at a time. */
+		if (opened != 0) {
+			sceKernelCpuResumeIntr(intr);
+			return -4;
+		}
+		opened = 1 << arg0;
 	}
+	unkVideo = opened;
 	sceKernelCpuResumeIntr(intr);
 	int ret;
 	if (arg0 == 1)
@@ -411,14 +419,14 @@ int sceMeVideo_driver_E8CD3C75(int arg0, u32 *arg1)
 //decode
 int sceMeVideo_driver_8768915D(int arg0, u32 *arg1)
 {
-	if (arg1[0] != 0x05100601)
+	if (arg1[0] > ME_CODEC_VERSION)
 	    return -2;
 	int ret;
 	arg1[2] = 0;
 	if (arg0 == 0)
 	{
 		int count = arg1[15] - 1;
-		if (count >= 4)
+		if ((u32)count >= 4)
 			return -1;
 		else
 		{
@@ -472,7 +480,7 @@ int sceMeVideo_driver_8768915D(int arg0, u32 *arg1)
 //Stop
 int sceMeVideo_driver_4D78330C(int arg0, u32 *arg1)
 {
-	if (arg1[0] != 0x05100601)
+	if (arg1[0] > ME_CODEC_VERSION)
 	    return -2;
 	arg1[2] = 0;
 	int ret;
@@ -526,7 +534,7 @@ int sceMeVideo_driver_4D78330C(int arg0, u32 *arg1)
 //Delete, FinishMJPEG
 int sceMeVideo_driver_8DD56014(int arg0, u32 *arg1)
 {
-	if (arg1[0] != 0x05100601)
+	if (arg1[0] > ME_CODEC_VERSION)
 	    return -2;
 	int ret;
 	int intr = sceKernelCpuSuspendIntr();
@@ -560,7 +568,7 @@ int sceMeVideo_driver_8DD56014(int arg0, u32 *arg1)
 //GetFrameCrop, SetMemory, ScanHeader, GetVersion, GetSEI, _893B32B1
 int sceMeVideo_driver_6D68B223(int arg0, u32 arg1, u32 *codec_buffer)
 {
-	if (codec_buffer[0] != 0x05100601)
+	if (codec_buffer[0] > ME_CODEC_VERSION)
 	    return -2;
 	int ret;
 	switch (arg1)
@@ -695,7 +703,7 @@ int sub_00001240(int codec, SceAudiocodecCodec *info, int error)
 //decode
 int sceMeAudio_driver_9A9E21EE(u32 codec, SceAudiocodecCodec *info) //same -310C9CDA
 {
-	if (info->unk0 != 0x05100601)
+	if ((u32)info->unk0 > ME_CODEC_VERSION)
 	    return -2;
 	if (info->edramAddr == 0)
 	    return SCE_ERROR_INVALID_POINTER;
@@ -733,7 +741,7 @@ int sceMeAudio_driver_9A9E21EE(u32 codec, SceAudiocodecCodec *info) //same -310C
 //check need memory
 int sceMeAudio_driver_81956A0B(u32 codec, SceAudiocodecCodec *info)
 {
-	if (info->unk0 != 0x05100601)
+	if ((u32)info->unk0 > ME_CODEC_VERSION)
 	    return -2;
 	int ret = 0;
 	if (codec < 0x1000 || codec >= 0x1006)
@@ -818,7 +826,7 @@ int unk[] = {//guessed, codec_buffer[10] should be 4 or 6, got 8744 from a snd0 
 //init
 int sceMeAudio_driver_6AD33F60(u32 codec, SceAudiocodecCodec *info)
 {
-    if (info->unk0 != 0x05100601)
+    if ((u32)info->unk0 > ME_CODEC_VERSION)
 	    return -2;
 	info->err = 0;
 	if (codec < 0x1000 || codec >= 0x1006)
@@ -849,8 +857,8 @@ int sceMeAudio_driver_6AD33F60(u32 codec, SceAudiocodecCodec *info)
 						val++;
 					break;
 				}
-				info->unk72 = 2;
-				ret = sceMeCore_driver_635397BB(103, info->unk52, info->unk60, info->unk64, 2, info->edramAddr); // setup channels, probably
+				info->unk72 = val;
+				ret = sceMeCore_driver_635397BB(103, info->unk52, info->unk60, info->unk64, val, info->edramAddr); // setup channels, probably
 				if (ret >= 0){
 					ret = sceMeCore_driver_635397BB(105, &info->unk44, info->edramAddr); // probably sets unk44
 					if (ret >= 0){
@@ -883,14 +891,14 @@ int sceMeAudio_driver_6AD33F60(u32 codec, SceAudiocodecCodec *info)
 				case 24000:
 				case 22050:
 				case 16000:
-				case 11050:
+				case 11025:
 				case 8000:
 					ret = sceMeCore_driver_635397BB(147, info->unk40.v32, info->edramAddr);
 					if (ret >= 0)
 					{
 						if (info->unk44.v16.u44 != 0)
 						{
-							ret = sceMeCore_driver_635397BB(149, info->unk44, info->edramAddr);
+							ret = sceMeCore_driver_635397BB(149, info->unk44.v8.u44, info->edramAddr);
 							if (ret >= 0 && info->unk44.v8.u45 != 0)
 								ret = sceMeCore_driver_635397BB(151, 0, 2, 0, info->edramAddr);
 						}
@@ -918,8 +926,8 @@ int sceMeAudio_driver_6AD33F60(u32 codec, SceAudiocodecCodec *info)
 //probably for umd(only at3/+)
 int sceMeAudio_driver_B57F033A(u32 codec, SceAudiocodecCodec *info)
 {
-	if (info->unk0 != 0x05100601)
-	    return -1;
+	if ((u32)info->unk0 > ME_CODEC_VERSION)
+	    return -2;
 	info->err = 0;
 	int ret;
 	switch (codec)
@@ -929,7 +937,7 @@ int sceMeAudio_driver_B57F033A(u32 codec, SceAudiocodecCodec *info)
 		if (ret >= 0)
 		{
 			info->err = 0;
-			if (info->unk60 != -1)
+			if (info->unk60 != 1)
 				return -1;
 			info->unk72 = info->unk60;
 			ret = sceMeCore_driver_635397BB(103, info->unk52, 1, info->unk64, 1, info->edramAddr);
@@ -950,6 +958,7 @@ int sceMeAudio_driver_B57F033A(u32 codec, SceAudiocodecCodec *info)
         if (info->unk40.v32 < 14 || info->unk40.v32 >= 16)
 			return -1;
 		info->unk52 = 1;
+		info->unk44.v32 = 44100;
 		info->unk48 = unk[info->unk40.v32 * 2 + 1];
 		ret = sceMeCore_driver_635397BB(115, unk[info->unk40.v32 * 2], 44100, unk[info->unk40.v32 * 2 + 1], info->edramAddr);
 		break;
@@ -964,7 +973,7 @@ int sceMeAudio_driver_B57F033A(u32 codec, SceAudiocodecCodec *info)
 //get info?
 int sceMeAudio_driver_C300D466(u32 codec, u32 arg1, SceAudiocodecCodec *info)
 {
-	if (info->unk0 != 0x05100601)
+	if ((u32)info->unk0 > ME_CODEC_VERSION)
 		return -2;
 	info->err = 0;
 	int ret;
