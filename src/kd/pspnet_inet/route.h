@@ -62,17 +62,18 @@ struct route {
  * These numbers are used by reliable protocols for determining retransmission behavior and are included in the
  * routing structure.
  */
+/* The long types are NetBSD's: with other ones GCC does not order the memory accesses like the original. */
 struct rt_metrics {
-    u32 rmx_locks; /* 0: Kernel must leave these values alone */
-    u32 rmx_mtu; /* 4: MTU for this path */
-    u32 rmx_hopcount; /* 8: max hops expected */
-    u32 rmx_expire; /* 12: lifetime for route, e.g. redirect */
-    u32 rmx_recvpipe; /* 16: inbound delay-bandwith product */
-    u32 rmx_sendpipe; /* 20: outbound delay-bandwith product */
-    u32 rmx_ssthresh; /* 24: outbound gateway buffer limit */
-    u32 rmx_rtt; /* 28: estimated round trip time */
-    u32 rmx_rttvar; /* 32: estimated rtt variance */
-    u32 rmx_pksent; /* 36: packets sent using this route */
+    unsigned long rmx_locks; /* 0: Kernel must leave these values alone */
+    unsigned long rmx_mtu; /* 4: MTU for this path */
+    unsigned long rmx_hopcount; /* 8: max hops expected */
+    unsigned long rmx_expire; /* 12: lifetime for route, e.g. redirect */
+    unsigned long rmx_recvpipe; /* 16: inbound delay-bandwith product */
+    unsigned long rmx_sendpipe; /* 20: outbound delay-bandwith product */
+    unsigned long rmx_ssthresh; /* 24: outbound gateway buffer limit */
+    unsigned long rmx_rtt; /* 28: estimated round trip time */
+    unsigned long rmx_rttvar; /* 32: estimated rtt variance */
+    unsigned long rmx_pksent; /* 36: packets sent using this route */
 }; /* size: 40 */
 
 /*
@@ -88,7 +89,7 @@ struct rtentry {
     struct sockaddr *rt_gateway; /* 48: value */
     s32 rt_flags; /* 52: up/down?, host/net */
     s32 rt_refcnt; /* 56: # held references */
-    u32 rt_use; /* 60: raw # packets forwarded */
+    unsigned long rt_use; /* 60: raw # packets forwarded */
     struct ifnet *rt_ifp; /* 64: the answer: interface to use */
     struct ifaddr *rt_ifa; /* 68: the answer: interface to use */
     struct sockaddr *rt_genmask; /* 72: for generation of cloned routes */
@@ -265,7 +266,7 @@ struct rt_msghdr {
     s32 rtm_seq; /* for sender to identify action */
     s32 rtm_errno; /* why failed */
     s32 rtm_use; /* from rtentry */
-    u32 rtm_inits; /* which metrics we are initializing */
+    unsigned long rtm_inits; /* which metrics we are initializing */
     struct rt_metrics rtm_rmx; /* metrics themselves */
 };
 

@@ -336,7 +336,7 @@ struct msghdr {
     void *msg_name; /* optional address */
     socklen_t msg_namelen; /* size of address */
     struct iovec *msg_iov; /* scatter/gather array */
-    s32 msg_iovlen; /* # elements in msg_iov */
+    long msg_iovlen; /* # elements in msg_iov; long: sendit() and recvit() load it in the order of the original */
     void *msg_control; /* ancillary data, see below */
     socklen_t msg_controllen; /* ancillary data buffer len */
     s32 msg_flags; /* flags on received message */

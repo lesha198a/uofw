@@ -46,7 +46,7 @@ struct llinfo_arp {
     LIST_ENTRY(llinfo_arp) la_list;
     struct rtentry *la_rt;
     struct mbuf *la_hold; /* last packet until resolved/timeout */
-    s32 la_asked; /* last time we QUERIED for this addr */
+    long la_asked; /* last time we QUERIED for this addr */
 #define la_timer la_rt->rt_rmx.rmx_expire /* deletion time in seconds */
 };
 

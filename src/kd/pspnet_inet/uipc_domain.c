@@ -187,7 +187,6 @@ s32 net_sysctl(s32 *name, u32 namelen, void *oldp, u32 *oldlenp, void *newp, u32
     if (namelen < 2)
         return EISDIR; /* overloaded */
     family = name[0];
-    protocol = name[1];
 
     if (family == 0)
         return 0;
@@ -198,6 +197,7 @@ s32 net_sysctl(s32 *name, u32 namelen, void *oldp, u32 *oldlenp, void *newp, u32
         return ENOPROTOOPT;
     if (namelen < 3)
         return EISDIR; /* overloaded */
+    protocol = name[1];
     for (pr = dp->dom_protosw; pr < dp->dom_protoswNPROTOSW; pr++)
         if (pr->pr_protocol == protocol && pr->pr_sysctl)
             return (*pr->pr_sysctl)(name + 2, namelen - 2, oldp, oldlenp, newp, newlen);

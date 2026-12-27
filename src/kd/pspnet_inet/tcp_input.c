@@ -554,8 +554,8 @@ findpcb:
                 char dst[4 * sizeof "123"];
 
                 if (ip) {
-                    sceNetStrcpy(src, inet_ntoa(ip->ip_src));
-                    sceNetStrcpy(dst, inet_ntoa(ip->ip_dst));
+                    sceNetStrcpy(src, inet_ntoa(ip->ip_src.s_addr));
+                    sceNetStrcpy(dst, inet_ntoa(ip->ip_dst.s_addr));
                 } else {
                     sceNetStrcpy(src, "(unknown)");
                     sceNetStrcpy(dst, "(unknown)");

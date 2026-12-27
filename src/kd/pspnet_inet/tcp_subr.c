@@ -187,23 +187,23 @@ void tcp_init(void)
 {
     s32 linkhdr, protohdr;
 
-    tcp_init_win = 1;
+    tcprexmtthresh = 3;
     tcp_cwm_burstsize = 4;
     tcp_mssdflt = TCP_MSS;
     tcp_rttdflt = TCPTV_SRTTDFLT / PR_SLOWHZ;
-    tcprexmtthresh = 3;
     tcp_log_refused = 0;
+    tcp_cwm = 0;
     tcp_do_rfc1323 = 1;
     tcp_do_sack = 1;
     tcp_do_win_scale = 1;
     tcp_do_timestamps = 1;
+    tcp_init_win = 1;
     tcp_do_newreno = 0;
     tcp_ack_on_push = 0;
     tcp_mss_ifmtu = 0;
     tcp_compat_42 = 0;
     tcp_iss_seq = 0;
     tcp_now = 0;
-    tcp_cwm = 0;
     sceKernelMemset(&tcpstat, 0, sizeof(tcpstat));
     tcp_timer_init();
 

@@ -556,10 +556,10 @@ s32 sceNetConfigDelDefaultRoute(void)
 
     sceKernelMemset(&sin_dst, 0, sizeof(sin_dst));
     sceKernelMemset(&sin_netmask, 0, sizeof(sin_netmask));
-    sin_dst.sin_family = AF_INET;
-    sin_dst.sin_len = sizeof(sin_dst);
     sin_netmask.sin_family = AF_INET;
+    sin_dst.sin_family = AF_INET;
     sin_netmask.sin_len = sizeof(sin_netmask);
+    sin_dst.sin_len = sizeof(sin_dst);
     return rt_send(RTM_DELETE, (struct sockaddr *)&sin_dst, NULL, (struct sockaddr *)&sin_netmask,
         RTF_GATEWAY | RTF_STATIC);
 }
@@ -643,36 +643,35 @@ static s32 rt_dump(u8 **bufp, u32 *lenp)
     u8 *buf;
     s32 err = 0;
 
-    for (;;) {
-        mib[0] = CTL_NET;
-        mib[1] = AF_ROUTE;
-        mib[2] = 0;
-        mib[3] = AF_INET;
-        mib[4] = NET_RT_DUMP;
-        mib[5] = 0;
-        if (_sce_pspnet_sysctl(mib, 6, NULL, &len, NULL, 0) < 0)
-            return SCE_NET_INET_ERROR_DUMP_ROUTES;
-        if (len == 0) {
-            *lenp = 0;
-            return 0;
-        }
-        buf = sceNetMallocInternal(len);
-        if (buf == NULL)
-            return SCE_NET_INET_ERROR_NO_MEMORY;
-        sceKernelMemset(buf, 0, len);
-        if (_sce_pspnet_sysctl(mib, 6, buf, &len, NULL, 0) >= 0)
-            break;
-        /* The table has grown in the meantime. */
-        if (sceNetInetGetErrno() != ENOSPC) {
-            err = SCE_NET_INET_ERROR_DUMP_ROUTES;
-            goto error;
-        }
-        sceNetFreeInternal(buf);
+retry:
+    mib[0] = CTL_NET;
+    mib[1] = AF_ROUTE;
+    mib[2] = 0;
+    mib[3] = AF_INET;
+    mib[4] = NET_RT_DUMP;
+    mib[5] = 0;
+    if (_sce_pspnet_sysctl(mib, 6, NULL, &len, NULL, 0) < 0)
+        return SCE_NET_INET_ERROR_DUMP_ROUTES;
+    if (len == 0) {
+        *lenp = 0;
+        return 0;
     }
-    *bufp = buf;
-    *lenp = len;
+    buf = sceNetMallocInternal(len);
+    if (buf == NULL)
+        return SCE_NET_INET_ERROR_NO_MEMORY;
+    sceKernelMemset(buf, 0, len);
+    if (_sce_pspnet_sysctl(mib, 6, buf, &len, NULL, 0) < 0) {
+        /* The table has grown in the meantime. */
+        if (sceNetInetGetErrno() == ENOSPC) {
+            sceNetFreeInternal(buf);
+            goto retry;
+        }
+        err = SCE_NET_INET_ERROR_DUMP_ROUTES;
+    } else {
+        *bufp = buf;
+        *lenp = len;
+    }
     if (err < 0) {
-error:
         if (buf != NULL)
             sceNetFreeInternal(buf);
     }

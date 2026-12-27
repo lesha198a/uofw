@@ -217,12 +217,14 @@ static s32 ether_output(struct ifnet *ifp, struct mbuf *m0, struct sockaddr *dst
     u16 etype = 0;
     s32 s, error = 0, hdrcmplt = 0;
     u8 esrc[6], edst[6];
-    struct mbuf *m = m0;
+    struct mbuf *m;
     struct rtentry *rt;
     struct mbuf *mcopy = (struct mbuf *)0;
     struct ether_header *eh;
     struct arphdr *ah;
 
+    /* Not in the declaration: the registers of the original need the assignment after the others. */
+    m = m0;
     if ((ifp->if_flags & (IFF_UP | IFF_RUNNING)) != (IFF_UP | IFF_RUNNING))
         senderr(ENETDOWN);
     if ((rt = rt0) != NULL) {
@@ -252,9 +254,14 @@ lookup:
                 }
             }
         }
-        if (rt->rt_flags & RTF_REJECT)
-            if (rt->rt_rmx.rmx_expire == 0 || sceNetGetSystemClockSec() < rt->rt_rmx.rmx_expire)
+        if (rt->rt_flags & RTF_REJECT) {
+            if (rt->rt_rmx.rmx_expire == 0) {
+reject:
                 senderr(rt == rt0 ? EHOSTDOWN : EHOSTUNREACH);
+            }
+            if (sceNetGetSystemClockSec() < rt->rt_rmx.rmx_expire)
+                goto reject;
+        }
     }
     switch (dst->sa_family) {
     case AF_INET:

@@ -770,13 +770,14 @@ static s32 sysctl_iflist(s32 af, struct walkarg *w, s32 type)
             }
             }
         }
-        /* Not a while loop on the assignment: GCC would copy the test to each continue. */
-        for (;;) {
-            ifa = TAILQ_NEXT(ifa, ifa_list);
-            if (ifa == NULL)
-                break;
+        /*
+         * The addresses after the first one. A loop entered at its increment: with a test at the top written any
+         * other way, GCC does not give the code of the original.
+         */
+        goto next;
+        while (ifa != NULL) {
             if (af && af != ifa->ifa_addr->sa_family)
-                continue;
+                goto next;
             ifaaddr = ifa->ifa_addr;
             netmask = ifa->ifa_netmask;
             brdaddr = ifa->ifa_dstaddr;
@@ -793,6 +794,8 @@ static s32 sysctl_iflist(s32 af, struct walkarg *w, s32 type)
                 sceNetBcopy(w->w_tmem, w->w_where, len);
                 w->w_where += len;
             }
+next:
+            ifa = TAILQ_NEXT(ifa, ifa_list);
         }
         ifaaddr = netmask = brdaddr = NULL;
     }

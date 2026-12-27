@@ -77,33 +77,12 @@
 /* Number of struct pollfd kept on the stack. */
 #define SMALL_POLLFDS   32
 
-/* Highest socket number. */
-#define SOCKET_ID_MAX   255
-
-#define SOCKET_ID_NEXT(id)  ((id) != SOCKET_ID_MAX ? (id) + 1 : 1)
-
 static void selsocks(struct proc *p, u32 *ibits, s32 nfd, s32 unlink);
 
 /* The events selscan() asks for, for the read, write and except sets. */
 static const s32 g_SelectFlags[3] = {
     POLLRDNORM | POLLHUP | POLLERR, POLLOUT | POLLHUP | POLLERR, POLLRDBAND
 };
-
-static inline struct socket *so_lookup(s32 id)
-{
-    struct socket *so = NULL;
-    s32 s;
-
-    if ((u32)(id - 1) < SOCKET_ID_MAX) {
-        s = _sce_pspnet_spllock();
-        TAILQ_FOREACH(so, &socket_list, so_list) {
-            if (so->so_id == id)
-                break;
-        }
-        _sce_pspnet_splunlock(s);
-    }
-    return so;
-}
 
 /* Remembers that the thread p is using the socket. */
 static inline void so_link(struct socket *so, struct proc *p)
@@ -116,17 +95,13 @@ static inline void so_link(struct socket *so, struct proc *p)
 static inline void so_unlink(struct socket *so, struct proc *p)
 {
     struct socket *prev = p->p_sockets;
-    struct socket *next;
 
     so->so_proc = NULL;
     if (prev == so) {
         p->p_sockets = prev->so_procnext;
-    } else if (prev != NULL) {
-        for (next = prev->so_procnext; next != so; next = next->so_procnext) {
-            if (next == NULL)
-                return;
-            prev = next;
-        }
+    } else {
+        while (prev != NULL && prev->so_procnext != so)
+            prev = prev->so_procnext;
         if (prev != NULL)
             prev->so_procnext = so->so_procnext;
     }
@@ -162,28 +137,6 @@ static inline void pollsocks(struct proc *p, struct pollfd *fds, s32 nfd, s32 un
                 so_unlink(so, p);
         }
     }
-}
-
-/* Returns an unused socket number, or -1. */
-/* Subroutine sonewid - Address 0x00006024 */
-s32 sonewid(void)
-{
-    s32 id;
-
-    for (id = SOCKET_ID_NEXT(g_LastSocketId); id != g_LastSocketId; id = SOCKET_ID_NEXT(id)) {
-        if (so_lookup(id) == NULL) {
-            g_LastSocketId = id;
-            return id;
-        }
-    }
-    return -1;
-}
-
-/* Returns the socket with the number id, or NULL. */
-/* Subroutine getsock - Address 0x000060F8 */
-struct socket *getsock(s32 id)
-{
-    return so_lookup(id);
 }
 
 /* Subroutine sys_socket - Address 0x000064D0 */
@@ -228,17 +181,16 @@ s32 sceNetInetBind(s32 s, const struct sockaddr *name, socklen_t namelen)
     so = getsock(s);
     if (so == NULL) {
         error = EBADF;
-        goto out;
-    }
-    so_link(so, p);
-    error = sockargs(&nam, name, namelen, MT_SONAME);
-    if (error)
-        goto unlink;
-    error = sobind(so, nam);
-    sceNetMFreem(nam);
+    } else {
+        so_link(so, p);
+        error = sockargs(&nam, name, namelen, MT_SONAME);
+        if (error)
+            goto unlink;
+        error = sobind(so, nam);
+        sceNetMFreem(nam);
 unlink:
-    so_unlink(so, p);
-out:
+        so_unlink(so, p);
+    }
     error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
@@ -497,9 +449,9 @@ s32 sendit(struct proc *p, s32 s, struct msghdr *mp, s32 flags, s32 *retsize)
     so = getsock(s);
     if (so == NULL)
         return EBADF;
+    so_link(so, p);
     auio.uio_iov = mp->msg_iov;
     auio.uio_iovcnt = mp->msg_iovlen;
-    so_link(so, p);
     auio.uio_rw = UIO_WRITE;
     auio.uio_offset = 0;
     auio.uio_resid = 0;
@@ -662,9 +614,9 @@ s32 recvit(struct proc *p, s32 s, struct msghdr *mp, u32 *namelenp, s32 *retsize
     so = getsock(s);
     if (so == NULL)
         return EBADF;
+    so_link(so, p);
     auio.uio_iov = mp->msg_iov;
     auio.uio_iovcnt = mp->msg_iovlen;
-    so_link(so, p);
     auio.uio_rw = UIO_READ;
     auio.uio_offset = 0;
     auio.uio_resid = 0;
@@ -690,7 +642,7 @@ s32 recvit(struct proc *p, s32 s, struct msghdr *mp, u32 *namelenp, s32 *retsize
         if (len <= 0 || from == NULL) {
             len = 0;
         } else {
-            len = imin(len, from->m_len);
+            len = imin(from->m_len, len);
             sceNetBcopy(mtod(from, void *), mp->msg_name, len);
         }
         mp->msg_namelen = len;
@@ -751,26 +703,25 @@ s32 sceNetInetSetsockopt(s32 s, s32 level, s32 optName, const void *optVal, u32 
     so = getsock(s);
     if (so == NULL) {
         error = EBADF;
-        goto out;
-    }
-    so_link(so, p);
-    if (optLen > MLEN) {
-        error = EINVAL;
-        goto unlink;
-    }
-    if (optVal != NULL) {
-        m = sceNetMGet(M_WAIT, MT_SOOPTS);
-        if (m == NULL) {
-            error = ENOMEM;
+    } else {
+        so_link(so, p);
+        if (optLen > MLEN) {
+            error = EINVAL;
             goto unlink;
         }
-        sceNetBcopy(optVal, mtod(m, void *), optLen);
-        m->m_len = optLen;
-    }
-    error = sosetopt(so, level, optName, m);
+        if (optVal != NULL) {
+            m = sceNetMGet(M_WAIT, MT_SOOPTS);
+            if (m == NULL) {
+                error = ENOMEM;
+                goto unlink;
+            }
+            sceNetBcopy(optVal, mtod(m, void *), optLen);
+            m->m_len = optLen;
+        }
+        error = sosetopt(so, level, optName, m);
 unlink:
-    so_unlink(so, p);
-out:
+        so_unlink(so, p);
+    }
     error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
@@ -875,7 +826,6 @@ s32 sceNetInetGetpeername(s32 s, struct sockaddr *asa, socklen_t *alen)
     struct mbuf *m;
     u32 len;
     s32 error;
-    u16 state;
 
     if (_sceKernelCheckThreadStack() < 0xFD0)
         return -1;
@@ -885,32 +835,30 @@ s32 sceNetInetGetpeername(s32 s, struct sockaddr *asa, socklen_t *alen)
     so = getsock(s);
     if (so == NULL) {
         error = EBADF;
-        goto out;
-    }
-    state = so->so_state;
-    so_link(so, p);
-    if ((state & (SS_ISCONNECTED | SS_ISCONFIRMING)) == 0) {
-        error = ENOTCONN;
-        goto unlink;
-    }
-    len = *alen;
-    m = sceNetMGetclr(M_WAIT, MT_SONAME);
-    if (m == NULL) {
-        error = ENOMEM;
-        goto unlink;
-    }
-    error = (*so->so_proto->pr_usrreq)(so, PRU_PEERADDR, NULL, m, NULL);
-    if (error)
-        goto bad;
-    if (len > (u32)m->m_len)
-        len = m->m_len;
-    sceNetBcopy(mtod(m, void *), asa, len);
-    *alen = len;
+    } else {
+        so_link(so, p);
+        if ((so->so_state & (SS_ISCONNECTED | SS_ISCONFIRMING)) == 0) {
+            error = ENOTCONN;
+            goto unlink;
+        }
+        len = *alen;
+        m = sceNetMGetclr(M_WAIT, MT_SONAME);
+        if (m == NULL) {
+            error = ENOMEM;
+            goto unlink;
+        }
+        error = (*so->so_proto->pr_usrreq)(so, PRU_PEERADDR, NULL, m, NULL);
+        if (error)
+            goto bad;
+        if (len > (u32)m->m_len)
+            len = m->m_len;
+        sceNetBcopy(mtod(m, void *), asa, len);
+        *alen = len;
 bad:
-    sceNetMFreem(m);
+        sceNetMFreem(m);
 unlink:
-    so_unlink(so, p);
-out:
+        so_unlink(so, p);
+    }
     error = _sce_pspnet_thread_leave(p, error);
     return error;
 }
@@ -1065,8 +1013,8 @@ s32 selscan(struct proc *p, u32 *ibitp, u32 *obitp, s32 nfd, s32 *retval)
 
     for (msk = 0; msk < 3; msk++) {
         for (i = 0; i < nfd; i += NFDBITS) {
-            ibits = *ibitp++;
             obits = 0;
+            ibits = *ibitp++;
             while ((j = lowestBit(ibits)) && (fd = i + --j) < nfd) {
                 ibits &= ~(1 << j);
                 so = getsock(fd);
@@ -1382,19 +1330,21 @@ s32 sceNetInetClose(s32 s)
     struct proc *p;
     struct socket *so;
     s32 error;
+    s32 ret;
 
     if (_sceKernelCheckThreadStack() < 0xFE0)
         return -1;
     p = _sce_pspnet_thread_enter(&error);
-    if (p == NULL)
-        return -1;
-    so = getsock(s);
-    if (so == NULL)
-        error = EBADF;
-    else
-        error = soclose(so);
-    error = _sce_pspnet_thread_leave(p, error);
-    return error;
+    ret = -1;
+    if (p != NULL) {
+        so = getsock(s);
+        if (so == NULL)
+            error = EBADF;
+        else
+            error = soclose(so);
+        ret = error = _sce_pspnet_thread_leave(p, error);
+    }
+    return ret;
 }
 
 /* Subroutine sceNetInetCloseWithRST - Address 0x00008EA4 */
@@ -1450,7 +1400,7 @@ s32 sceNetInetSocketAbort(s32 s)
 /* Subroutine selsocks - Address 0x00008FF0 */
 static void selsocks(struct proc *p, u32 *ibits, s32 nfd, s32 unlink)
 {
-    struct socket *so;
+    struct socket *so, *prev;
     s32 msk, i, j, fd;
     u32 bits;
 
@@ -1463,11 +1413,34 @@ static void selsocks(struct proc *p, u32 *ibits, s32 nfd, s32 unlink)
                 if (so == NULL)
                     continue;
                 if (unlink == 0) {
-                    if (so->so_proc == NULL)
-                        so_link(so, p);
+                    if (so->so_proc == NULL) {
+                        /* so_link(), with the stores in the order of the original. */
+                        struct socket *next = p->p_sockets;
+
+                        so->so_proc = p;
+                        p->p_sockets = so;
+                        so->so_procnext = next;
+                    }
                 } else if (unlink == 1) {
-                    if (so->so_proc == p)
-                        so_unlink(so, p);
+                    if (so->so_proc == p) {
+                        /* so_unlink() written out: the original has the search loop in another shape here. */
+                        prev = p->p_sockets;
+                        so->so_proc = NULL;
+                        if (prev == so) {
+                            p->p_sockets = prev->so_procnext;
+                        } else {
+                            for (;;) {
+                                if (prev == NULL)
+                                    break;
+                                if (prev->so_procnext != so) {
+                                    prev = prev->so_procnext;
+                                    continue;
+                                }
+                                prev->so_procnext = so->so_procnext;
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1481,8 +1454,9 @@ static void selsocks(struct proc *p, u32 *ibits, s32 nfd, s32 unlink)
 s32 sysctl_int(void *oldp, u32 *oldlenp, void *newp, u32 newlen, s32 *valp)
 {
     _Bool write = newp != NULL;
+    _Bool badLen = newlen != sizeof(s32);
 
-    if (write && newlen != sizeof(s32))
+    if (write & badLen)
         return EINVAL;
     if (oldlenp) {
         if (oldp == NULL) {
@@ -1494,7 +1468,7 @@ s32 sysctl_int(void *oldp, u32 *oldlenp, void *newp, u32 newlen, s32 *valp)
             sceNetBcopy(valp, oldp, sizeof(s32));
         }
     }
-    if (write)
+    if (write & 1) /* "& 1" as in the original */
         sceNetBcopy(newp, valp, sizeof(s32));
     return 0;
 }
@@ -1545,17 +1519,19 @@ s32 sysctl_rdstruct(void *oldp, u32 *oldlenp, void *newp, void *sp, s32 len)
  * The dotted notation of an address, built from the end of a static buffer.
  */
 /* Subroutine inet_ntoa - Address 0x000092F0 */
-char *inet_ntoa(struct in_addr ina)
+char *inet_ntoa(u32 ina)
 {
     static char buf[16];
-    char *cp = buf + sizeof(buf);
-    u32 addr, octet;
+    char *cp;
+    u32 octet;
     s32 i;
 
+    cp = buf + sizeof(buf);
     *--cp = '\0';
-    addr = ntohl(ina.s_addr);
-    for (i = 4; i > 0; i--) {
-        octet = addr & 0xFF;
+    ina = ntohl(ina);
+    i = 4;
+    do {
+        octet = ina & 0xFF;
         *--cp = octet % 10 + '0';
         octet /= 10;
         if (octet != 0) {
@@ -1564,8 +1540,8 @@ char *inet_ntoa(struct in_addr ina)
             if (octet != 0)
                 *--cp = octet + '0';
         }
-        addr >>= 8;
         *--cp = '.';
-    }
+        ina >>= 8;
+    } while (--i > 0);
     return cp + 1;
 }

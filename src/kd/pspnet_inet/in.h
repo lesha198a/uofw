@@ -382,7 +382,7 @@ s32 in_canforward(struct in_addr);
 s32 in_cksum(struct mbuf *, s32);
 s32 in4_cksum(struct mbuf *, u8, s32, s32);
 s32 in_localaddr(struct in_addr);
-char *inet_ntoa(struct in_addr ina);
+char *inet_ntoa(u32 ina); /* the s_addr of a struct in_addr: the original does not take the structure */
 
 
 #endif /* INET_IN_H */

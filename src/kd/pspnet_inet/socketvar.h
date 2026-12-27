@@ -107,10 +107,11 @@ struct socket {
      * Variables for socket buffering.
      */
     struct sockbuf {
-        u32 sb_cc; /* actual chars in buffer */
-        u32 sb_hiwat; /* max actual char count */
-        u32 sb_mbcnt; /* chars of mbufs used */
-        u32 sb_mbmax; /* max chars of mbufs to use */
+        /* u_long as in NetBSD: with other types sballoc() loads in another order than the original. */
+        unsigned long sb_cc; /* actual chars in buffer */
+        unsigned long sb_hiwat; /* max actual char count */
+        unsigned long sb_mbcnt; /* chars of mbufs used */
+        unsigned long sb_mbmax; /* max chars of mbufs to use */
         s32 sb_lowat; /* low water mark */
         struct mbuf *sb_mb; /* the mbuf chain */
         struct selinfo sb_sel; /* process selecting read/write */

@@ -41,7 +41,8 @@
  *  - there are no process groups or user IDs: no SIGIO,
  *  - sb_max is a constant,
  *  - sbappendrecord() is only used by sbappend(); sbappendcontrol(), sbinsertoob() and sbcheck() are gone,
- *  - __cmsg_alignbytes() is here.
+ *  - __cmsg_alignbytes() is here,
+ *  - sonewid() and getsock(), which give and look up the socket numbers, are here.
  */
 
 #include "inet_int.h"
@@ -66,6 +67,65 @@
             (m)->m_ext.ext_nextref = (m);                       \
         }                                                       \
     } while (0)
+
+/* Highest socket number. */
+#define SOCKET_ID_MAX   255
+
+#define SOCKET_ID_NEXT(id)  ((id) != SOCKET_ID_MAX ? (id) + 1 : 1)
+
+/*
+ * Socket numbers. Sony's functions; they are here, and not in uipc_syscalls.c, because the original does not inline
+ * getsock() into the system calls.
+ */
+
+static inline struct socket *so_lookup(s32 id)
+{
+    struct socket *so = NULL;
+    s32 s;
+
+    if ((u32)(id - 1) < SOCKET_ID_MAX) {
+        s = _sce_pspnet_spllock();
+        TAILQ_FOREACH(so, &socket_list, so_list) {
+            if (so->so_id == id)
+                break;
+        }
+        _sce_pspnet_splunlock(s);
+    }
+    return so;
+}
+
+/* Returns an unused socket number, or -1. */
+/* Subroutine sonewid - Address 0x00006024 */
+s32 sonewid(void)
+{
+    s32 id;
+
+    for (id = SOCKET_ID_NEXT(g_LastSocketId); id != g_LastSocketId; id = SOCKET_ID_NEXT(id)) {
+        if (so_lookup(id) == NULL) {
+            g_LastSocketId = id;
+            return id;
+        }
+    }
+    return -1;
+}
+
+/* Returns the socket with the number id, or NULL. */
+/* Subroutine getsock - Address 0x000060F8 */
+struct socket *getsock(s32 id)
+{
+    struct socket *so;
+    s32 s;
+
+    if ((u32)(id - 1) >= SOCKET_ID_MAX)
+        return NULL;
+    s = _sce_pspnet_spllock();
+    TAILQ_FOREACH(so, &socket_list, so_list) {
+        if (so->so_id == id)
+            break;
+    }
+    _sce_pspnet_splunlock(s);
+    return so;
+}
 
 /*
  * Primitive routines for operating on sockets and socket buffers

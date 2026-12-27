@@ -2192,10 +2192,11 @@ bad:
 /* Subroutine sppp_strnlen - Address 0x0002C69C */
 static s32 sppp_strnlen(const char *s, s32 maxlen)
 {
+    const u8 *p = (const u8 *)s;
     s32 i;
 
-    for (i = 0; i < maxlen && ((const u8 *)s)[i] != '\0'; i++)
-        ;
+    for (i = 0; i < maxlen && *p != '\0'; i++)
+        p++;
     return i;
 }
 
