@@ -39,21 +39,27 @@ u8 *g_pCryptBuf = g_cryptBuf;                               /* 0x2E08 */
 u8 *g_pCryptData0 = g_cryptBuf + 0x14;                      /* 0x2E0C */
 u8 *g_pCryptData = g_cryptBuf + 0x14;                       /* 0x2E10 */
 
-static inline void memabMemcpy(u8 *d, const u8 *s, u32 n)
-{
-    u32 i;
+/* 8 bytes copied as two words */
+typedef struct {
+    u32 word[2];
+} MemabBlock64;
 
-    for (i = 0; i < n; i++)
-        d[i] = s[i];
-}
+/* Macros: with inline functions, which copy their arguments first, the code differs from the original. */
+#define memabMemcpy(dst, src, n) \
+    do { \
+        u32 _i; \
+        for (_i = 0; _i < (n); _i++) \
+            (dst)[_i] = (src)[_i]; \
+    } while (0)
 
-static inline void memabMemclr(u8 *d, u32 n)
-{
-    u32 i;
+#define memabMemclr(dst, n) \
+    do { \
+        u32 _i; \
+        for (_i = 0; _i < (n); _i++) \
+            (dst)[_i] = 0; \
+    } while (0)
 
-    for (i = 0; i < n; i++)
-        d[i] = 0;
-}
+#define MEMAB_MAX(a, b) ((a) > (b) ? (a) : (b))
 
 static inline s32 memabMemcmp(const void *a, const void *b, s32 n)
 {
@@ -96,22 +102,23 @@ static inline void memabSetCount(u8 *p, u64 count)
 static void memabBuildContext(u8 *pDst, const u8 *src1, u32 len1, const u8 *src2, u32 len2, const u8 *src3, u32 len3,
                               const u8 *src4, u32 len4)
 {
-    memabMemcpy(pDst, src1, len1);
-    pDst += len1;
-    memabMemcpy(pDst, src2, len2);
-    pDst += len2;
-    memabMemcpy(pDst, src3, len3);
-    pDst += len3;
-    memabMemcpy(pDst, src4, len4);
-    pDst += len4;
-    memabMemclr(pDst, SCE_MEMAB_CONTEXT_SIZE - (len1 + len2 + len3 + len4));
+    u8 *p = pDst;
+
+    memabMemcpy(p, src1, len1);
+    p += len1;
+    memabMemcpy(p, src2, len2);
+    p += len2;
+    memabMemcpy(p, src3, len3);
+    p += len3;
+    memabMemcpy(p, src4, len4);
+    p += len4;
+    memabMemclr(p, SCE_MEMAB_CONTEXT_SIZE - (len1 + len2 + len3 + len4));
 }
 
 /* Subroutine memabSha1 - Address 0x000000E4 */
 static s32 memabSha1(u8 *pBuf, const u8 *src1, u32 len1, const u8 *src2, u32 len2, const u8 *src3, u32 len3)
 {
     u8 *p;
-    u32 size;
 
     *(u32 *)pBuf = len1 + len2 + len3;
     p = pBuf + 4;
@@ -120,10 +127,8 @@ static s32 memabSha1(u8 *pBuf, const u8 *src1, u32 len1, const u8 *src2, u32 len
     memabMemcpy(p, src2, len2);
     p += len2;
     memabMemcpy(p, src3, len3);
-    size = len1 + len2 + len3 + 4;
-    if (size < KIRK_SHA1_DIGEST_LEN)
-        size = KIRK_SHA1_DIGEST_LEN;
-    if (sceUtilsBufferCopyWithRange(pBuf, size, pBuf, size, KIRK_CMD_HASH_GEN_SHA1) != 0)
+    if (sceUtilsBufferCopyWithRange(pBuf, MEMAB_MAX(len1 + len2 + len3 + 4, KIRK_SHA1_DIGEST_LEN), pBuf,
+            MEMAB_MAX(len1 + len2 + len3 + 4, KIRK_SHA1_DIGEST_LEN), KIRK_CMD_HASH_GEN_SHA1) != 0)
         return SCE_MEMAB_ERROR_KIRK_SHA1;
     return 0;
 }
@@ -239,18 +244,19 @@ static s32 memabDecryptMessage(u8 *pBuf, u32 seed, const u8 *pSrc, u32 size)
 /* Subroutine memabCryptKeyStream - Address 0x00000620 */
 static s32 memabCryptKeyStream(u8 *pBuf, u32 size, u64 *pCount, const u32 *pNonce)
 {
+    const MemabBlock64 *pOddNonce = (const MemabBlock64 *)&pNonce[2];
+    MemabBlock64 *block;
     u32 off;
 
     for (off = sizeof(KirkAESHeader); off < size + sizeof(KirkAESHeader); off += KIRK_AES_BLOCK_LEN) {
-        u32 *block = (u32 *)(pBuf + off);
-
-        *(u64 *)block = *pCount;
-        if (!(*pCount & 1)) {
-            block[2] = pNonce[0];
-            block[3] = pNonce[1];
+        block = (MemabBlock64 *)(pBuf + off);
+        *block = *(MemabBlock64 *)pCount;
+        if (*pCount % 2 == 0) {
+            block++;
+            *block = *(const MemabBlock64 *)&pNonce[0];
         } else {
-            block[2] = pNonce[2];
-            block[3] = pNonce[3];
+            block++;
+            *block = *pOddNonce;
         }
         (*pCount)++;
     }
