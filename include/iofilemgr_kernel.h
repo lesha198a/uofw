@@ -268,7 +268,7 @@ struct SceIoThreadCwd {
 };
 
 int sceIoChangeAsyncPriority(int fd, int prio);
-void sceIoCloseAll();
+int sceIoCloseAll(void);
 int sceIoReopen(const char *file, int flags, SceMode mode, int fd);
 SceUID sceIoDopen(const char *dirname);
 int sceIoDread(int fd, SceIoDirent *dir);

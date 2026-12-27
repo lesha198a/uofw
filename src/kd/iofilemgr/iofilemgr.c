@@ -199,6 +199,7 @@ SceIoDeviceList *lookup_device_list(const char *drive);
 void free_cwd(void *ktls);
 s32 async_loop(SceSize args, void *argp);
 
+/* Subroutine sceIoChangeAsyncPriority - Address 0x00000E2C */
 int sceIoChangeAsyncPriority(int fd, int prio)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -244,7 +245,8 @@ int sceIoChangeAsyncPriority(int fd, int prio)
     return 0;
 }
 
-void sceIoCloseAll()
+/* Subroutine sceIoCloseAll - Address 0x00000F40 */
+int sceIoCloseAll(void)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     SceIoIob *iob;
@@ -275,8 +277,10 @@ void sceIoCloseAll()
 
     // 0FB4
     pspSetK1(oldK1);
+    return 0;
 }
 
+/* Subroutine open_iob - Address 0x00001038 */
 int open_iob(SceIoIob *iob, const char *path, int flags, SceMode mode, int async)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -288,12 +292,12 @@ int open_iob(SceIoIob *iob, const char *path, int flags, SceMode mode, int async
     if (pathbuf == NULL)
         return SCE_ERROR_KERNEL_NO_MEMORY;
 
-    if ((flags & 0x04000000) != 0)
+    if ((flags & 0x04000000) != 0) {
+        if (iob->userMode != 0) {
+            ret = SCE_ERROR_KERNEL_ILLEGAL_PERMISSION;
+            goto error;
+        }
         iob->userLevel = 8;
-
-    if ((flags & 0x04000000) != 0 && iob->userMode != 0) {
-        ret = SCE_ERROR_KERNEL_ILLEGAL_PERMISSION;
-        goto error;
     }
 
     // 10A8
@@ -322,31 +326,30 @@ int open_iob(SceIoIob *iob, const char *path, int flags, SceMode mode, int async
     else
     {
         iob->asyncArgs[0] = (int)pathbuf;
-        if (iob->asyncThread != 0)
+        if (iob->asyncThread == 0)
         {
             ret = create_async_thread(iob);
             if (ret < 0)
                 goto error;
-
-            // 1144
-            ret = sceKernelPollSema(iob->asyncSema, 1);
-            if (ret < 0) {
-                ret = SCE_ERROR_KERNEL_ASYNC_BUSY;
-                goto error;
-            }
-
-            if (iob->asyncPrio < 0 && sceKernelGetCompiledSdkVersion() >= 0x04020000)
-                sceKernelChangeThreadPriority(iob->asyncThread, 0);
-            // 1168
-            iob->asyncCmd = 1;
-            iob->k1 = pspGetK1();
-            ret = sceKernelSetEventFlag(iob->asyncEvFlag, 3);
-            // 1180
-            if (ret < 0)
-                goto error;
-            ret = iob->unk040;
-            pathbuf = NULL;
         }
+        // 1144
+        ret = sceKernelPollSema(iob->asyncSema, 1);
+        if (ret < 0) {
+            ret = SCE_ERROR_KERNEL_ASYNC_BUSY;
+            goto error;
+        }
+
+        if (iob->asyncPrio < 0 && sceKernelGetCompiledSdkVersion() >= 0x04020000)
+            sceKernelChangeThreadPriority(iob->asyncThread, 0);
+        // 1168
+        iob->asyncCmd = 1;
+        iob->k1 = pspGetK1();
+        ret = sceKernelSetEventFlag(iob->asyncEvFlag, 3);
+        // 1180
+        if (ret < 0)
+            goto error;
+        ret = iob->unk040;
+        pathbuf = NULL; // freed by open_main()
     }
 
     error:
@@ -355,6 +358,7 @@ int open_iob(SceIoIob *iob, const char *path, int flags, SceMode mode, int async
     return ret;
 }
 
+/* Subroutine open_main - Address 0x00001208 */
 int open_main(SceIoIob *iob)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -377,12 +381,13 @@ int open_main(SceIoIob *iob)
     if (iob->asyncArgs[0] != 0)
     {
         // 129C
-        free_pathbuf((char*)iob->asyncArgs);
+        free_pathbuf((char*)iob->asyncArgs[0]);
         iob->asyncArgs[0] = 0;
     }
     return ret;
 }
 
+/* Subroutine sceIoReopen - Address 0x000012E0 */
 int sceIoReopen(const char *file, int flags, SceMode mode, int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -438,6 +443,7 @@ int sceIoReopen(const char *file, int flags, SceMode mode, int fd)
     return ret;
 }
 
+/* Subroutine sceIoDopen - Address 0x00001444 */
 SceUID sceIoDopen(const char *dirname)
 {
     dbg_printf("sceIoDopen(%s)\n", dirname);
@@ -506,6 +512,7 @@ SceUID sceIoDopen(const char *dirname)
     return ret;
 }
 
+/* Subroutine sceIoDread - Address 0x000015B8 */
 int sceIoDread(int fd, SceIoDirent *dir)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -530,6 +537,7 @@ int sceIoDread(int fd, SceIoDirent *dir)
     return ret;
 }
 
+/* Subroutine sceIoDclose - Address 0x00001668 */
 int sceIoDclose(int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -567,6 +575,7 @@ int sceIoDclose(int fd)
     return ret;
 }
 
+/* Subroutine sceIoRemove - Address 0x0000170C */
 int sceIoRemove(const char *file)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -622,6 +631,7 @@ int sceIoRemove(const char *file)
     return ret;
 }
 
+/* Subroutine sceIoRename - Address 0x0000182C */
 int sceIoRename(const char *oldname, const char *newname)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -672,15 +682,17 @@ int sceIoRename(const char *oldname, const char *newname)
         SceIoDeviceEntry *newdev;
         int newi_unit;
         char *newrealPath = buf2;
-        ret = sub_375C(newname, &newdev, &newi_unit, &newrealPath);
-        if (ret < 0) {
+        int newRet = sub_375C(newname, &newdev, &newi_unit, &newrealPath);
+        if (newRet < 0) {
             // 19B4
+            ret = newRet;
             goto freeiob;
         }
         if (newdev != olddev || newi_unit != oldi_unit) {
             ret = SCE_ERROR_KERNEL_XDEV;
             goto freeiob;
         }
+        newname = newrealPath;
     }
 
     // 1970
@@ -705,6 +717,7 @@ int sceIoRename(const char *oldname, const char *newname)
     return ret;
 }
 
+/* Subroutine sceIoDevctl - Address 0x00001A18 */
 int sceIoDevctl(const char *dev, unsigned int cmd, void *indata, int inlen, void *outdata, int outlen)
 {
     dbg_printf("%s(dev = %s, cmd = %08x)\n", __FUNCTION__, dev, cmd);
@@ -727,6 +740,7 @@ int sceIoDevctl(const char *dev, unsigned int cmd, void *indata, int inlen, void
     return ret;
 }
 
+/* Subroutine sceIoAssign - Address 0x00001AAC */
 int sceIoAssign(const char *dev, const char *blockDev, const char *fs, int mode, void* unk1, int unk2)
 {
     dbg_init(0, FB_NONE, FAT_NONE);
@@ -887,7 +901,7 @@ int sceIoAssign(const char *dev, const char *blockDev, const char *fs, int mode,
             if ((newAlias->attr & 0xFF) != 0x10)
                 goto err_invalid_device;
             // 1E0C dup
-            if (strcmp_bs("emu", newAlias->fs) != 0)
+            if (strcmp_bs("umd", newAlias->fs) != 0)
                 goto err_invalid_device;
         }
     }
@@ -931,6 +945,7 @@ int sceIoAssign(const char *dev, const char *blockDev, const char *fs, int mode,
     return SCE_ERROR_KERNEL_NO_SUCH_DEVICE;
 }
 
+/* Subroutine sceIoUnassign - Address 0x00001FF8 */
 int sceIoUnassign(const char *dev)
 {
     dbg_printf("sceIoUnassign(%s)\n", dev);
@@ -997,6 +1012,7 @@ int sceIoUnassign(const char *dev)
     return ret;
 }
 
+/* Subroutine IoFileMgrForKernel_E5323C5B - Address 0x00002148 */
 int IoFileMgrForKernel_E5323C5B(const char *aliasName, const char *blockDev)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1061,6 +1077,7 @@ int IoFileMgrForKernel_E5323C5B(const char *aliasName, const char *blockDev)
     return 0;
 }
 
+/* Subroutine IoFileMgrForKernel_E972F70B - Address 0x000022CC */
 int IoFileMgrForKernel_E972F70B(const char *name)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1087,6 +1104,7 @@ int IoFileMgrForKernel_E972F70B(const char *name)
     return 0;
 }
 
+/* Subroutine sceIoChangeThreadCwd - Address 0x00002368 */
 int sceIoChangeThreadCwd(SceUID threadId, const char *path)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1138,6 +1156,7 @@ int sceIoChangeThreadCwd(SceUID threadId, const char *path)
     return ret;
 }
 
+/* Subroutine sceIoCancel - Address 0x000024A4 */
 int sceIoCancel(int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1179,6 +1198,7 @@ int sceIoCancel(int fd)
     return 0;
 }
 
+/* Subroutine sceIoGetFdList - Address 0x00002590 */
 int sceIoGetFdList(SceUID *fds, int numFd, int *count)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1221,6 +1241,7 @@ int sceIoGetFdList(SceUID *fds, int numFd, int *count)
     return stored;
 }
 
+/* Subroutine sceIoGetFdDebugInfo - Address 0x000026A8 */
 int sceIoGetFdDebugInfo(int fd, SceIoFdDebugInfo *outInfo)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1244,7 +1265,7 @@ int sceIoGetFdDebugInfo(int fd, SceIoFdDebugInfo *outInfo)
     }
     // 2718
     int i;
-    for (i = 0; i < 88; i++)
+    for (i = 0; i < 88 / 4; i++)
         ((int*)&info)[i] = 0;
     info.size = 88;
     char *name = UID_DATA_TO_CB(iob, g_uid_type)->name;
@@ -1293,6 +1314,7 @@ int sceIoGetFdDebugInfo(int fd, SceIoFdDebugInfo *outInfo)
     return 0;
 }
 
+/* Subroutine sceIoAddDrv - Address 0x00002874 */
 int sceIoAddDrv(SceIoDeviceTable *drv)
 {
     dbg_printf("sceIoAddDrv(): %s\n", drv->dt_string);
@@ -1338,6 +1360,7 @@ int sceIoAddDrv(SceIoDeviceTable *drv)
     return 0;
 }
 
+/* Subroutine sceIoDelDrv - Address 0x00002964 */
 int sceIoDelDrv(const char *drv)
 {
     dbg_printf("sceIoDelDrv(%s)\n", drv);
@@ -1371,7 +1394,7 @@ int sceIoDelDrv(const char *drv)
     return 0;
 }
 
-// 2A4C
+/* Subroutine lookup_device_list - Address 0x00002A4C */
 SceIoDeviceList *lookup_device_list(const char *drive)
 {
     dbg_printf("lookup_device_list(%s)\n", drive);
@@ -1393,6 +1416,7 @@ SceIoDeviceList *lookup_device_list(const char *drive)
     return 0;
 }
 
+/* Subroutine add_device_list - Address 0x00002AD0 */
 void add_device_list(SceIoDeviceList *list)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1405,6 +1429,7 @@ void add_device_list(SceIoDeviceList *list)
     sceKernelCpuResumeIntr(oldIntr);
 }
 
+/* Subroutine delete_device_list - Address 0x00002B0C */
 int delete_device_list(SceIoDeviceList *list)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1429,6 +1454,7 @@ int delete_device_list(SceIoDeviceList *list)
     return -1;
 }
 
+/* Subroutine alloc_device_list - Address 0x00002B78 */
 SceIoDeviceList *alloc_device_list(void)
 {
     dbg_printf("alloc_device_list()\n");
@@ -1444,12 +1470,14 @@ SceIoDeviceList *alloc_device_list(void)
     return list;
 }
 
+/* Subroutine free_device_list - Address 0x00002BB0 */
 void free_device_list(SceIoDeviceList *list)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     sceKernelFreeHeapMemory(g_heap, list);
 }
 
+/* Subroutine add_alias_tbl - Address 0x00002BD8 */
 void add_alias_tbl(SceIoAlias *alias)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1459,6 +1487,7 @@ void add_alias_tbl(SceIoAlias *alias)
     sceKernelCpuResumeIntr(oldIntr);
 }
 
+/* Subroutine delete_alias_tbl - Address 0x00002C14 */
 int delete_alias_tbl(SceIoAlias *alias)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1482,6 +1511,7 @@ int delete_alias_tbl(SceIoAlias *alias)
     return -1;
 }
 
+/* Subroutine alloc_alias_tbl - Address 0x00002C80 */
 SceIoAlias *alloc_alias_tbl(void)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1496,13 +1526,14 @@ SceIoAlias *alloc_alias_tbl(void)
     return buf;
 }
 
+/* Subroutine free_alias_tbl - Address 0x00002CBC */
 void free_alias_tbl(SceIoAlias *alias)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     sceKernelFreeHeapMemory(g_heap, alias);
 }
 
-// 2CE4
+/* Subroutine lookup_alias_tbl - Address 0x00002CE4 */
 SceIoAlias *lookup_alias_tbl(char *drive)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1523,6 +1554,7 @@ SceIoAlias *lookup_alias_tbl(char *drive)
     return NULL;
 }
 
+/* Subroutine preobe_fdhook - Address 0x00002D70 */
 int preobe_fdhook(SceIoIob *iob, char *file, int flags, SceMode mode)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1546,6 +1578,7 @@ int preobe_fdhook(SceIoIob *iob, char *file, int flags, SceMode mode)
     return 0;
 }
 
+/* Subroutine sceIoGetUID - Address 0x00002E3C */
 int sceIoGetUID(int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1560,6 +1593,7 @@ int sceIoGetUID(int fd)
     return uid;
 }
 
+/* Subroutine validate_fd - Address 0x00002E7C */
 int validate_fd(int fd, int arg1, int arg2, int arg3, SceIoIob **outIob)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1621,7 +1655,7 @@ int validate_fd(int fd, int arg1, int arg2, int arg3, SceIoIob **outIob)
     return 0;
 
     error:
-    if (fd < 0 || (arg3 & 4) == 0) // 3064
+    if (id < 0 || (arg3 & 4) == 0) // 3064
     {
         // 306C
         if (sceKernelIsIntrContext() != 0) {
@@ -1635,7 +1669,7 @@ int validate_fd(int fd, int arg1, int arg2, int arg3, SceIoIob **outIob)
     return SCE_ERROR_KERNEL_BAD_FILE_DESCRIPTOR;
 }
 
-// 3114
+/* Subroutine alloc_iob - Address 0x00003114 */
 int alloc_iob(SceIoIob **outIob, int arg1)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1702,7 +1736,7 @@ int alloc_iob(SceIoIob **outIob, int arg1)
     return ret;
 }
 
-// 32B4
+/* Subroutine free_iob - Address 0x000032B4 */
 int free_iob(SceIoIob *iob)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1746,7 +1780,7 @@ int free_iob(SceIoIob *iob)
     return 0;
 }
 
-// 33D0
+/* Subroutine init_iob - Address 0x000033D0 */
 int init_iob(SceIoIob *iob, int devType, SceIoDeviceEntry *dev, int flags, int unit)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1769,7 +1803,7 @@ int init_iob(SceIoIob *iob, int devType, SceIoDeviceEntry *dev, int flags, int u
     return 0;
 }
 
-// 3444
+/* Subroutine iob_power_lock - Address 0x00003444 */
 int iob_power_lock(SceIoIob *iob)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1784,7 +1818,7 @@ int iob_power_lock(SceIoIob *iob)
     return 0;
 }
 
-// 3494
+/* Subroutine iob_power_unlock - Address 0x00003494 */
 int iob_power_unlock(SceIoIob *iob)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1799,6 +1833,7 @@ int iob_power_unlock(SceIoIob *iob)
     return 0;
 }
 
+/* Subroutine parsedev - Address 0x000034E4 */
 char *parsedev(const char *dev, char *outDev, int *i_unit)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1831,6 +1866,7 @@ char *parsedev(const char *dev, char *outDev, int *i_unit)
     return colon + 1;
 }
 
+/* Subroutine sub_35D0 - Address 0x000035D0 */
 SceIoAlias *sub_35D0(const char *dev)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1864,6 +1900,7 @@ SceIoAlias *sub_35D0(const char *dev)
     return 0;
 }
 
+/* Subroutine sub_36C4 - Address 0x000036C4 */
 SceIoAlias *sub_36C4(const char *name)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -1881,14 +1918,14 @@ SceIoAlias *sub_36C4(const char *name)
     return lookup_alias_tbl(buf);
 }
 
-// 0x0000375C
+/* Subroutine sub_375C - Address 0x0000375C */
 int sub_375C(const char *path, SceIoDeviceEntry **dev, int *i_unit, char **dirNamePtr)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return sub_3778(path, dev, i_unit, dirNamePtr, 1);
 }
 
-// 0x00003778
+/* Subroutine sub_3778 - Address 0x00003778 */
 int sub_3778(const char *path, SceIoDeviceEntry **dev, int *i_unit, char **dirNamePtr, int userMode)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2015,7 +2052,7 @@ int sub_3778(const char *path, SceIoDeviceEntry **dev, int *i_unit, char **dirNa
     return ret;
 }
 
-// 3A70
+/* Subroutine strcmp_bs - Address 0x00003A70 */
 int strcmp_bs(const char *s1, const char *s2)
 {
     dbg_printf("strcmp_bs(%s, %s)\n", s1, s2);
@@ -2024,8 +2061,8 @@ int strcmp_bs(const char *s1, const char *s2)
         if (s1 == s2)
             return 0;
         if (s1 != NULL)
-            return -1;
-        return 1;
+            return 1;
+        return -1;
     }
     // 3ACC
     do
@@ -2035,12 +2072,11 @@ int strcmp_bs(const char *s1, const char *s2)
             return *s1 - *s2;
         }
         s2++;
-        s1++;
-    } while (*s1 != '\0');
+    } while (*(s1++) != '\0');
     return 0;
 }
 
-// 3B10
+/* Subroutine alloc_pathbuf - Address 0x00003B10 */
 void *alloc_pathbuf()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2057,7 +2093,7 @@ void *alloc_pathbuf()
     return path;
 }
 
-// 3B88
+/* Subroutine free_pathbuf - Address 0x00003B88 */
 void free_pathbuf(void *ptr)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2074,6 +2110,7 @@ void free_pathbuf(void *ptr)
 
 int StdioInit(int, int);
 
+/* Subroutine IoFileMgrInit - Address 0x00003C00 */
 int IoFileMgrInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     SceSysmemUidCB *in, *out, *err;
@@ -2101,6 +2138,7 @@ int IoFileMgrInit(SceSize argSize __attribute__((unused)), const void *argBlock 
     return 0;
 }
 
+/* Subroutine IoFileMgrRebootBefore - Address 0x00003D60 */
 int IoFileMgrRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)))
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2121,30 +2159,35 @@ int IoFileMgrRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribu
     return 0;
 }
 
+/* Subroutine sceIoPollAsync - Address 0x00003DD4 */
 int sceIoPollAsync(SceUID fd, SceInt64 *res)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
-    return do_get_async_stat(fd, res, 1, 0, "SceIoPollAsync:");
+    return do_get_async_stat(fd, res, 1, 0, "sceIoPollAsync:");
 }
 
+/* Subroutine sceIoWaitAsync - Address 0x00003DFC */
 int sceIoWaitAsync(SceUID fd, SceInt64 *res)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
-    return do_get_async_stat(fd, res, 0, 0, "SceIoWaitAsync:");
+    return do_get_async_stat(fd, res, 0, 0, "sceIoWaitAsync:");
 }
 
+/* Subroutine sceIoWaitAsyncCB - Address 0x00003E24 */
 int sceIoWaitAsyncCB(SceUID fd, SceInt64 *res)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
-    return do_get_async_stat(fd, res, 0, 1, "SceIoWaitAsyncCB:");
+    return do_get_async_stat(fd, res, 0, 1, "sceIoWaitAsyncCB:");
 }
 
+/* Subroutine sceIoGetAsyncStat - Address 0x00003E4C */
 int sceIoGetAsyncStat(SceUID fd, int poll, SceInt64 *res)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_get_async_stat(fd, res, poll, 0, "");
 }
 
+/* Subroutine sceIoSetAsyncCallback - Address 0x00003E7C */
 int sceIoSetAsyncCallback(SceUID fd, SceUID cb, void *argp)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2177,6 +2220,7 @@ int sceIoSetAsyncCallback(SceUID fd, SceUID cb, void *argp)
     return 0;
 }
 
+/* Subroutine sceIoValidateFd - Address 0x00003F54 */
 int sceIoValidateFd(SceUID fd, int arg1)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2187,18 +2231,21 @@ int sceIoValidateFd(SceUID fd, int arg1)
     return ret;
 }
 
+/* Subroutine sceIoClose - Address 0x00003F90 */
 int sceIoClose(SceUID fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_close(fd, 0, 1);
 }
 
+/* Subroutine sceIoCloseAsync - Address 0x00003FB0 */
 int sceIoCloseAsync(SceUID fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_close(fd, 1, 0);
 }
 
+/* Subroutine sceIoOpen - Address 0x00003FD0 */
 SceUID sceIoOpen(const char *file, int flags, SceMode mode)
 {
     dbg_printf("sceIoOpen(%s, %08x, %08x)\n", file, flags, mode);
@@ -2212,6 +2259,7 @@ SceUID sceIoOpen(const char *file, int flags, SceMode mode)
     return ret;
 }
 
+/* Subroutine sceIoOpenAsync - Address 0x00004058 */
 SceUID sceIoOpenAsync(const char *file, int flags, SceMode mode)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2225,96 +2273,112 @@ SceUID sceIoOpenAsync(const char *file, int flags, SceMode mode)
     return ret;
 }
 
+/* Subroutine sceIoRead - Address 0x000040E0 */
 int sceIoRead(SceUID fd, void *data, SceSize size)
 {
     dbg_printf("Calling %s(%d, ...)\n", __FUNCTION__, fd);
     return do_read(fd, data, size, 0);
 }
 
+/* Subroutine sceIoReadAsync - Address 0x000040FC */
 int sceIoReadAsync(SceUID fd, void *data, SceSize size)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_read(fd, data, size, 1);
 }
 
+/* Subroutine sceIoWrite - Address 0x00004118 */
 int sceIoWrite(SceUID fd, const void *data, SceSize size)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_write(fd, data, size, 0);
 }
 
+/* Subroutine sceIoWriteAsync - Address 0x00004134 */
 int sceIoWriteAsync(SceUID fd, const void *data, SceSize size)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_write(fd, data, size, 1);
 }
 
+/* Subroutine sceIoLseek - Address 0x00004150 */
 SceOff sceIoLseek(SceUID fd, SceOff offset, int whence)
 {
     dbg_printf("Calling %s(%d, ...)\n", __FUNCTION__, fd);
     return do_lseek(fd, offset, whence, 0);
 }
 
+/* Subroutine sceIoLseekAsync - Address 0x0000416C */
 SceOff sceIoLseekAsync(SceUID fd, SceOff offset, int whence)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_lseek(fd, offset, whence, 1);
 }
 
+/* Subroutine sceIoLseek32 - Address 0x00004188 */
 int sceIoLseek32(SceUID fd, int offset, int whence)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_lseek(fd, offset, whence, 0);
 }
 
+/* Subroutine sceIoLseek32Async - Address 0x000041B8 */
 int sceIoLseek32Async(SceUID fd, int offset, int whence)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_lseek(fd, offset, whence, 1);
 }
 
+/* Subroutine sceIoIoctl - Address 0x000041E8 */
 int sceIoIoctl(SceUID fd, unsigned int cmd, void *indata, int inlen, void *outdata, int outlen)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_ioctl(fd, cmd, indata, inlen, outdata, outlen, 0);
 }
 
+/* Subroutine sceIoIoctlAsync - Address 0x00004204 */
 int sceIoIoctlAsync(SceUID fd, unsigned int cmd, void *indata, int inlen, void *outdata, int outlen)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return do_ioctl(fd, cmd, indata, inlen, outdata, outlen, 1);
 }
 
+/* Subroutine sceIoMkdir - Address 0x00004220 */
 int sceIoMkdir(const char *path, SceMode mode)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return xx_dir(path, mode, 1);
 }
 
+/* Subroutine sceIoRmdir - Address 0x0000423C */
 int sceIoRmdir(const char *path)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return xx_dir(path, 0, 2);
 }
 
+/* Subroutine sceIoChdir - Address 0x0000425C */
 int sceIoChdir(const char *path)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return xx_dir(path, 0, 0);
 }
 
+/* Subroutine sceIoGetstat - Address 0x0000427C */
 int sceIoGetstat(const char *file, SceIoStat *stat)
 {
     dbg_printf("sceIoGetstat(%s, %p)\n", file, stat);
     return xx_stat(file, stat, 0, 1);
 }
 
+/* Subroutine sceIoChstat - Address 0x0000429C */
 int sceIoChstat(const char *file, SceIoStat *stat, int bits)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return xx_stat(file, stat, bits, 0);
 }
 
+/* Subroutine sceIoSync - Address 0x000042B8 */
 int sceIoSync(const char *device, unsigned int unk)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2330,6 +2394,7 @@ int sceIoSync(const char *device, unsigned int unk)
     return ret;
 }
 
+/* Subroutine sceIoGetDevType - Address 0x0000431C */
 int sceIoGetDevType(SceUID fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2339,15 +2404,18 @@ int sceIoGetDevType(SceUID fd)
     pspSetK1(oldK1);
     if (ret < 0)
         return ret;
-    return iob->d_type;
+    return iob->d_type & 0xFF;
 }
 
+/* Subroutine sceIoGetThreadCwd - Address 0x00004364 */
 int sceIoGetThreadCwd(SceUID uid, char *dir, int len)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     int oldK1 = pspShiftK1();
-    if (!pspK1DynBufOk(dir, len))
+    if (!pspK1DynBufOk(dir, len)) {
+        pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    }
     int ret = 0;
     void *ktls = sceKernelGetThreadKTLS(g_ktls, uid, 0);
     if (ktls != 0)
@@ -2357,7 +2425,7 @@ int sceIoGetThreadCwd(SceUID uid, char *dir, int len)
         {
             // 4404
             ret = strlen(cwd) + 1;
-            if (len >= ret)
+            if ((u32)len >= (u32)ret)
                 len = ret;
             strncpy(dir, *(char**)(ktls + 0), len);
             // 43E0
@@ -2368,6 +2436,7 @@ int sceIoGetThreadCwd(SceUID uid, char *dir, int len)
     return ret;
 }
 
+/* Subroutine sceIoTerminateFd - Address 0x00004430 */
 int sceIoTerminateFd(char *drive)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2386,6 +2455,7 @@ int sceIoTerminateFd(char *drive)
     return 0;
 }
 
+/* Subroutine sceIoAddHook - Address 0x0000449C */
 int sceIoAddHook(SceIoHookType *hook)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2407,12 +2477,14 @@ int sceIoAddHook(SceIoHookType *hook)
     return 0;
 }
 
+/* Subroutine sceIoGetIobUserLevel - Address 0x00004534 */
 int sceIoGetIobUserLevel(SceIoIob *iob)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return iob->userLevel;
 }
 
+/* Subroutine free_cwd - Address 0x0000453C */
 void free_cwd(void *ktls)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2425,24 +2497,28 @@ void free_cwd(void *ktls)
     }
 }
 
+/* Subroutine deleted_func - Address 0x0000457C */
 int deleted_func()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return g_deleted_error;
 }
 
+/* Subroutine deleted_func_close - Address 0x00004588 */
 int deleted_func_close()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return 0;
 }
 
+/* Subroutine deleted_func_offt - Address 0x00004590 */
 s64 deleted_func_offt()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return g_deleted_error;
 }
 
+/* Subroutine create_async_thread - Address 0x000045A4 */
 int create_async_thread(SceIoIob *iob)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2476,7 +2552,7 @@ int create_async_thread(SceIoIob *iob)
         return ret;
     }
     iob->asyncEvFlag = ret;
-    ret = sceKernelStartThread(iob->asyncThread, 4, iob);
+    ret = sceKernelStartThread(iob->asyncThread, sizeof(iob), &iob);
     if (ret < 0)
     {
         // 4694
@@ -2490,6 +2566,7 @@ int create_async_thread(SceIoIob *iob)
     return ret;
 }
 
+/* Subroutine do_get_async_stat - Address 0x00004724 */
 int do_get_async_stat(SceUID fd, SceInt64 *res, int poll, int cb, char *func)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2522,15 +2599,17 @@ int do_get_async_stat(SceUID fd, SceInt64 *res, int poll, int cb, char *func)
     {
         if ((bits & 1) == 0)
             goto error;
-        if (poll != 0)
+        if (poll != 0) {
+            pspSetK1(oldK1);
             return 1;
+        }
         // 4818
         if (cb == 0) {
             // 489C
-            sceKernelWaitEventFlag(iob->asyncEvFlag, 5, 32, &bits, NULL);
+            ret = sceKernelWaitEventFlag(iob->asyncEvFlag, 5, 32, &bits, NULL);
         }
         else
-            sceKernelWaitEventFlagCB(iob->asyncEvFlag, 5, 32, &bits, NULL);
+            ret = sceKernelWaitEventFlagCB(iob->asyncEvFlag, 5, 32, &bits, NULL);
         // 483C
         if (ret < 0)
         {
@@ -2567,6 +2646,7 @@ error:
     return SCE_ERROR_KERNEL_NO_ASYNC_OP;
 }
 
+/* Subroutine do_close - Address 0x00004924 */
 int do_close(SceUID fd, int async, int remove)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2666,7 +2746,7 @@ int do_close(SceUID fd, int async, int remove)
         ret = 0;
 
     end:
-    if (remove != 0 && ret > 0) {
+    if (remove != 0 && ret >= 0) {
         // 4A60
         free_iob(iob);
     }
@@ -2674,7 +2754,7 @@ int do_close(SceUID fd, int async, int remove)
     return ret;
 }
 
-// 4C04
+/* Subroutine do_open - Address 0x00004C04 */
 int do_open(const char *path, int flags, SceMode mode, int async, int retAddr, int oldK1)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2715,6 +2795,7 @@ int do_open(const char *path, int flags, SceMode mode, int async, int retAddr, i
     return ret;
 }
 
+/* Subroutine do_read - Address 0x00004D3C */
 int do_read(SceUID fd, void *data, SceSize size, int async)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2727,8 +2808,10 @@ int do_read(SceUID fd, void *data, SceSize size, int async)
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
     }
     int ret = validate_fd(fd, 1, 4, 0, &iob);
-    if (ret < 0)
+    if (ret < 0) {
+        pspSetK1(oldK1);
         return ret;
+    }
     if (iob->i_de->d_dp->dt_func->df_read == NULL)
     {
         // 4EB4
@@ -2774,6 +2857,7 @@ int do_read(SceUID fd, void *data, SceSize size, int async)
     return ret;
 }
 
+/* Subroutine do_write - Address 0x00004ED0 */
 int do_write(SceUID fd, const void *data, SceSize size, int async)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2833,6 +2917,7 @@ int do_write(SceUID fd, const void *data, SceSize size, int async)
     return ret;
 }
 
+/* Subroutine do_lseek - Address 0x00005064 */
 SceOff do_lseek(SceUID fd, SceOff offset, int whence, int async)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2847,13 +2932,13 @@ SceOff do_lseek(SceUID fd, SceOff offset, int whence, int async)
     {
         // 5218
         pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_INVALID_ARGUMENT;
+        return (s32)SCE_ERROR_KERNEL_INVALID_ARGUMENT;
     }
     if (iob->i_de->d_dp->dt_func->df_lseek == NULL)
     {
         // 5204
         pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_UNSUPPORTED_OPERATION;
+        return (s32)SCE_ERROR_KERNEL_UNSUPPORTED_OPERATION;
     }
     if (async)
     {
@@ -2872,7 +2957,7 @@ SceOff do_lseek(SceUID fd, SceOff offset, int whence, int async)
         // 5190
         if (sceKernelPollSema(iob->asyncSema, 1) < 0) {
             pspSetK1(oldK1);
-            return SCE_ERROR_KERNEL_ASYNC_BUSY;
+            return (s32)SCE_ERROR_KERNEL_ASYNC_BUSY;
         }
         if (iob->asyncPrio < 0 && sceKernelGetCompiledSdkVersion() >= 0x04020000) // 51D4
             sceKernelChangeThreadPriority(iob->asyncThread, 0);
@@ -2896,6 +2981,7 @@ SceOff do_lseek(SceUID fd, SceOff offset, int whence, int async)
 }
 
 
+/* Subroutine do_ioctl - Address 0x0000522C */
 int do_ioctl(SceUID fd, unsigned int cmd, void *indata, int inlen, void *outdata, int outlen, int async)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -2907,7 +2993,7 @@ int do_ioctl(SceUID fd, unsigned int cmd, void *indata, int inlen, void *outdata
         pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
     }
-    if (inlen < 0 && ((cmd >> 15) & 1) != 0)
+    if (pspK1IsUserMode() && ((cmd >> 15) & 1) != 0)
     {
         // 542C
         pspSetK1(oldK1);
@@ -2964,7 +3050,7 @@ int do_ioctl(SceUID fd, unsigned int cmd, void *indata, int inlen, void *outdata
     return ret;
 }
 
-// 5448
+/* Subroutine xx_dir - Address 0x00005448 */
 int xx_dir(const char *path, SceMode mode, int action) // action: 0 = chdir, 1 = mkdir, 2 = rmdir
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -3037,7 +3123,7 @@ int xx_dir(const char *path, SceMode mode, int action) // action: 0 = chdir, 1 =
     case 2: // rmdir
         // 5554
         if (dev->d_dp->dt_func->df_rmdir != NULL)
-            ret = dev->d_dp->dt_func->df_rmdir(iob, pathBuf);
+            ret = dev->d_dp->dt_func->df_rmdir(iob, dirName);
         else
             ret = SCE_ERROR_KERNEL_UNSUPPORTED_OPERATION;
         break;
@@ -3059,6 +3145,7 @@ int xx_dir(const char *path, SceMode mode, int action) // action: 0 = chdir, 1 =
     return ret;
 }
 
+/* Subroutine xx_stat - Address 0x00005694 */
 int xx_stat(const char *file, SceIoStat *stat, int bits, int get)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -3117,6 +3204,7 @@ int xx_stat(const char *file, SceIoStat *stat, int bits, int get)
     return ret;
 }
 
+/* Subroutine do_devctl - Address 0x00005834 */
 int do_devctl(const char *dev, unsigned int cmd, void *indata, int inlen, void *outdata, int outlen)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -3152,6 +3240,7 @@ int do_devctl(const char *dev, unsigned int cmd, void *indata, int inlen, void *
     return ret;
 }
 
+/* Subroutine do_deldrv - Address 0x0000596C */
 int do_deldrv(SceIoDeviceEntry *dev)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -3183,18 +3272,21 @@ int do_deldrv(SceIoDeviceEntry *dev)
     return 0;
 }
 
+/* Subroutine _nulldev - Address 0x00005A7C */
 int _nulldev()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return 0;
 }
 
+/* Subroutine _nulldev_offt - Address 0x00005A84 */
 s64 _nulldev_offt()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return 0;
 }
 
+/* Subroutine _nulldev_write - Address 0x00005A90 */
 int _nulldev_write(SceIoIob *iob __attribute__((unused)), const char *data, int len)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -3205,6 +3297,7 @@ int _nulldev_write(SceIoIob *iob __attribute__((unused)), const char *data, int 
     return len;
 }
 
+/* Subroutine iob_do_initialize - Address 0x00005AEC */
 s32 iob_do_initialize(SceSysmemUidCB *cb, SceSysmemUidCB *uidWithFunc, s32 funcid, va_list ap)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -3212,6 +3305,7 @@ s32 iob_do_initialize(SceSysmemUidCB *cb, SceSysmemUidCB *uidWithFunc, s32 funci
     return cb->uid;
 }
 
+/* Subroutine iob_do_delete - Address 0x00005B14 */
 s32 iob_do_delete(SceSysmemUidCB *cb, SceSysmemUidCB *uidWithFunc, s32 funcid, va_list ap)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -3219,6 +3313,7 @@ s32 iob_do_delete(SceSysmemUidCB *cb, SceSysmemUidCB *uidWithFunc, s32 funcid, v
     return 0;
 }
 
+/* Subroutine async_loop - Address 0x00005B34 */
 s32 async_loop(SceSize args __attribute__((unused)), void *argp)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -3282,10 +3377,10 @@ s32 async_loop(SceSize args __attribute__((unused)), void *argp)
             // 5D04
             if (iob->hook.arg == NULL) {
                 // 5D40
-                ret = iob->i_de->d_dp->dt_func->df_lseek(iob, ((s64)iob->asyncArgs[1] << 32) | iob->asyncArgs[0], iob->asyncArgs[2]);
+                ret = iob->i_de->d_dp->dt_func->df_lseek(iob, ((s64)iob->asyncArgs[1] << 32) | (u32)iob->asyncArgs[0], iob->asyncArgs[2]);
             }
             else
-                ret = iob->hook.arg->hook->funcs->Lseek(&iob->hook, ((s64)iob->asyncArgs[1] << 32) | iob->asyncArgs[0], iob->asyncArgs[2]);
+                ret = iob->hook.arg->hook->funcs->Lseek(&iob->hook, ((s64)iob->asyncArgs[1] << 32) | (u32)iob->asyncArgs[0], iob->asyncArgs[2]);
             // 5D2C
             break;
 

@@ -71,7 +71,7 @@ int sceTtyProxyInit();
 int stdoutReset(int flags, SceMode mode);
 int _sceKernelRegisterStdPipe(int fd, SceUID id);
 
-// 0000
+/* Subroutine StdioReInit - Address 0x00000000 */
 int StdioReInit()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -88,31 +88,35 @@ int StdioReInit()
     return 0;
 }
 
-// 0094
+/* Subroutine StdioInit - Address 0x00000094 */
 int StdioInit()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return StdioReInit();
 }
 
+/* Subroutine sceKernelStdin - Address 0x000000B0 */
 int sceKernelStdin()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return g_stdin;
 }
 
+/* Subroutine sceKernelStdout - Address 0x000000BC */
 int sceKernelStdout()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return g_stdout;
 }
 
+/* Subroutine sceKernelStderr - Address 0x000000C8 */
 int sceKernelStderr()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return g_stderr;
 }
 
+/* Subroutine sceKernelStdoutReopen - Address 0x000000D4 */
 int sceKernelStdoutReopen(const char *file, int flags, SceMode mode)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -121,6 +125,7 @@ int sceKernelStdoutReopen(const char *file, int flags, SceMode mode)
     return sceIoReopen(file, flags, mode, g_stdout);
 }
 
+/* Subroutine sceKernelStderrReopen - Address 0x00000108 */
 int sceKernelStderrReopen(const char *file, int flags, SceMode mode)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -129,6 +134,7 @@ int sceKernelStderrReopen(const char *file, int flags, SceMode mode)
     return sceIoReopen(file, flags, mode, g_stderr);
 }
 
+/* Subroutine sceKernelStdoutReset - Address 0x0000013C */
 int sceKernelStdoutReset()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -139,6 +145,7 @@ int sceKernelStdoutReset()
     return 0;
 }
 
+/* Subroutine sceKernelStderrReset - Address 0x0000016C */
 int sceKernelStderrReset()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -149,7 +156,7 @@ int sceKernelStderrReset()
     return 0;
 }
 
-// 019C
+/* Subroutine stdoutReset - Address 0x0000019C */
 int stdoutReset(int flags, SceMode mode)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -170,7 +177,7 @@ int stdoutReset(int flags, SceMode mode)
     return sceIoOpen("dummy_drv_iofile:", flags, mode);
 }
 
-// 0244
+/* Subroutine printf_char - Address 0x00000244 */
 void printf_char(void *ctx, int ch)
 {   
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -190,7 +197,7 @@ void printf_char(void *ctx, int ch)
             sceKernelDebugWrite(*(short*)(ctx + 0), ctx + 4, *(short*)(ctx + 2));
         else
         {   
-            short fd = *(short*)(ctx + 0);
+            int fd = *(short*)(ctx + 0);
             if (fd == STDOUT)
                 fd = g_stdout;
             // 0348
@@ -208,9 +215,9 @@ void printf_char(void *ctx, int ch)
     // 027C
     (*(short*)(ctx + 2))++;
     *(char*)(ctx + 3 + *(short*)(ctx + 2)) = ch;
-    if (ch == '\200')
+    if (*(short*)(ctx + 2) == 128)
     {   
-        short fd = *(short*)(ctx + 0);
+        int fd = *(short*)(ctx + 0);
         // 02AC
         if (sceKernelDipsw(59) == 1)
         {   
@@ -231,6 +238,7 @@ void printf_char(void *ctx, int ch)
     }
 }
 
+/* Subroutine fdprintf - Address 0x0000038C */
 int fdprintf(int fd, const char *fmt, ...)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -244,6 +252,7 @@ int fdprintf(int fd, const char *fmt, ...)
     return n;
 }
 
+/* Subroutine printf - Address 0x000003DC */
 int printf(const char *fmt, ...)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -257,11 +266,12 @@ int printf(const char *fmt, ...)
     return n;
 }
 
+/* Subroutine fdputc - Address 0x00000434 */
 int fdputc(int c, int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     char str[1] = {c};
-    if (c == '\t')
+    if (str[0] == '\t')
     {
         // print tabulations, aligning the characters (a tabulation has a size of 8 spaces)
         // 0574
@@ -282,7 +292,7 @@ int fdputc(int c, int fd)
         // 05C4
         g_linePos = (g_linePos & 0xFFFFFFF8) + 8;
     }
-    else if (c == '\n')
+    else if (str[0] == '\n')
     {
         // 0504
         if (sceKernelDipsw(59) == 1)
@@ -323,6 +333,7 @@ int fdputc(int c, int fd)
     return c;
 }
 
+/* Subroutine fdgetc - Address 0x0000060C */
 int fdgetc(int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -340,6 +351,7 @@ int fdgetc(int fd)
     return (ret == 1 ? buf[0] : -1);
 }
 
+/* Subroutine fdgets - Address 0x00000670 */
 char *fdgets(char *s, int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -410,12 +422,14 @@ char *fdgets(char *s, int fd)
     }
 }
 
+/* Subroutine putchar - Address 0x00000824 */
 int putchar(int c)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return fdputc(c, STDOUT);
 }
 
+/* Subroutine fdputs - Address 0x00000840 */
 int fdputs(const char *s, int fd)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -428,6 +442,7 @@ int fdputs(const char *s, int fd)
     return 0;
 }
 
+/* Subroutine puts - Address 0x000008A8 */
 int puts(const char *s)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -440,57 +455,66 @@ int puts(const char *s)
     return 0;
 }
 
+/* Subroutine getchar - Address 0x00000904 */
 int getchar(void)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return fdgetc(STDIN);
 }
 
+/* Subroutine gets - Address 0x00000920 */
 char *gets(char *s)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return fdgets(s, STDIN);
 }
 
+/* Subroutine sceKernelStdioRead - Address 0x0000093C */
 int sceKernelStdioRead()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return SCE_ERROR_KERNEL_ERROR;
 }
 
+/* Subroutine sceKernelStdioLseek - Address 0x00000948 */
 int sceKernelStdioLseek()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return SCE_ERROR_KERNEL_ERROR;
 }
 
+/* Subroutine sceKernelStdioSendChar - Address 0x00000954 */
 void sceKernelStdioSendChar()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
 }
 
+/* Subroutine sceKernelStdioWrite - Address 0x0000095C */
 int sceKernelStdioWrite()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return SCE_ERROR_KERNEL_ERROR;
 }
 
+/* Subroutine sceKernelStdioClose - Address 0x00000968 */
 int sceKernelStdioClose()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return SCE_ERROR_KERNEL_ERROR;
 }
 
+/* Subroutine sceKernelStdioOpen - Address 0x00000974 */
 int sceKernelStdioOpen()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return SCE_ERROR_KERNEL_ERROR;
 }
 
+/* Subroutine _sceTtyProxyDevRead - Address 0x00000980 */
 SceSSize _sceTtyProxyDevRead(SceIoIob *iob, void *buf, SceSize size)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
-    int cnt;
+    SceSize cnt;
     int oldK1 = pspShiftK1();
     int count = 0;
     int k1 = 0;
@@ -500,7 +524,7 @@ SceSSize _sceTtyProxyDevRead(SceIoIob *iob, void *buf, SceSize size)
     pspSetK1(k1);
     SceSize size2 = g_pipeList.size[iob->i_unit];
     SceUID id = g_pipeList.id[iob->i_unit];
-    int min;
+    SceSize min;
     // 09F8
     do
     {
@@ -520,6 +544,7 @@ SceSSize _sceTtyProxyDevRead(SceIoIob *iob, void *buf, SceSize size)
     return count;
 }
 
+/* Subroutine _sceTtyProxyDevWrite - Address 0x00000A74 */
 SceSSize _sceTtyProxyDevWrite(SceIoIob *iob, const void *buf, SceSize size)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -552,7 +577,7 @@ SceSSize _sceTtyProxyDevWrite(SceIoIob *iob, const void *buf, SceSize size)
     return count;
 }
 
-// 0B58
+/* Subroutine sceTtyProxyInit - Address 0x00000B58 */
 int sceTtyProxyInit()
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -560,6 +585,7 @@ int sceTtyProxyInit()
     return 0;
 }
 
+/* Subroutine sceKernelRegisterStdoutPipe - Address 0x00000B7C */
 int sceKernelRegisterStdoutPipe(SceUID id)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -569,6 +595,7 @@ int sceKernelRegisterStdoutPipe(SceUID id)
     return ret;
 }
 
+/* Subroutine sceKernelRegisterStderrPipe - Address 0x00000BB0 */
 int sceKernelRegisterStderrPipe(SceUID id)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -578,20 +605,21 @@ int sceKernelRegisterStderrPipe(SceUID id)
     return ret;
 }
 
-// 0BE4
+/* Subroutine _sceTtyProxyDevInit - Address 0x00000BE4 */
 int _sceTtyProxyDevInit(SceIoDeviceEntry *dev __attribute__((unused)))
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return 0;
 }
 
-// 0BEC
+/* Subroutine _sceTtyProxyDevExit - Address 0x00000BEC */
 int _sceTtyProxyDevExit(SceIoDeviceEntry *dev __attribute__((unused)))
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
     return 0;
 }
 
+/* Subroutine _sceTtyProxyDevOpen - Address 0x00000BF4 */
 int _sceTtyProxyDevOpen(SceIoIob *iob, char *file __attribute__((unused)), int flags __attribute__((unused)), SceMode mode __attribute__((unused)))
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -600,6 +628,7 @@ int _sceTtyProxyDevOpen(SceIoIob *iob, char *file __attribute__((unused)), int f
     return 0x80010006;
 }
 
+/* Subroutine _sceTtyProxyDevClose - Address 0x00000C0C */
 int _sceTtyProxyDevClose(SceIoIob *iob)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -608,6 +637,7 @@ int _sceTtyProxyDevClose(SceIoIob *iob)
     return 0x80010006;
 }
 
+/* Subroutine _sceTtyProxyDevLseek - Address 0x00000C24 */
 SceOff _sceTtyProxyDevLseek(SceIoIob *iob __attribute__((unused)), SceOff ofs __attribute__((unused)),
                              int whence __attribute__((unused)))
 {
@@ -615,6 +645,7 @@ SceOff _sceTtyProxyDevLseek(SceIoIob *iob __attribute__((unused)), SceOff ofs __
     return SCE_ERROR_KERNEL_BAD_FILE_DESCRIPTOR;
 }
 
+/* Subroutine _sceTtyProxyDevIoctl - Address 0x00000C34 */
 int _sceTtyProxyDevIoctl(SceIoIob *iob, int cmd, void *indata __attribute__((unused)), SceSize inlen __attribute__((unused)), void *outdata __attribute__((unused)), SceSize outlen __attribute__((unused)))
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
@@ -630,7 +661,7 @@ int _sceTtyProxyDevIoctl(SceIoIob *iob, int cmd, void *indata __attribute__((unu
     return 0;
 }
 
-// 0CBC
+/* Subroutine _sceKernelRegisterStdPipe - Address 0x00000CBC */
 int _sceKernelRegisterStdPipe(int fd, SceUID id)
 {
     dbg_printf("Calling %s\n", __FUNCTION__);
