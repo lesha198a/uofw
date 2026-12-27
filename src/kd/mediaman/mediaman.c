@@ -123,32 +123,29 @@ static s32 _umdGetDiscInfo(SceUmdDiscInfo *pDiscInfo)
 //Subroutine sub_00000090 - Address 0x00000090
 static s32 _mountUMDDevice(s32 mode, const char *aliasName)
 {
+    s32 option = 1;
     s32 status;
-    s32 data;
-    s32 len;
-    
-    if (strcmp(aliasName, g_umdFileSystem) != 0) {
+
+    if (strcmp(g_umdFileSystem, aliasName) != 0) {
         if (g_isAssigned)
             return SCE_ERROR_ERRNO_DEVICE_BUSY;
-            
-        status = sceIoAssign(aliasName, SCE_UMD_BLOCK_DEVICE_NAME, SCE_UMD_FILE_SYSTEM_DEVICE_NAME, SCE_MT_RDONLY, 
-                &data, sizeof data);
+
+        status = sceIoAssign(aliasName, SCE_UMD_BLOCK_DEVICE_NAME, SCE_UMD_FILE_SYSTEM_DEVICE_NAME, SCE_MT_RDONLY,
+                             &option, sizeof option);
         if (status != SCE_ERROR_OK) {
             g_isAssigned = SCE_UMD_DEVICE_NOT_ASSIGNED;
             return status;
         }
     }
     status = sub_0000021C(mode);
-    if (status != SCE_ERROR_OK) {
-        g_isAssigned = SCE_UMD_DEVICE_NOT_ASSIGNED;
-        return status;
+    if (status == SCE_ERROR_OK) {
+        memcpy(g_umdFileSystem, aliasName, strlen(aliasName));
+        g_umdFileSystem[strlen(aliasName)] = '\0';
+        g_isAssigned = SCE_UMD_DEVICE_ASSIGNED;
+        return SCE_ERROR_OK;
     }
-    len = strlen(aliasName);
-    memcpy(g_umdFileSystem, aliasName, len);
-    
-    g_isAssigned = SCE_UMD_DEVICE_ASSIGNED;
-    g_umdFileSystem[len] = '\0';
-    return SCE_ERROR_OK;
+    g_isAssigned = SCE_UMD_DEVICE_NOT_ASSIGNED;
+    return status;
 }
 
 //Subroutine sub_0000018C - Address 0x0000018C
