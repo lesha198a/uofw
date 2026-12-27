@@ -89,7 +89,7 @@ static const s8 g_uriCharClass[256] = {
 static const char g_hexDigits[] = "0123456789ABCDEF";
 
 /* 0x00002A80 */
-static const u8 g_ctype[129] = {
+static const char g_ctype[129] = {
     0x00,
     /* 0x00 */
     0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x08, 0x08, 0x08, 0x08, 0x08, 0x20, 0x20,
@@ -121,12 +121,12 @@ static s32 parseQuery(const char *src, char *pool, u32 *len, u32 poolSize, s32 w
 static s32 mergePath(char *base, const char *rel);
 static s32 sweepPath(char *dst, const char *src, u32 size);
 static s32 hexValue(char c);
-static s32 uriStrcat(char *dst, const char *src);
+static char *uriStrcat(char *dst, const char *src);
 static s32 uriStrcasecmp(const char *s1, const char *s2);
 static u32 uriStrlen(const char *s);
 static s32 uriStrncmp(const char *s1, const char *s2, s32 n);
-static char *uriStrchr(const char *s, char c);
-static char *uriStrrchr(const char *s, char c);
+static char *uriStrchr(const char *s, s32 c);
+static char *uriStrrchr(const char *s, s32 c);
 static char *uriStrcpy(char *dst, const char *src);
 static s32 uriSprintf(char *str, const char *fmt, ...);
 
@@ -971,11 +971,13 @@ static s32 hexValue(char c)
 /* Statically linked libc. */
 
 /* Subroutine sub_00001B28 - Address 0x00001B28 */
-static s32 uriTolower(s32 c)
+static s32 uriTolower(char c)
 {
-    if ((g_ctype[c + 1] & CTYPE_UPPER) == 0)
-        return c;
-    return (char)c + 32;
+    s32 type = g_ctype[c + 1];
+
+    if (type & CTYPE_UPPER)
+        c += 32;
+    return c;
 }
 
 /* Subroutine sub_00001B54 - Address 0x00001B54 */
@@ -985,47 +987,39 @@ static s32 uriLookCtypeTable(s32 c)
 }
 
 /* Subroutine sub_00001B68 - Address 0x00001B68 */
-static s32 uriStrcat(char *dst, const char *src)
+static char *uriStrcat(char *dst, const char *src)
 {
-    s32 dstLen;
-    s32 srcLen;
-    char *d;
-    char c;
+    char *d = dst;
+    const char *s = src;
+    char *ret;
 
     if (dst == NULL || src == NULL)
-        return 0;
-    dstLen = uriStrlen(dst);
-    srcLen = uriStrlen(src);
-    if (dst + dstLen == src + srcLen)
-        return 0;
-    d = dst;
-    while (*(d++) != '\0')
-        ;
-    d--;
-    do {
-        c = *(src++);
-        *(d++) = c;
-    } while (c != '\0');
-    return (s32)dst;
+        return NULL;
+    if (dst + uriStrlen(dst) != src + uriStrlen(src)) {
+        while (*d++ != '\0')
+            ;
+        d--;
+        while ((*d++ = *s++) != '\0')
+            ;
+        ret = dst;
+        return ret;
+    }
+    return NULL;
 }
 
 /* Subroutine sub_00001C08 - Address 0x00001C08 */
 static s32 uriStrcasecmp(const char *s1, const char *s2)
 {
-    if (s1 != NULL && s2 != NULL) {
-        for (;;) {
-            if (uriTolower(*s1) != uriTolower(*s2))
-                return uriTolower(*s1) - uriTolower(*s2);
-            if (*(s1++) == '\0')
-                return 0;
-            s2++;
-        }
+    if (s1 == NULL || s2 == NULL) {
+        if (s1 == s2)
+            return 0;
+        return (s1 == NULL) ? -1 : 1;
     }
-    if (s1 == s2)
-        return 0;
-    if (s1 != NULL)
-        return 1;
-    return -1;
+    while (uriTolower(*s1) == uriTolower(*s2++)) {
+        if (*s1++ == '\0')
+            return 0;
+    }
+    return uriTolower(*s1) - uriTolower(*(s2 - 1));
 }
 
 /* Subroutine sub_00001CB4 - Address 0x00001CB4 */
@@ -1043,66 +1037,67 @@ static u32 uriStrlen(const char *s)
 /* Subroutine sub_00001CE8 - Address 0x00001CE8 */
 static s32 uriStrncmp(const char *s1, const char *s2, s32 n)
 {
-    if (s1 != NULL && s2 != NULL) {
-        if ((--n) < 0)
+    if (s1 == NULL || s2 == NULL) {
+        if (s1 == s2)
             return 0;
-        while (*(s1++) == *(s2++)) {
-            if (*(s1 - 1) == '\0' || (--n) < 0)
-                return 0;
-        }
-        if (n < 0)
-            return 0;
-        return *(s1 - 1) - *(s2 - 1);
+        return (s1 == NULL) ? -1 : 1;
     }
-    if (s1 == s2)
-        return 0;
-    if (s1 != NULL)
-        return 1;
-    return -1;
+    n--;
+    while (n >= 0 && *s1 == *s2++) {
+        if (*s1++ == '\0')
+            return 0;
+        n--;
+    }
+    return (n < 0) ? 0 : *s1 - *(s2 - 1);
 }
 
 /* Subroutine sub_00001D84 - Address 0x00001D84 */
-static char *uriStrchr(const char *s, char c)
+static char *uriStrchr(const char *s, s32 c)
 {
+    c = (char)c;
     if (s == NULL)
         return NULL;
-    for (; *s != c; s++) {
-        if (*s == '\0')
-            return NULL;
-    }
-    return (char *)s;
+    do {
+        if (*s == c)
+            return (char *)s;
+    } while (*s++ != '\0');
+    return NULL;
 }
 
 /* Subroutine sub_00001DB4 - Address 0x00001DB4 */
-static char *uriStrrchr(const char *s, char c)
+static char *uriStrrchr(const char *s, s32 c)
 {
-    const char *cur = s;
+    const char *cur;
 
+    c = (char)c;
+    cur = s;
     if (s == NULL)
         return NULL;
-    while (*(cur++) != '\0')
+    while (*cur++ != '\0')
         ;
     cur--;
-    for (; *cur != c; cur--) {
-        if (cur <= s)
-            return NULL;
-    }
-    return (char *)cur;
+    do {
+        if (*cur == c)
+            return (char *)cur;
+    } while (s < cur--);
+    return NULL;
 }
 
 /* Subroutine sub_00001DFC - Address 0x00001DFC */
 static char *uriStrcpy(char *dst, const char *src)
 {
+    char *ret = NULL;
     char *cur = dst;
-    char c;
+    u8 c;
 
-    if (dst == NULL || src == NULL)
-        return NULL;
-    do {
-        c = *(src++);
-        *(cur++) = c;
-    } while (c != '\0');
-    return dst;
+    if (((dst == NULL) | (src == NULL)) == 0) {
+        do {
+            c = *src++;
+            *cur++ = c;
+        } while (c != '\0');
+        ret = dst;
+    }
+    return ret;
 }
 
 static s32 uriPrnt(prnt_callback cb, void *ctx, const char *fmt, va_list args);
@@ -1122,7 +1117,7 @@ static s32 uriSprintf(char *str, const char *fmt, ...)
     return ret;
 }
 
-static void *uriMemchr(const void *s, char c, s32 n);
+static void *uriMemchr(const void *s, s32 c, s32 n);
 
 /* Subroutine sub_00001E80 - Address 0x00001E80 */
 static s32 uriPrnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
@@ -1405,16 +1400,21 @@ static void uriSprintfChar(char **ctx, s32 c)
 }
 
 /* Subroutine sub_000025B8 - Address 0x000025B8 */
-static void *uriMemchr(const void *s, char c, s32 n)
+static void *uriMemchr(const void *s, s32 c, s32 n)
 {
-    const char *cur = s;
+    const u8 *cur = s;
+    const u8 *found;
+    u8 ch = c;
 
-    if (s != NULL) {
-        while ((n--) > 0) {
-            if (*cur == c)
-                return (void *)cur;
-            cur++;
+    if (cur != NULL) {
+        while (n > 0) {
+            found = cur;
+            n--;
+            if (*cur++ == ch)
+                goto out;
         }
     }
-    return NULL;
+    found = NULL;
+out:
+    return (void *)found;
 }
