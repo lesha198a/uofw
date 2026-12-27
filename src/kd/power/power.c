@@ -1227,7 +1227,7 @@ s32 scePowerGetBacklightMaximum(void)
 
     /* Get the maximum display backlight level currently available. */
     
-    backlightMax = (scePowerIsPowerOnline() == SCE_TRUE) 
+    backlightMax = (scePowerIsPowerOnline() != SCE_FALSE)
         ? SCE_POWER_BACKLIGHT_LEVEL_MAXIMUM_POWER_ONLINE
         : SCE_POWER_BACKLIGHT_LEVEL_MAXIMUM_POWER_OFFLINE; // 0x00000E4C & 0x00000E60 - 0x00000E68
 

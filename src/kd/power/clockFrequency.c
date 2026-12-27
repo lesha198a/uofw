@@ -462,6 +462,7 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
 
     // 0x000039EC - 0x000039F4
     actBusFrequency = pspMax(g_PowerFreq.scBusClockLowerLimit, pspMin(busFrequency, g_PowerFreq.scBusClockUpperLimit));
+    actBusFrequency = pspMin(actBusFrequency, actPllFrequency / 2); // 0x00003A1C
 
     oldK1 = pspShiftK1(); // 0x00003A10
 
@@ -697,6 +698,10 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
 
         /* The Graphic Engine's eDRAM operates at the bus clock speed. Refresh it now. */
         scePowerSetGeEdramRefreshMode(scePowerGetGeEdramRefreshMode()); // 0x00003948
+    }
+    else
+    {
+        scePowerSetBusClockFrequency(actBusFrequency); // 0x00003C74
     }
 
     /* Now set the CPU clock frequency. */

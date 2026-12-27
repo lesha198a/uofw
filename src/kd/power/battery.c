@@ -357,7 +357,7 @@ s32 _scePowerBatteryResume(void)
         ? BATTERY_EVENT_RESUME_BATTERY_POLLING_AND_USB_CHARGE_MANAGEMENT
         : (BATTERY_EVENT_RESUME_BATTERY_POLLING_AND_USB_CHARGE_MANAGEMENT | BATTERY_EVENT_FORBID_BATTERY_CHARGING);
 
-    sceKernelClearEventFlag(g_Battery.batteryEventFlagId, ~(BATTERY_EVENT_ENABLE_USB_CHARGING | BATTERY_EVENT_FORBID_BATTERY_CHARGING)); // 0x00005C64
+    sceKernelClearEventFlag(g_Battery.batteryEventFlagId, ~(BATTERY_EVENT_ENABLE_USB_CHARGING | BATTERY_EVENT_PERMIT_BATTERY_CHARGING)); // 0x00005C64
     sceKernelSetEventFlag(g_Battery.batteryEventFlagId, battEventFlagSetValue); // 0x00005C70
 
     intrState2 = sceKernelCpuSuspendIntr(); // 0x00005C78
