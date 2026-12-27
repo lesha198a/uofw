@@ -289,14 +289,14 @@ s32 get_progress(SceDrmInstallProgress *progress)
     s32 ret;
 
     ret = sceKernelWaitSema(g_ctrl.semaId, 1, NULL);
-    if (ret < 0)
-        return ret;
-    progress->done = g_ctrl.done;
-    progress->total = g_ctrl.total;
-    ret = sceKernelSignalSema(g_ctrl.semaId, 1);
-    if (ret < 0)
-        return ret;
-    return 0;
+    if (ret >= 0) {
+        progress->done = g_ctrl.done;
+        progress->total = g_ctrl.total;
+        ret = sceKernelSignalSema(g_ctrl.semaId, 1);
+        if (ret >= 0)
+            return 0;
+    }
+    return ret;
 }
 
 /* Subroutine add_progress - Address 0x000012A0 */
@@ -305,13 +305,13 @@ s32 add_progress(u32 size)
     s32 ret;
 
     ret = sceKernelWaitSema(g_ctrl.semaId, 1, NULL);
-    if (ret < 0)
-        return ret;
-    g_ctrl.done += size;
-    ret = sceKernelSignalSema(g_ctrl.semaId, 1);
-    if (ret < 0)
-        return ret;
-    return 0;
+    if (ret >= 0) {
+        g_ctrl.done += size;
+        ret = sceKernelSignalSema(g_ctrl.semaId, 1);
+        if (ret >= 0)
+            return 0;
+    }
+    return ret;
 }
 
 /* Subroutine set_progress - Address 0x00001310 */
@@ -320,14 +320,14 @@ s32 set_progress(u32 done, u32 total)
     s32 ret;
 
     ret = sceKernelWaitSema(g_ctrl.semaId, 1, NULL);
-    if (ret < 0)
-        return ret;
-    g_ctrl.done = done;
-    g_ctrl.total = total;
-    ret = sceKernelSignalSema(g_ctrl.semaId, 1);
-    if (ret < 0)
-        return ret;
-    return 0;
+    if (ret >= 0) {
+        g_ctrl.done = done;
+        g_ctrl.total = total;
+        ret = sceKernelSignalSema(g_ctrl.semaId, 1);
+        if (ret >= 0)
+            return 0;
+    }
+    return ret;
 }
 
 /* Subroutine get_state - Address 0x00001388 */
