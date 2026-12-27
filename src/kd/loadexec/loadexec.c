@@ -47,7 +47,7 @@ s32 g_suppArgs; // 0xD3D4
 SceKernelRebootArgType g_suppArgType; // 0xD3D8
 void (*g_regExitCbCb)(); // 0xD3DC, some unknown callback
 
-char **g_encryptedBootPathPtr = (char**)&g_encryptedBootPath; // 0xD390 [hardcoded??]
+char *g_encryptedBootPathPtr = g_encryptedBootPath; // 0xD390
 
 s32 *g_unkCbInfo[4]; // 0xD400
 
@@ -69,16 +69,18 @@ s32 LoadExecForUser_362A956B()
         pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
     }
-    s32 pos  = *(s32*)(argm8 + 0);
-    s32 *unk = (s32*)*(s32*)(argm8 + 4);
+    s32 pos  = argm8[0];
+    s32 *unk = (s32*)argm8[1];
     if ((u32)pos >= 4) {
         pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ILLEGAL_ARGUMENT;
     }
-    if (!pspK1PtrOk(unk))
+    if (!pspK1PtrOk(unk)) {
+        pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    }
     pspSetK1(oldK1);
-    if (unk[0] < 12)
+    if ((u32)unk[0] < 12)
         return SCE_ERROR_KERNEL_ILLEGAL_SIZE;
     unk[1] = 0;
     unk[2] = -1;
@@ -182,7 +184,8 @@ void fixupArgsAddr(SceKernelRebootParam *hwOpt, SceKernelLoadExecVSHParam *opt _
             // C84
             // C88
             for (j = 0; j < 32; j++) {
-                s32 mustmove = (s32)UCACHED(hwOpt->args[(u8)fixId[j]].argp) >= (s32)UCACHED(args->argp);
+                s32 mustmove = fixId[j] != -1
+                    && (u32)UCACHED(hwOpt->args[(u8)fixId[j]].argp) < (u32)UCACHED(args->argp);
                 if (mustmove) {
                     // E20 / E28
                     s32 k;
@@ -283,7 +286,7 @@ s32 sceKernelLoadExec(char *file, SceKernelLoadExecParam *opt)
             pspSetK1(oldK1);
             return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
         }
-        if (pspK1IsUserMode()) {
+        if (!pspK1IsUserMode()) {
             g_loadExecCb = oldD384;
             sceKernelUnlockMutex(g_loadExecMutex, 1);
             pspSetK1(oldK1);
@@ -321,7 +324,7 @@ s32 sceKernelLoadExec(char *file, SceKernelLoadExecParam *opt)
         if (sceKernelGetChunk(3) < 0) {
             // 1220
             if (sceKernelIsDVDMode() == 0 && strcmp(file, g_unencryptedBootPath) == 0) {
-                file = *g_encryptedBootPathPtr;
+                file = g_encryptedBootPathPtr;
                 apiType = SCE_EXEC_FILE_APITYPE_GAME_BOOT;
             } else
                 apiType = SCE_EXEC_FILE_APITYPE_GAME_EBOOT;
@@ -332,7 +335,7 @@ s32 sceKernelLoadExec(char *file, SceKernelLoadExecParam *opt)
                 apiType = SCE_EXEC_FILE_APITYPE_EMU_EBOOT_EF;
                 apiType2 = SCE_EXEC_FILE_APITYPE_EMU_EBOOT_MS;
             } else {
-                file = *g_encryptedBootPathPtr;
+                file = g_encryptedBootPathPtr;
                 apiType = SCE_EXEC_FILE_APITYPE_EMU_BOOT_EF;
                 apiType2 = SCE_EXEC_FILE_APITYPE_EMU_BOOT_MS;
             }
@@ -434,7 +437,7 @@ s32 sceKernelLoadExecNpDrm(char *file, SceKernelLoadExecParam *opt)
         pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
     }
-    if (pspK1IsUserMode()) {
+    if (!pspK1IsUserMode()) {
         g_loadExecCb = oldD384;
         sceKernelUnlockMutex(g_loadExecMutex, 1);
         pspSetK1(oldK1);
@@ -454,7 +457,7 @@ s32 sceKernelLoadExecNpDrm(char *file, SceKernelLoadExecParam *opt)
             pspSetK1(oldK1);
             return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
         }
-        if (opt->key != 0 && pspK1PtrOk(opt->key)) {
+        if (opt->key != NULL && !pspK1PtrOk(opt->key)) {
             g_loadExecCb = oldD384;
             sceKernelUnlockMutex(g_loadExecMutex, 1);
             pspSetK1(oldK1);
@@ -614,7 +617,7 @@ s32 LoadExecForUser_D1FB50DC(void *arg)
             vshParam.vshmainArgp = NULL;
             vshParam.configFile = NULL;
             vshParam.string = NULL;
-            vshParam.flags = 1;
+            vshParam.flags = 0x10000;
             vshParam.extArgs = 0;
             vshParam.extArgp = NULL;
             vshParam.opt11 = 0;
@@ -643,7 +646,7 @@ s32 sceKernelExitVSHVSH(SceKernelLoadExecVSHParam *opt)
         return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
     }
 #ifndef INSTALLER
-    if (pspK1IsUserMode()) {
+    if (!pspK1IsUserMode()) {
         pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ILLEGAL_PERMISSION_CALL;
     }
@@ -739,7 +742,7 @@ s32 sceKernelRegisterExitCallback(SceUID cbId) // alias: 4AC57943 in ForUser
         return mtx;
     }
     sceKernelUnlockMutex(g_loadExecMutex, 1);
-    if (sceKernelGetCompiledSdkVersion() <= 0x30904FF) {
+    if ((s32)sceKernelGetCompiledSdkVersion() <= 0x30904FF) {
         pspSetK1(oldK1);
         return mtx;
     }
@@ -1087,7 +1090,7 @@ s32 loadExecVSH(s32 apiType, char *file, SceKernelLoadExecVSHParam *opt, u32 fla
     s32 oldK1 = pspShiftK1();
     if (sceKernelIsIntrContext() == 0) {
 #ifndef INSTALLER
-        if (!pspK1IsUserMode()) {
+        if (pspK1IsUserMode()) {
 #else
         if (1) {
 #endif
@@ -1330,6 +1333,7 @@ s32 rebootKernel(void *arg)
 s32 runExecFromThread(u32 args __attribute__((unused)), RunExecParams *opt) // 2864
 {
     NpDrmArg npDrmArg;
+    SceKernelLoadExecVSHParam vshParam;
     char str1[256], str2[256], str3[256];
     if (opt == NULL)
         return SCE_ERROR_KERNEL_ERROR;
@@ -1344,23 +1348,23 @@ s32 runExecFromThread(u32 args __attribute__((unused)), RunExecParams *opt) // 2
 
     opt->npDrmArg = &npDrmArg;
 
-    memcpy(&npDrmArg.vshParam, opt->vshParam, sizeof *opt->vshParam);
-    opt->opt4 = &npDrmArg.vshParam;
+    memcpy(&vshParam, opt->vshParam, sizeof *opt->vshParam);
+    opt->vshParam = &vshParam;
 
-    if (npDrmArg.vshParam.key != NULL) {
-        strncpy(str1, npDrmArg.vshParam.key, 256);
-        npDrmArg.vshParam.key = str1;
-    } else if (npDrmArg.vshParam.configFile == NULL)
+    if (vshParam.key != NULL) {
+        strncpy(str1, vshParam.key, 256);
+        vshParam.key = str1;
+    } else if (vshParam.configFile == NULL)
         return SCE_ERROR_KERNEL_ERROR;
 
-    if (npDrmArg.vshParam.configFile != NULL) {
-        strncpy(str2, npDrmArg.vshParam.configFile, 256);
-        npDrmArg.vshParam.configFile = str2;
+    if (vshParam.configFile != NULL) {
+        strncpy(str2, vshParam.configFile, 256);
+        vshParam.configFile = str2;
     }
 
-    if (npDrmArg.vshParam.string != NULL) {
-        strncpy(str3, npDrmArg.vshParam.string, 256);
-        npDrmArg.vshParam.string = str3;
+    if (vshParam.string != NULL) {
+        strncpy(str3, vshParam.string, 256);
+        vshParam.string = str3;
     }
 
     sceKernelSetSystemStatus(0x40000);
@@ -1545,7 +1549,8 @@ s32 runReboot(RunExecParams *opt)
 
     // 2BC4
     pspCop0StateSet(COP0_STATE_STATUS, pspCop0StateGet(COP0_STATE_STATUS) & 0xFFF7FFE0);
-    // Skipped useless part
+    sceKernelSetSystemStatus(0x40040);
+    // The original checks the result of sceKernelLoadRebootBin() a second time here
 
     // 2C58
     SceKernelRebootParam *hwOpt = makeRebootParam();
@@ -1631,8 +1636,8 @@ s32 runReboot(RunExecParams *opt)
                 hwOpt->args[hwOpt->curArgs].type = SCE_KERNEL_REBOOT_ARGTYPE_DEFAULT;
                 hwOpt->unk40 = hwOpt->curArgs;
                 hwOpt->curArgs++;
-                ptr = hwOpt->args[hwOpt->curArgs].argp;
-                ptr[0] = hwOpt->args[hwOpt->curArgs].args;
+                ptr = hwOpt->args[hwOpt->unk40].argp;
+                ptr[0] = hwOpt->args[hwOpt->unk40].args;
                 ptr[1] = 32;
             }
         } else {

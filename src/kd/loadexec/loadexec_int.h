@@ -12,8 +12,7 @@ typedef struct
     s32 npDrm2_1; // 8
     s32 npDrm2_2; // 12
     char npDrm1[16]; // 16
-    SceKernelLoadExecVSHParam vshParam; // 32
-} NpDrmArg;
+} NpDrmArg; // size: 32
 
 typedef struct
 {
