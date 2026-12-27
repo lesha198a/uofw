@@ -541,7 +541,7 @@ int sceAudioOneshotOutput(int chanId, int sampleCount, int fmt, int leftVol, int
         pspSetK1(oldK1);
         return SCE_AUDIO_ERROR_INVALID_SIZE;
     }
-    if (!pspK1StaBufOk(buf, sampleCount * 4))
+    if (!pspK1DynBufOk(buf, sampleCount * 4))
     {
         // 0DB0
         sceKernelCpuResumeIntr(oldIntr);
@@ -1481,7 +1481,7 @@ s32 audioInputThread(SceSize args __attribute__((unused)), void *argp __attribut
                 uncached1 = (g_audio.unkCodecRet != 0) ? uncached1 + 1 : uncached1;
                 // 24F4
                 int i;
-                for (i = 128; i > 0; i -= inputHwFreq)
+                for (i = 128; i != 0; i -= inputHwFreq)
                 {
                     int v = uncached1[0];
                     if (inputHwFreq >= 4)
