@@ -179,7 +179,7 @@ taken over keep their author.
 | [libcg/psp-gcc](https://github.com/libcg/psp-gcc) (Clément Guérin) | The recreated GCC 3.3.6 our code is compared with the original with (not needed to build uOFW) |
 | [shoui520/psp2](https://github.com/shoui520/psp2) | Reimplementation of the 6.61 modules, the starting point of [`libgameupdate`](src/kd/libgameupdate), [`libmp4`](src/kd/libmp4), [`mpeg`](src/kd/mpeg), [`np`](src/kd/np), [`np_commerce2`](src/kd/np_commerce2), [`np_core`](src/kd/np_core), [`pspnet`](src/kd/pspnet), [`pspnet_adhoc`](src/kd/pspnet_adhoc), [`pspnet_adhoc_download`](src/kd/pspnet_adhoc_download); NID names |
 | [pspdev/psplibdoc](https://github.com/pspdev/psplibdoc) (artart78 and contributors) | Names of imports and exports |
-| [krystalgamer/psp-fws](https://github.com/krystalgamer/psp-fws) | NID names; compiler flags of the original modules |
+| [krystalgamer/psp-fws](https://github.com/krystalgamer/psp-fws) | NID names; compiler flags of the original modules; how some functions were written, so that ours compile to the same code |
 | [krystalgamer/psp-compiler-ground](https://github.com/krystalgamer/psp-compiler-ground) | Findings about Sony's compilers (instruction costs, register renaming) that made our comparisons more exact |
 | [Br1skyy/byte-matched-psp-fw-6.60](https://github.com/Br1skyy/byte-matched-psp-fw-6.60) | Its register renaming rule was tested; the test showed which modules Sony built without `-frename-registers`. No code |
 | [PPSSPP](https://github.com/hrydgard/ppsspp) | NID names and error codes |
