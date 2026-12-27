@@ -420,13 +420,13 @@ SceModule *sceKernelFindModuleByName(const char *name)
 //Subroutine LoadCoreForKernel_BC99C625 - Address 0x00007038
 SceModule *sceKernelFindModuleByAddress(u32 addr)
 {
-    SceModule *curMod = NULL;
+    SceModule *curMod;
     
     for (curMod = g_loadCore.registeredMods; curMod; curMod = curMod->next) {
          if (addr >= curMod->textAddr && addr < curMod->textAddr + curMod->textSize + curMod->dataSize + curMod->bssSize) //0x7050
-             break;
+             return curMod;
     }
-    return curMod;
+    return NULL;
 }
 
 //Subroutine LoadCoreForKernel_410084F9 - Address 0x00007094
