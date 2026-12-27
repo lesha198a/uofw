@@ -1152,11 +1152,8 @@ s32 sceNandWriteBlock(u32 ppn, void *user, void *spare)
 {
     s32 ret = sceNandEraseBlockWithRetry(ppn);
 
-    if (ret >= 0) {
-        ret = sceNandWritePages(ppn, user, spare, g_nandProp.pagesPerBlock);
-        if (ret > 0)
-            ret = 0;
-    }
+    if (ret >= 0)
+        ret = pspMin(sceNandWritePages(ppn, user, spare, g_nandProp.pagesPerBlock), 0);
     return ret;
 }
 
