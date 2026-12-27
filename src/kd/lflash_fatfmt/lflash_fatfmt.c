@@ -313,44 +313,47 @@ static s32 fatfmtLog2(s32 val)
  */
 static s32 fatfmtParseNum(const char *str, u32 *val)
 {
-    s32 neg;
-    s32 base;
+    const char *s = str;
+    s32 base = 10;
+    s32 neg = 0;
     s32 num;
-    s32 digit;
-    char c;
 
-    base = 10;
-    neg = 0;
-    while (*str == '-') {
-        str++;
+    while (*s == '-') {
         neg ^= 1;
+        s++;
     }
-    if (str[0] == '0' && str[1] != '\0') {
+    if (*s == '0' && s[1] != '\0') {
         base = 8;
-        str++;
-        if (*str == 'x') {
-            str++;
+        s++;
+        if (*s == 'x') {
+            s++;
             base = 16;
         }
     }
+    if (*s == '\0')
+        goto error;
     num = 0;
-    if (*str == '\0')
-        return -1;
-    while ((c = *str++) != '\0') {
-        if ((u8)(c - '0') <= 9)
-            digit = c - '0';
-        else if ((u8)(c - 'a') <= 5)
-            digit = c - 'a' + 10;
+    while (*s != '\0') {
+        s32 digit;
+
+        if (*s >= '0' && *s <= '9')
+            digit = *s - '0';
+        else if (*s >= 'a' && *s <= 'f')
+            digit = *s - 'a' + 10;
         else
-            return -1;
+            goto error;
         if (digit >= base)
-            return -1;
+            goto error;
         num = num * base + digit;
+        s++;
     }
     if (neg)
         num = -num;
     *val = num;
     return 0;
+
+error:
+    return -1;
 }
 
 /*
