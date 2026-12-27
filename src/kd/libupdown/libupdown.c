@@ -23,15 +23,15 @@ SCE_SDK_VERSION(SDK_VERSION);
 u8 g_dest = 1; // 0x3490
 u32 g_version = 2; // 0x3494
 u32 g_systemVersion = 0x01000300; // 0x3498
-s32 g_apctlHandlerId = -1; // 0x349C
+vs32 g_apctlHandlerId = -1; // 0x349C
 s32 g_ignoreCompat; // 0x34A0
 s32 g_templateId; // 0x34A4
 s8 g_region; // 0x34A8
 s32 g_aborted; // 0x34AC
 s32 g_listConnectionId; // 0x34B0
 s32 g_listRequestId; // 0x34B4
-s32 g_connectionId; // 0x34B8
-s32 g_requestId; // 0x34BC
+vs32 g_connectionId; // 0x34B8
+vs32 g_requestId; // 0x34BC
 s32 g_apctlError; // 0x34C0
 s32 g_apctlErrorDetail; // 0x34C4
 UpdateDlUrl *g_urls; // 0x34C8
@@ -1127,13 +1127,11 @@ static s32 updateDlAbortRequest(void)
 /* Subroutine updateDlCheckApctlInfo13 - Address 0x00001EF0 */
 static s32 updateDlCheckApctlInfo13(void)
 {
-    u32 info[32];
-    s32 ret = 1;
+    s32 info[32];
 
     if (sceNetApctlGetInfo(13, info) < 0 || info[0] != 1)
-        ret = 0;
-
-    return ret;
+        return 0;
+    return 1;
 }
 
 /* Subroutine updateDlDelApctlHandler - Address 0x00001F30 */
@@ -1331,27 +1329,43 @@ static s32 updateDlGetSizeByRange(u64 *size)
     s32 ret;
 
     ret = sceHttpCreateConnectionWithURL(g_templateId, g_urls->url, 0);
-    if (ret >= 0) {
-        g_connectionId = ret;
-        if (sceHttpSetConnectTimeOut(g_connectionId, g_urls->timeout * 1000000) >= 0
-            && (ret = sceHttpCreateRequestWithURL(g_connectionId, 2, g_urls->url, 0)) >= 0) {
-            g_requestId = ret;
-            sceHttpDeleteHeader(g_requestId, "Accept-Encoding");
-            sceHttpDeleteHeader(g_requestId, "Accept");
-            sceHttpAddExtraHeader(g_requestId, "Range", "bytes=0-1", 0);
-            if (sceHttpSendRequest(g_requestId, NULL, 0) >= 0 && sceHttpGetStatusCode(g_requestId, &status) >= 0
-                && status == 206 && updateDlParseContentRange(g_requestId, size) >= 0 && (*size >> 32) == 0)
-                return 0;
-            sceHttpDeleteRequest(g_requestId);
-            sceHttpDeleteConnection(g_connectionId);
-            g_requestId = 0;
-        } else {
-            sceHttpDeleteConnection(g_connectionId);
-        }
-        g_connectionId = 0;
+    if (ret < 0)
+        goto fail;
+    g_connectionId = ret;
+    ret = sceHttpSetConnectTimeOut(g_connectionId, g_urls->timeout * 1000000);
+    if (ret < 0)
+        goto deleteConnection;
+    ret = sceHttpCreateRequestWithURL(g_connectionId, 2, g_urls->url, 0);
+    if (ret < 0)
+        goto deleteConnection;
+    g_requestId = ret;
+    sceHttpDeleteHeader(g_requestId, "Accept-Encoding");
+    sceHttpDeleteHeader(g_requestId, "Accept");
+    sceHttpAddExtraHeader(g_requestId, "Range", "bytes=0-1", 0);
+    ret = sceHttpSendRequest(g_requestId, NULL, 0);
+    if (ret < 0)
+        goto deleteRequest;
+    ret = sceHttpGetStatusCode(g_requestId, &status);
+    if (ret < 0)
+        goto deleteRequest;
+    if (status == 206) {
+        ret = updateDlParseContentRange(g_requestId, size);
+        if (ret >= 0 && ((u32 *)size)[1] == 0)
+            return 0;
     }
 
+deleteRequest:
+    sceHttpDeleteRequest(g_requestId);
+    sceHttpDeleteConnection(g_connectionId);
+    g_requestId = 0;
+clearConnection:
+    g_connectionId = 0;
+fail:
     return -1;
+
+deleteConnection:
+    sceHttpDeleteConnection(g_connectionId);
+    goto clearConnection;
 }
 
 /* Subroutine updateDlApctlHandler - Address 0x00002538 */
@@ -1421,30 +1435,34 @@ static s32 updateDlParseContentRange(s32 requestId, u64 *size)
 /* Subroutine updateDlShuffle - Address 0x00002718 */
 static u32 *updateDlShuffle(u32 count)
 {
+    u32 *order;
     u32 i;
 
     if (count >= 11)
         return NULL;
 
+    order = g_order;
     for (i = 0; i < count; i++)
-        g_order[i] = i;
+        order[i] = i;
 
     for (i = 1; i < count; i++) {
+        u32 step;
         u32 j;
         u32 last;
-        u32 tmp;
+        u32 other;
 
         /* The original ignores the returned value and takes the state word at the new index. */
         updateDlRandom(&g_random);
-        j = g_random.state[g_random.index] / (0xFFFFFFFF / (count - i + 1) + 1);
+        step = 0xFFFFFFFF / (count - i + 1) + 1;
+        j = g_random.state[g_random.index] / step;
 
-        last = count - i;
-        tmp = g_order[last];
-        g_order[last] = g_order[j];
-        g_order[j] = tmp;
+        last = order[count - i];
+        other = order[j];
+        order[j] = last;
+        order[count - i] = other;
     }
 
-    return g_order;
+    return order;
 }
 
 /* Subroutine updateDlInitState - Address 0x00002834 */
@@ -1485,19 +1503,24 @@ static void updateDlFree(void *ptr)
 /* Subroutine sceUpdateDownloadInitEx - Address 0x00002958 */
 s32 sceUpdateDownloadInitEx(void *(*allocFunc)(SceSize), void (*freeFunc)(void *))
 {
-    if (g_initialized == 1)
-        return SCE_UPDATEDL_ERROR_ALREADY_INITIALIZED;
-    if (allocFunc == NULL || freeFunc == NULL)
-        return SCE_UPDATEDL_ERROR_INVALID_ARGUMENT;
+    s32 ret = SCE_UPDATEDL_ERROR_ALREADY_INITIALIZED;
 
-    g_memory.allocFunc = allocFunc;
+    if (g_initialized == 1)
+        goto out;
+    ret = SCE_UPDATEDL_ERROR_INVALID_ARGUMENT;
+    if (allocFunc == NULL || freeFunc == NULL)
+        goto out;
+
     g_memory.freeFunc = freeFunc;
     g_memory.isUserAlloc = 1;
+    g_memory.allocFunc = allocFunc;
     updateDlInitState(updateDlGetSeed());
     updateDlAddApctlHandler();
     g_initialized = 1;
-
     return 0;
+
+out:
+    return ret;
 }
 
 /* Subroutine sceUpdateDownloadInit - Address 0x000029E4 */
@@ -1526,8 +1549,12 @@ s32 sceUpdateDownloadInit(void)
 /* Subroutine sceUpdateDownloadEnd - Address 0x00002A98 */
 s32 sceUpdateDownloadEnd(void)
 {
-    if (g_initialized != 1)
-        return SCE_UPDATEDL_ERROR_NOT_INITIALIZED;
+    s32 ret = 0;
+
+    if (g_initialized != 1) {
+        ret = SCE_UPDATEDL_ERROR_NOT_INITIALIZED;
+        goto out;
+    }
 
     updateDlCleanupHttp();
     if (g_memory.isUserAlloc == 1) {
@@ -1539,7 +1566,8 @@ s32 sceUpdateDownloadEnd(void)
     updateDlDelApctlHandler();
     g_initialized = 0;
 
-    return 0;
+out:
+    return ret;
 }
 
 /* Subroutine sceUpdateDownloadConnectServer - Address 0x00002B24 */
@@ -1649,11 +1677,15 @@ s32 sceUpdateDownloadAbort(void)
 /* Subroutine updateDlRandomInit - Address 0x00002DC4 */
 static s32 updateDlRandomInit(UpdateDlRandom *rnd, u32 seed)
 {
+    u32 *state;
     s32 i;
 
     rnd->state[0] = seed;
-    for (i = 1; i < 624; i++)
-        rnd->state[i] = 0x6C078965 * (rnd->state[i - 1] ^ (rnd->state[i - 1] >> 30)) + i;
+    state = &rnd->state[1];
+    for (i = 1; i < 624; i++) {
+        *state = 0x6C078965 * (state[-1] ^ (state[-1] >> 30)) + i;
+        state++;
+    }
     rnd->index = 0;
 
     for (i = 0; i < 624; i++)
