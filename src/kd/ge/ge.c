@@ -217,6 +217,7 @@ SceGeDisplayList g_displayLists[MAX_COUNT_DL]; // 7640
 /*
  * Reset the GE. (Only used in sceGeBreak().)
  */
+/* Subroutine _sceGeReset - Address 0x00000100 */
 int _sceGeReset()
 {
     // Start the GE reset
@@ -261,6 +262,7 @@ int _sceGeReset()
 /*
  * Initialize the GE. (Used in module bootstart.)
  */
+/* Subroutine sceGeInit - Address 0x00000258 */
 int sceGeInit()
 {
     sceSysregAwResetDisable();
@@ -382,6 +384,7 @@ int sceGeInit()
 /*
  * Stop the GE. (Used by rebootBefore only.)
  */
+/* Subroutine sceGeEnd - Address 0x00000604 */
 int sceGeEnd()
 {
     _sceGeQueueEnd();
@@ -422,8 +425,8 @@ int sceGeEnd()
     return 0;
 }
 
-// 070C
 // Part of the patching stuff for Genso Suikoden I&II : prepare stuff inside usersystemlib
+/* Subroutine _sceGeInitCallback3 - Address 0x0000070C */
 s32 _sceGeInitCallback3(void *arg0 __attribute__ ((unused)), s32 arg1 __attribute__ ((unused)), void *arg2 __attribute__ ((unused)))
 {
     SceKernelUsersystemLibWork *libWork = sceKernelGetUsersystemLibWork();
@@ -439,6 +442,7 @@ s32 _sceGeInitCallback3(void *arg0 __attribute__ ((unused)), s32 arg1 __attribut
 }
 
 // Part of the patching stuff for Genso Suikoden I&II : patch the game itself to use sceGeListUpdateStallAddr_lazy
+/* Subroutine _sceGeInitCallback4 - Address 0x0000075C */
 s32 _sceGeInitCallback4(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), void *arg2 __attribute__((unused)))
 {
     SceGameInfo *info = sceKernelGetGameInfo();
@@ -467,6 +471,7 @@ s32 _sceGeInitCallback4(void *arg0 __attribute__((unused)), s32 arg1 __attribute
 /*
  * Read an internal GE register. See SceGeReg's definition for the list.
  */
+/* Subroutine sceGeGetReg - Address 0x00000844 */
 int sceGeGetReg(SceGeReg regId)
 {
     if (regId >= 32)
@@ -488,6 +493,7 @@ int sceGeGetReg(SceGeReg regId)
 /*
  * Write to an internal GE register. See SceGeReg's definition for the list.
  */
+/* Subroutine sceGeSetReg - Address 0x000008D8 */
 int sceGeSetReg(SceGeReg regId, u32 value)
 {
     if (regId >= 32)
@@ -530,9 +536,10 @@ int sceGeSetReg(SceGeReg regId, u32 value)
 /*
  * Get the value of a command (ie the last command ran for that operation, with its arguments)
  */
+/* Subroutine sceGeGetCmd - Address 0x000009FC */
 int sceGeGetCmd(u32 cmdOff)
 {
-    if (cmdOff >= 0xFF)
+    if (cmdOff > 0xFF)
         return SCE_ERROR_INVALID_INDEX;
     int oldK1 = pspShiftK1();
     int oldIntr = sceKernelCpuSuspendIntr();
@@ -553,9 +560,10 @@ int sceGeGetCmd(u32 cmdOff)
  * It is not as easy as reading it, as we need to run a display list setting it,
  * and there is special care to take for some flow-controlling commands.
  */
+/* Subroutine sceGeSetCmd - Address 0x00000A8C */
 int sceGeSetCmd(u32 cmdOff, u32 cmd)
 {
-    if (cmdOff >= 0xFF)
+    if (cmdOff > 0xFF)
         return SCE_ERROR_INVALID_INDEX;
     int oldK1 = pspShiftK1();
     int oldIntr = sceKernelCpuSuspendIntr();
@@ -784,6 +792,7 @@ end:
     return ret;
 }
 
+/* Subroutine sceGeGetMtx - Address 0x00001430 */
 int sceGeGetMtx(int id, int *mtx)
 {
     if (id < 0 || id >= SCE_GE_MTX_COUNT)
@@ -830,6 +839,7 @@ int sceGeGetMtx(int id, int *mtx)
     return 0;
 }
 
+/* Subroutine sceGeSetMtx - Address 0x00001598 */
 int sceGeSetMtx(int id, int *mtx)
 {
     int ret;
@@ -846,7 +856,7 @@ int sceGeSetMtx(int id, int *mtx)
     SceGeMatrix *curMtx = &mtxtbl[id];
     // Run the initialization command (for sending the instruction we're setting the matrix)
     // after having saved its old state
-    u8 oldArg = sceGeGetCmd(curMtx->initCmd);
+    int oldArg = sceGeGetCmd(curMtx->initCmd);
     ret = sceGeSetCmd(curMtx->initCmd, curMtx->initCmdArg);
     if (ret >= 0) {
         // 1644
@@ -867,6 +877,7 @@ int sceGeSetMtx(int id, int *mtx)
     return ret;
 }
 
+/* Subroutine sceGeSaveContext - Address 0x000016C8 */
 int sceGeSaveContext(SceGeContext * _ctx)
 {
     _SceGeContext *ctx = (_SceGeContext*)_ctx;
@@ -958,6 +969,7 @@ int sceGeSaveContext(SceGeContext * _ctx)
     return 0;
 }
 
+/* Subroutine sceGeRestoreContext - Address 0x00001AB0 */
 int sceGeRestoreContext(SceGeContext * _ctx)
 {
     _SceGeContext *ctx = (_SceGeContext*)_ctx;
@@ -1017,6 +1029,7 @@ int sceGeRestoreContext(SceGeContext * _ctx)
 /*
  * Set the first (ie after the first CALL command) return address register (needs special care compared to the other registers)
  */
+/* Subroutine _sceGeSetRegRadr1 - Address 0x00001C90 */
 int _sceGeSetRegRadr1(int radr1)
 {
     return _sceGeSetInternalReg(SCE_GE_INTERNAL_REG_RADR1, 0, radr1, 0);
@@ -1025,6 +1038,7 @@ int _sceGeSetRegRadr1(int radr1)
 /*
  * Set the second (ie after the second CALL command) return address register (needs special care compared to the other registers)
  */
+/* Subroutine _sceGeSetRegRadr2 - Address 0x00001CB8 */
 int _sceGeSetRegRadr2(int radr2)
 {
     return _sceGeSetInternalReg(SCE_GE_INTERNAL_REG_RADR2, 0, 0, radr2);
@@ -1033,6 +1047,7 @@ int _sceGeSetRegRadr2(int radr2)
 /*
  * Used to safely set some internal registers: BASE, RADR1 and RADR2 (return addresses after a CALL)
  */
+/* Subroutine _sceGeSetInternalReg - Address 0x00001CE0 */
 int _sceGeSetInternalReg(int type, int base, int radr1, int radr2)
 {
     s32 *cmdList = g_cmdList;
@@ -1060,7 +1075,7 @@ int _sceGeSetInternalReg(int type, int base, int radr1, int radr2)
         // In order to set RADR1, we need to make a CALL from radr1 - 4 after setting BASE correctly
         int *uncachedNewCmdList = UCACHED(radr1 - 4);
         // When using CALL, the OADR is added, so we need to subtract it to jump to the absolute address we want
-        u32 relAddr = (u32) (uncachedCmdList - oldOadr);
+        u32 relAddr = (u32)uncachedCmdList - oldOadr;
         // Backup the command at radr1 - 4, and set it to a CALL as wanted
         int oldCmd = uncachedNewCmdList[0];
         uncachedNewCmdList[0] = GE_MAKE_OP(SCE_GE_CMD_CALL, relAddr & 0x00FFFFFF);
@@ -1087,6 +1102,7 @@ int _sceGeSetInternalReg(int type, int base, int radr1, int radr2)
             ;
         // Restore the modified command
         uncachedNewCmdList[0] = oldCmd;
+        pspCache(0x1A, uncachedNewCmdList);
         if ((pspCop0StateGet(24) & 1) != 0) {
             pspSync();
             pspL2CacheWriteback1(uncachedNewCmdList, 0);
@@ -1097,7 +1113,7 @@ int _sceGeSetInternalReg(int type, int base, int radr1, int radr2)
     if ((type & SCE_GE_INTERNAL_REG_RADR2) && radr2 != 0) {
         // This is basically the same as above
         int *uncachedNewCmdList = UCACHED(radr2 - 4);
-        u32 relAddr = (u32)(uncachedCmdList - oldOadr);
+        u32 relAddr = (u32)uncachedCmdList - oldOadr;
         int oldCmd = uncachedNewCmdList[0];
         uncachedNewCmdList[0] = GE_MAKE_OP(SCE_GE_CMD_CALL, relAddr & 0x00FFFFFF);
         pspCache(0x1A, uncachedNewCmdList);
@@ -1164,8 +1180,8 @@ int _sceGeSetInternalReg(int type, int base, int radr1, int radr2)
 /*
  * The GE interrupt handler: interrupts are triggered on SIGNAL, FINISH and END, and errors
  */
-int _sceGeInterrupt(int arg0 __attribute__ ((unused)), int arg1
-                __attribute__ ((unused)), int arg2 __attribute__ ((unused)))
+/* Subroutine _sceGeInterrupt - Address 0x000020D4 */
+int _sceGeInterrupt(int arg0 __attribute__((unused)), int arg1 __attribute__((unused)), int arg2 __attribute__((unused)))
 {
     int oldIntr = sceKernelCpuSuspendIntr();
     int attr = HW_GE_INTERRUPT_TYPE1;
@@ -1227,6 +1243,7 @@ int _sceGeInterrupt(int arg0 __attribute__ ((unused)), int arg1
 /*
  * The GE system event handler, used when suspend and resume are triggered
  */
+/* Subroutine _sceGeSysEventHandler - Address 0x00002248 */
 s32 _sceGeSysEventHandler(s32 ev_id, char *ev_name __attribute__((unused)), void *param, s32 *result __attribute__((unused)))
 {
     switch (ev_id) {
@@ -1301,6 +1318,7 @@ s32 _sceGeSysEventHandler(s32 ev_id, char *ev_name __attribute__((unused)), void
 /*
  * The GE module entry point
  */
+/* Subroutine _sceGeModuleStart - Address 0x00002498 */
 int _sceGeModuleStart(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     sceGeInit();
@@ -1310,6 +1328,7 @@ int _sceGeModuleStart(SceSize argSize __attribute__((unused)), const void *argBl
 /*
  * The GE module reboot phase: interrupt drawing.
  */
+/* Subroutine _sceGeModuleRebootPhase - Address 0x000024B8 */
 int _sceGeModuleRebootPhase(s32 arg0 __attribute__((unused)), void *arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)))
 {
     if (arg0 == 1)
@@ -1320,18 +1339,21 @@ int _sceGeModuleRebootPhase(s32 arg0 __attribute__((unused)), void *arg1 __attri
 /*
  * The GE module just-before reboot function: end GE functionality
  */
+/* Subroutine _sceGeModuleRebootBefore - Address 0x000024F4 */
 int _sceGeModuleRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)))
 {
     sceGeEnd();
     return 0;
 }
 
+/* Subroutine sceGeRegisterLogHandler - Address 0x00002514 */
 int sceGeRegisterLogHandler(SceGeLogHandler handler)
 {
     g_GeLogHandler = handler;
     return 0;
 }
 
+/* Subroutine sceGeSetGeometryClock - Address 0x00002524 */
 int sceGeSetGeometryClock(int opt)
 {
     int old = HW_GE_GEOMETRY_CLOCK;
@@ -1342,6 +1364,7 @@ int sceGeSetGeometryClock(int opt)
 /*
  * Set three internal registers at the same time: BASE, RADR1 & RADR2 (see _sceGeSetInternalReg() for details)
  */
+/* Subroutine _sceGeSetBaseRadr - Address 0x00002540 */
 int _sceGeSetBaseRadr(int base, int radr1, int radr2)
 {
     return _sceGeSetInternalReg(SCE_GE_INTERNAL_REG_BASE_ADDR | SCE_GE_INTERNAL_REG_RADR1 | SCE_GE_INTERNAL_REG_RADR2, base, radr1, radr2);
@@ -1350,6 +1373,7 @@ int _sceGeSetBaseRadr(int base, int radr1, int radr2)
 /*
  * Resume eDram functionality
  */
+/* Subroutine _sceGeEdramResume - Address 0x0000256C */
 int _sceGeEdramResume()
 {
     // Reset the addr translation value
@@ -1373,6 +1397,7 @@ int _sceGeEdramResume()
     return 0;
 }
 
+/* Subroutine sceGeEdramInit - Address 0x00002634 */
 int sceGeEdramInit()
 {
     // Sleep for a bit (?)
@@ -1421,6 +1446,7 @@ int sceGeEdramInit()
     return 0;
 }
 
+/* Subroutine sceGeEdramSetRefreshParam - Address 0x00002770 */
 int sceGeEdramSetRefreshParam(int mode, int arg1, int arg2, int arg3)
 {
     int ret = 0;
@@ -1459,6 +1485,7 @@ int sceGeEdramSetRefreshParam(int mode, int arg1, int arg2, int arg3)
     return ret;
 }
 
+/* Subroutine sceGeEdramSetSize - Address 0x000028B8 */
 int sceGeEdramSetSize(int size)
 {
     if (size == 0x200000) {
@@ -1485,12 +1512,14 @@ int sceGeEdramSetSize(int size)
     return 0;
 }
 
+/* Subroutine sceGeEdramGetAddr - Address 0x00002958 */
 int sceGeEdramGetAddr()
 {
     // Easy enough!
     return 0x04000000;
 }
 
+/* Subroutine sceGeEdramSetAddrTranslation - Address 0x00002960 */
 int sceGeEdramSetAddrTranslation(int width)
 {
     int ret;
@@ -1526,6 +1555,7 @@ int sceGeEdramSetAddrTranslation(int width)
     return ret;
 }
 
+/* Subroutine _sceGeEdramSuspend - Address 0x00002A58 */
 int _sceGeEdramSuspend()
 {
     // Flush the dcache
@@ -1543,16 +1573,19 @@ int _sceGeEdramSuspend()
     return 0;
 }
 
+/* Subroutine sceGeEdramGetSize - Address 0x00002AD4 */
 int sceGeEdramGetSize()
 {
     return g_uiEdramSize;
 }
 
+/* Subroutine sceGeEdramGetHwSize - Address 0x00002AE0 */
 int sceGeEdramGetHwSize()
 {
     return g_uiEdramHwSize;
 }
 
+/* Subroutine _sceGeQueueInit - Address 0x00002AEC */
 int _sceGeQueueInit()
 {
     // 2B10
@@ -1600,6 +1633,7 @@ int _sceGeQueueInit()
 /*
  * Suspend the current queue execution
  */
+/* Subroutine _sceGeQueueSuspend - Address 0x00002C10 */
 int _sceGeQueueSuspend()
 {
     // No queue is active: nothing to do
@@ -1710,6 +1744,7 @@ int _sceGeQueueSuspend()
 /*
  * Resume the current queue execution
  */
+/* Subroutine _sceGeQueueResume - Address 0x00002F64 */
 int _sceGeQueueResume()
 {
     // No queue was running: nothing to do
@@ -1749,10 +1784,8 @@ int _sceGeQueueResume()
 /*
  * This function is run when a display list caught the FINISH/END sequence
  */
-void
-_sceGeFinishInterrupt(int arg0 __attribute__ ((unused)), int arg1
-                      __attribute__ ((unused)), int arg2
-                      __attribute__ ((unused)))
+/* Subroutine _sceGeFinishInterrupt - Address 0x00003050 */
+void _sceGeFinishInterrupt(int arg0 __attribute__((unused)), int arg1 __attribute__((unused)), int arg2 __attribute__((unused)))
 {
     SceGeDisplayList *curRunningDl = g_AwQueue.curRunning;
     // Disable break state
@@ -1967,9 +2000,8 @@ _sceGeFinishInterrupt(int arg0 __attribute__ ((unused)), int arg1
 /*
  * This function is run when the active display list received a SIGNAL/END sequence.
  */
-void
-_sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
-                    __attribute__ ((unused)), int arg2 __attribute__ ((unused)))
+/* Subroutine _sceGeListInterrupt - Address 0x00003544 */
+void _sceGeListInterrupt(int arg0 __attribute__((unused)), int arg1 __attribute__((unused)), int arg2 __attribute__((unused)))
 {
     SceGeDisplayList *dl = g_AwQueue.active_first;
     if (dl == NULL) {
@@ -2010,9 +2042,9 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             pspSync();
         }
         // 36B4
-        // For SDK versions <= 0x02000010, set the DL status to the one specified
+        // For SDK versions <= 0x02000010, the display list is running again
         if (g_AwQueue.sdkVer <= 0x02000010)
-            dl->state = endCmd & 0xFF;
+            dl->state = SCE_GE_DL_STATE_RUNNING;
         // Resume execution
         HW_GE_EXEC |= 1;
         break;
@@ -2029,12 +2061,13 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             sceKernelCallSubIntrHandler(SCE_GE_INT, dl->cbId * 2,
                                         signalCmd & 0xFFFF, (int)cmdList);
         }
-        break;
+        return;
 
     case SCE_GE_SIGNAL_HANDLER_PAUSE:
-        // Set the display list state to PAUSED and the signal as specified, and resume execution
+        // 36EC
+        // Set the display list state to PAUSED and the signal to PAUSE, and resume execution
         dl->state = SCE_GE_DL_STATE_PAUSED;
-        dl->signal = endCmd & 0xFF;
+        dl->signal = SCE_GE_DL_SIGNAL_PAUSE;
         dl->signalData = signalCmd;
         HW_GE_EXEC |= 1;
         break;
@@ -2055,7 +2088,7 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             if (dl->stackOff >= dl->numStacks) {
                 // 398C
                 _sceGeListError(signalCmd, SCE_GE_SIGNAL_ERROR_STACK_OVERFLOW);
-                break;
+                return;
             }
             // Save caller status
             SceGeStack *curStack = &dl->stack[dl->stackOff++];
@@ -2079,17 +2112,17 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             // 3928
             // Compute the call address
             int cmdOff = (signalCmd << 16) | (endCmd & 0xFFFF);
-            u32 *newCmdList;
+            u32 newCmdList;
             if (((signalCmd >> 16) & 0xFF) == SCE_GE_SIGNAL_CALL)
-                newCmdList = (u32 *) cmdOff;
+                newCmdList = cmdOff;
             else if (((signalCmd >> 16) & 0xFF) == SCE_GE_SIGNAL_RCALL)
-                newCmdList = &cmdList[cmdOff / 4 - 2];
+                newCmdList = (u32)signalCmdPtr + cmdOff;
             else
-                newCmdList = HW_GE_OADR + (u32 *) cmdOff;
+                newCmdList = HW_GE_OADR + cmdOff;
 
             // 395C
             // Check call address alignment
-            if (((int)newCmdList & 3) != 0) {
+            if ((newCmdList & 3) != 0) {
                 // 397C
                 _sceGeListError(signalCmd, SCE_GE_SIGNAL_ERROR_INVALID_ADDRESS);
             }
@@ -2097,7 +2130,6 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             // Jump to call address and resume execution
             HW_GE_LISTADDR = (int)UCACHED(newCmdList);
             HW_GE_EXEC = 1;
-            pspSync();
             break;
         }
 
@@ -2108,18 +2140,18 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             // 377C
             // Compute the relative jump address from the LSB of the SIGNAL and END commands
             int cmdOff = (signalCmd << 16) | (endCmd & 0xFFFF);
-            u32 *newCmdList;
+            u32 newCmdList;
             // Compute address depending on the instruction
             if (((signalCmd >> 16) & 0xFF) == SCE_GE_SIGNAL_JUMP)
-                newCmdList = (u32 *) cmdOff;
+                newCmdList = cmdOff;
             else if (((signalCmd >> 16) & 0xFF) == SCE_GE_SIGNAL_RJUMP)
-                newCmdList = &cmdList[cmdOff / 4 - 2];
+                newCmdList = (u32)signalCmdPtr + cmdOff;
             else
-                newCmdList = HW_GE_OADR + (u32 *) cmdOff;
+                newCmdList = HW_GE_OADR + cmdOff;
 
             // 37B4
             // Verify jump address alignment
-            if (((int)newCmdList & 3) != 0) {
+            if ((newCmdList & 3) != 0) {
                 // 37D0
                 _sceGeListError(signalCmd, SCE_GE_SIGNAL_ERROR_INVALID_ADDRESS);
             }
@@ -2140,7 +2172,7 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
         }
         // 3804
         // Reload caller status
-        SceGeStack *curStack = &dl->stack[dl->stackOff--];
+        SceGeStack *curStack = &dl->stack[--dl->stackOff];
         HW_GE_LISTADDR = (int)UCACHED(curStack->stack[1]);
         HW_GE_OADR = curStack->stack[2];
         HW_GE_OADR1 = curStack->stack[3];
@@ -2149,7 +2181,6 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
                           curStack->stack[6]);
         // Resume execution
         HW_GE_EXEC = curStack->stack[0] | 1;
-        pspSync();
         break;
 
     case SCE_GE_SIGNAL_RTBP0: case SCE_GE_SIGNAL_RTBP1: case SCE_GE_SIGNAL_RTBP2: case SCE_GE_SIGNAL_RTBP3:
@@ -2160,22 +2191,22 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             // Run TBPn/TBWn using relative addresses with the same address computation as JUMP/CALL
             // 39D0
             int off = (signalCmd << 16) | (endCmd & 0xFFFF);
-            u32 *newLoc;
+            u32 newLoc;
             if (((signalCmd >> 19) & 1) == 0) // RTBP
-                newLoc = signalCmdPtr + off;
+                newLoc = (u32)signalCmdPtr + off;
             else // OTBP
-                newLoc = HW_GE_OADR + (u32 *) off;
+                newLoc = HW_GE_OADR + off;
 
             // 39F0
-            if (((int)newLoc & 0xF) != 0) {
+            if ((newLoc & 0xF) != 0) {
                 // 3A50
                 _sceGeListError(signalCmd, SCE_GE_SIGNAL_ERROR_INVALID_ADDRESS);
             }
             // 3A00
             int id = (signalCmd >> 16) & 0x7;
             int *uncachedCmdPtr = UUNCACHED(signalCmdPtr);
-            uncachedCmdPtr[0] = GE_MAKE_OP(SCE_GE_CMD_TBP0 + id, (int)newLoc);
-            uncachedCmdPtr[1] = GE_MAKE_OP(SCE_GE_CMD_TBW0 + id, ((((int)newLoc >> 24) & 0xF) << 16) | ((endCmd >> 16) & 0xFF));
+            uncachedCmdPtr[0] = GE_MAKE_OP(SCE_GE_CMD_TBP0 + id, newLoc);
+            uncachedCmdPtr[1] = GE_MAKE_OP(SCE_GE_CMD_TBW0 + id, (((newLoc >> 24) & 0xF) << 16) | ((endCmd >> 16) & 0xFF));
             // 3A40
             pspSync();
             HW_GE_LISTADDR = (int)signalCmdPtr;
@@ -2189,21 +2220,21 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             // Run CBP/CBW using relative addresses with the same address computation as JUMP/CALL
             // 3A80
             int off = (signalCmd << 16) | (endCmd & 0xFFFF);
-            u32 *newLoc;
+            u32 newLoc;
             if (((signalCmd >> 19) & 1) == 0) // RCBP
-                newLoc = signalCmdPtr + off;
+                newLoc = (u32)signalCmdPtr + off;
             else // OCBP
-                newLoc = HW_GE_OADR + (u32 *) off;
+                newLoc = HW_GE_OADR + off;
 
             // 3AA4
-            if (((int)newLoc & 0xF) != 0) {
+            if ((newLoc & 0xF) != 0) {
                 // 3AE8
                 _sceGeListError(signalCmd, SCE_GE_SIGNAL_ERROR_INVALID_ADDRESS);
             }
             // 3AB4
             int *uncachedCmdPtr = UUNCACHED(signalCmdPtr);
-            uncachedCmdPtr[0] = GE_MAKE_OP(SCE_GE_CMD_CBP, (int)newLoc);
-            uncachedCmdPtr[1] = GE_MAKE_OP(SCE_GE_CMD_CBW, (((int)newLoc >> 24) & 0xF) << 16);
+            uncachedCmdPtr[0] = GE_MAKE_OP(SCE_GE_CMD_CBP, newLoc);
+            uncachedCmdPtr[1] = GE_MAKE_OP(SCE_GE_CMD_CBW, ((newLoc >> 24) & 0xF) << 16);
             // 3A40
             pspSync();
             HW_GE_LISTADDR = (int)signalCmdPtr;
@@ -2218,7 +2249,7 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
             // If deci2p is not set, resume
             if (g_deci2p == NULL) {
                 HW_GE_EXEC |= 1;
-                return;
+                break;
             }
             int opt = 0;
             // Checked if it's a BREAK2 signal, ie break with count
@@ -2250,7 +2281,7 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
                 // If the count is not valid, resume
                 if (opt < 0) {
                     HW_GE_EXEC |= 1;
-                    return;
+                    break;
                 }
             }
             // 3B28
@@ -2266,15 +2297,18 @@ _sceGeListInterrupt(int arg0 __attribute__ ((unused)), int arg1
                 g_deci2p->ops[SCE_DECI2OP_GE_BREAK](opt);
                 opt = 0;
             } while (g_GeDeciBreak.inBreakState);
-            break;
+            return;
         }
 
     default:
-        Kprintf("_sceGeListInterrupt(): bad signal command (MADR=0x%08X)\n");   // 0x6478
-        break;
+        Kprintf("_sceGeListInterrupt(): bad signal command (MADR=0x%08X)\n", cmdList);   // 0x6478
+        return;
     }
+    // 36D8
+    pspSync();
 }
 
+/* Subroutine sceGeListDeQueue - Address 0x00003C1C */
 int sceGeListDeQueue(int dlId)
 {
     int ret;
@@ -2343,6 +2377,7 @@ int sceGeListDeQueue(int dlId)
     return ret;
 }
 
+/* Subroutine sceGeListSync - Address 0x00003DA0 */
 SceGeListState sceGeListSync(int dlId, int mode)
 {
     int ret;
@@ -2415,6 +2450,7 @@ SceGeListState sceGeListSync(int dlId, int mode)
 /**
  * Wait for drawing to end
  */
+/* Subroutine sceGeDrawSync - Address 0x00003EF0 */
 SceGeListState sceGeDrawSync(int syncType)
 {
     int ret;
@@ -2476,6 +2512,7 @@ SceGeListState sceGeDrawSync(int syncType)
     return ret;
 }
 
+/* Subroutine sceGeBreak - Address 0x0000401C */
 int sceGeBreak(u32 resetQueue, void *arg1)
 {
     int ret;
@@ -2604,6 +2641,7 @@ int sceGeBreak(u32 resetQueue, void *arg1)
     return ret;
 }
 
+/* Subroutine sceGeContinue - Address 0x00004378 */
 int sceGeContinue()
 {
     int oldK1 = pspShiftK1();
@@ -2682,6 +2720,7 @@ int sceGeContinue()
     return ret;
 }
 
+/* Subroutine sceGeSetCallback - Address 0x000045B0 */
 int sceGeSetCallback(SceGeCallbackData * cb)
 {
     int oldK1 = pspShiftK1();
@@ -2730,6 +2769,7 @@ int sceGeSetCallback(SceGeCallbackData * cb)
     return i;
 }
 
+/* Subroutine sceGePutBreakpoint - Address 0x000046F4 */
 int sceGePutBreakpoint(SceGeBreakpoint *bp, int size)
 {
     if (size > 8)
@@ -2773,6 +2813,7 @@ int sceGePutBreakpoint(SceGeBreakpoint *bp, int size)
     return 0;
 }
 
+/* Subroutine sceGeGetBreakpoint - Address 0x00004868 */
 int sceGeGetBreakpoint(SceGeBreakpoint *outPtr, int size, int *bpCount)
 {
     int oldIntr = sceKernelCpuSuspendIntr();
@@ -2809,6 +2850,7 @@ int sceGeGetBreakpoint(SceGeBreakpoint *outPtr, int size, int *bpCount)
     return count;
 }
 
+/* Subroutine sceGeGetListIdList - Address 0x00004960 */
 int sceGeGetListIdList(int *outPtr, int size, int *totalCountPtr)
 {
     int oldIntr = sceKernelCpuSuspendIntr();
@@ -2843,11 +2885,14 @@ int sceGeGetListIdList(int *outPtr, int size, int *totalCountPtr)
     return storedCount;
 }
 
+/* Subroutine sceGeGetList - Address 0x00004A48 */
 int sceGeGetList(int dlId, SceGeDisplayList * outDl, int *outFlag)
 {
     int oldIntr = sceKernelCpuSuspendIntr();
+    int oldK1 = pspShiftK1();
     if (!pspK1PtrOk(outDl) || !pspK1PtrOk(outFlag)) {
         // 4A8C
+        pspSetK1(oldK1);
         sceKernelCpuResumeIntr(oldIntr);
         return SCE_ERROR_PRIV_REQUIRED;
     }
@@ -2855,6 +2900,7 @@ int sceGeGetList(int dlId, SceGeDisplayList * outDl, int *outFlag)
     SceGeDisplayList *dl = (SceGeDisplayList *) (dlId ^ g_dlMask);
     if (dl < g_displayLists || dl >= &g_displayLists[MAX_COUNT_DL]) {
         // 4B40
+        pspSetK1(oldK1);
         sceKernelCpuResumeIntr(oldIntr);
         return SCE_ERROR_INVALID_ID;
     }
@@ -2866,10 +2912,12 @@ int sceGeGetList(int dlId, SceGeDisplayList * outDl, int *outFlag)
     if (outFlag != NULL)
         *outFlag = (dl->state << 2) | dl->signal;
     // 4B30
+    pspSetK1(oldK1);
     sceKernelCpuResumeIntr(oldIntr);
     return 0;
 }
 
+/* Subroutine sceGeGetStack - Address 0x00004B54 */
 int sceGeGetStack(int stackId, SceGeStack *stack)
 {
     SceGeDisplayList *dl = g_AwQueue.active_first;
@@ -2913,6 +2961,7 @@ int sceGeGetStack(int stackId, SceGeStack *stack)
  *
  * @return < 0 on error.
  */
+/* Subroutine sceGeDebugBreak - Address 0x00004C58 */
 int sceGeDebugBreak()
 {
     int oldIntr = sceKernelCpuSuspendIntr();
@@ -2949,6 +2998,7 @@ int sceGeDebugBreak()
  *
  * @return < 0 on error.
  */
+/* Subroutine sceGeDebugContinue - Address 0x00004D08 */
 int sceGeDebugContinue(int byStep)
 {
     SceGeDisplayList *activeDl = g_AwQueue.active_first;
@@ -2960,7 +3010,7 @@ int sceGeDebugContinue(int byStep)
     if (!g_GeDeciBreak.inBreakState) {
         // 50B0
         sceKernelCpuResumeIntr(oldIntr);
-        return SCE_ERROR_BUSY;
+        return SCE_ERROR_ALREADY;
     }
     int wasEnabled = sceSysregAwRegABusClockEnable();
     // Display list is ENDing: cannot continue now
@@ -3034,10 +3084,10 @@ int sceGeDebugContinue(int byStep)
                 nextCmdPtr1 = (int *)off;
             } else if (signalOp == SCE_GE_SIGNAL_RJUMP || (signalOp == SCE_GE_SIGNAL_RCALL && byStep == 1)) { // 4F94
                 // 4FAC
-                nextCmdPtr1 = cmdPtr + off;
+                nextCmdPtr1 = (int *)((int)cmdPtr + off);
             } else if (signalOp == SCE_GE_SIGNAL_OJUMP || (signalOp == SCE_GE_SIGNAL_OCALL && byStep == 1)) { // 4FB4
                 // 4FCC
-                nextCmdPtr1 = (int *)HW_GE_OADR + off;
+                nextCmdPtr1 = (int *)(HW_GE_OADR + off);
             } else if (signalOp == SCE_GE_SIGNAL_RET && activeDl->stackOff != 0) { // 4FDC
                 nextCmdPtr1 = (int *)
                     activeDl->stack[activeDl->stackOff - 1].stack[1];
@@ -3100,6 +3150,7 @@ int sceGeDebugContinue(int byStep)
 }
 
 // Part of the patching stuff for Genso Suikoden I&II : set the callback in usersystemlib to call sceGeListUpdateStallAddr()
+/* Subroutine _sceGeQueueInitCallback - Address 0x000050C4 */
 int _sceGeQueueInitCallback()
 {
     SceKernelUsersystemLibWork *libWork = sceKernelGetUsersystemLibWork();
@@ -3119,6 +3170,7 @@ int _sceGeQueueInitCallback()
  *
  * @return 0.
  */
+/* Subroutine _sceGeQueueEnd - Address 0x00005128 */
 int _sceGeQueueEnd()
 {
     sceKernelDeleteEventFlag(g_AwQueue.drawingEvFlagId);
@@ -3132,6 +3184,7 @@ int _sceGeQueueEnd()
  *
  * @return 0 if no display list is active, -1 otherwise.
  */
+/* Subroutine _sceGeQueueStatus - Address 0x0000516C */
 int _sceGeQueueStatus(void)
 {
     if (g_AwQueue.active_first == NULL)
@@ -3142,20 +3195,24 @@ int _sceGeQueueStatus(void)
 /**
  * The display list error interrupt handler. Does not do anything on retail.
  */
+/* Subroutine _sceGeErrorInterrupt - Address 0x00005180 */
 void _sceGeErrorInterrupt(int arg0 __attribute__((unused)), int arg1 __attribute__((unused)), int arg2 __attribute__((unused)))
 {
 }
 
+/* Subroutine sceGeListEnQueue - Address 0x00005188 */
 int sceGeListEnQueue(void *list, void *stall, int cbid, SceGeListArgs * arg)
 {
     return _sceGeListEnQueue(list, stall, cbid, arg, 0);
 }
 
+/* Subroutine sceGeListEnQueueHead - Address 0x000051A4 */
 int sceGeListEnQueueHead(void *list, void *stall, int cbid, SceGeListArgs * arg)
 {
     return _sceGeListEnQueue(list, stall, cbid, arg, 1);
 }
 
+/* Subroutine sceGeUnsetCallback - Address 0x000051C0 */
 int sceGeUnsetCallback(int cbId)
 {
     int oldK1 = pspShiftK1();
@@ -3187,7 +3244,7 @@ void _sceGeListError(u32 cmd, int err)  // err: 0 = alignment problem, 1: overfl
     int op = (cmd >> 16) & 0xFF;
     int *curAddr = (int *)HW_GE_LISTADDR - 2;
     char *cmdStr;
-    switch (cmd)                // 0x6794 jump table
+    switch (op)                 // 0x6794 jump table
     {
     case SCE_GE_SIGNAL_JUMP:
         // 52D8
@@ -3274,6 +3331,7 @@ void _sceGeListError(u32 cmd, int err)  // err: 0 = alignment problem, 1: overfl
  *
  * @param list A pointer to the display list's command list.
  */
+/* Subroutine _sceGeWriteBp - Address 0x000053E4 */
 void _sceGeWriteBp(int *list)
 {
     if (g_deci2p == NULL)
@@ -3345,7 +3403,7 @@ void _sceGeWriteBp(int *list)
 /**
  * Clears breakpoints and restore display list code as it was before.
  */
-
+/* Subroutine _sceGeClearBp - Address 0x000055D4 */
 void _sceGeClearBp()
 {
     if (g_deci2p == NULL)
@@ -3388,13 +3446,16 @@ void _sceGeClearBp()
 }
 
 // Part of the patching stuff for Genso Suikoden I&II : call sceGeListUpdateStallAddr() regularly on some events on the last display list it wanted to update the stall address of
+/* Subroutine _sceGeListLazyFlush - Address 0x00005744 */
 void _sceGeListLazyFlush()
 {
     SceGeLazy *lazy = g_AwQueue.lazySyncData;
     if (lazy != NULL && lazy->dlId >= 0) {
-        lazy->max = 0;
-        sceGeListUpdateStallAddr(lazy->dlId, lazy->stall);
+        int dlId = lazy->dlId;
+        void *stall = lazy->stall;
         lazy->dlId = -1;
+        lazy->max = 0;
+        sceGeListUpdateStallAddr(dlId, stall);
     }
 }
 
@@ -3409,6 +3470,7 @@ void _sceGeListLazyFlush()
  *
  * @return The new display list ID, or <0 on error.
  */
+/* Subroutine _sceGeListEnQueue - Address 0x00005784 */
 int _sceGeListEnQueue(void *list, void *stall, int cbid, SceGeListArgs *arg, int head)
 {
     int oldK1 = pspShiftK1();
