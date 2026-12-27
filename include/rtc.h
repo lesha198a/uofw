@@ -34,10 +34,69 @@ enum pspRtcCheckValidErrors {
  */
 u32 sceRtcGetTickResolution(void);
 
-s32 sceRtc_7D1FBED3(u64 *tick);
-s32 sceRtc_C2DDBEB5(u64 *tick);
+/** Initialize the module data and register the handlers. */
+s32 sceRtcInit(void);
+s32 sceRtcEnd(void);
+s32 sceRtcSuspend(void);
+s32 sceRtcResume(void);
+
+/** Read the clocks and the alarm from the syscon again. */
+s32 sceRtcSynchronize(void);
+
+/** Mark all clocks as not set. */
+s32 sceRtcReset(void);
+
+/**
+ * Set the configuration of the user.
+ *
+ * @param arg0 Unknown.
+ * @param arg1 Unknown.
+ * @param arg2 Minutes to add to UTC for local time. The sum of arg2 and arg3 is used.
+ * @param arg3 Minutes to add to UTC for local time.
+ * @return 0.
+ */
+s32 sceRtcSetConf(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
+
+/**
+ * Set the clock.
+ *
+ * @param tick The current time.
+ * @return 0 on success, < 0 on error
+ */
+s32 sceRtcSetCurrentTick(const u64 *tick);
+
+/** Set the secure clock, which the user cannot change. */
+s32 sceRtcSetCurrentSecureTick(const u64 *tick);
+s32 sceRtcGetCurrentSecureTick(u64 *tick);
+
+/** Set the network clock. NULL or a tick of 0 clears it. */
+s32 sceRtc_508BA64B(const u64 *tick);
+s32 sceRtcGetCurrentNetworkTick(u64 *tick);
+
+/**
+ * Set the alarm.
+ *
+ * @param tick The time of the alarm. NULL or a tick of 0 clears it. A user can only choose a time in the next 24 hours.
+ * @return 0 on success, < 0 on error
+ */
+s32 sceRtcSetAlarmTick(const u64 *tick);
+s32 sceRtcGetAlarmTick(u64 *tick);
+
+/** @return 1 if the time of the alarm has come, otherwise 0. */
 s32 sceRtcIsAlarmed(void);
-s32 sceRtcRegisterCallback(SceUID id);
+
+/** Register the callback which is notified of the alarm. There can be only one. */
+s32 sceRtcRegisterCallback(SceUID cbId);
+s32 sceRtcUnregisterCallback(SceUID cbId);
+
+/** Get the time at which the clock of the syscon was started, for example after the battery was empty. */
+s32 sceRtcGetLastReincarnatedTime(u64 *tick);
+
+/** Get the time at which the clock was last set. */
+s32 sceRtcGetLastAdjustedTime(u64 *tick);
+
+/** Get the time since the clock of the syscon was started, in ticks. */
+u64 sceRtcGetAccumulativeTime(void);
 
 /**
  * Get current tick count
@@ -54,7 +113,7 @@ s32 sceRtcGetCurrentTick(u64 *tick);
  * @param tz - time zone to adjust to (minutes from UTC)
  * @return 0 on success, < 0 on error
  */
-s32 sceRtcGetCurrentClock(pspTime *time, int tz);
+s32 sceRtcGetCurrentClock(pspTime *time, s32 tz);
 
 /**
  * Get current local time into a pspTime struct
@@ -71,7 +130,7 @@ s32 sceRtcGetCurrentClockLocalTime(pspTime *time);
  * @param tickLocal - pointer to u64 to receive tick in local time
  * @return 0 on success, < 0 on error
  */
-void sceRtcConvertUtcToLocalTime(u64 *tickUTC, const u64 *tickLocal);
+s32 sceRtcConvertUtcToLocalTime(const u64 *tickUTC, u64 *tickLocal);
 
 /**
  * Convert a local time based tickcount into a UTC-based tick count
@@ -80,7 +139,7 @@ void sceRtcConvertUtcToLocalTime(u64 *tickUTC, const u64 *tickLocal);
  * @param tickUTC - pointer to u64 to receive tick in UTC based time
  * @return 0 on success, < 0 on error
  */
-void sceRtcConvertLocalTimeToUTC(const u64 *tickLocal, u64 *tickUTC);
+s32 sceRtcConvertLocalTimeToUTC(const u64 *tickLocal, u64 *tickUTC);
 
 /**
  * Check if a year is a leap year
@@ -88,7 +147,7 @@ void sceRtcConvertLocalTimeToUTC(const u64 *tickLocal, u64 *tickUTC);
  * @param year - year to check if is a leap year
  * @return 1 on leapyear, 0 if not
  */
-s32 sceRtcIsLeapYear(int year);
+s32 sceRtcIsLeapYear(s32 year);
 
 /**
  * Get number of days in a specific month
@@ -97,7 +156,7 @@ s32 sceRtcIsLeapYear(int year);
  * @param month - month to get number of days for
  * @return # of days in month, <0 on error (?)
  */
-s32 sceRtcGetDaysInMonth(int year, int month);
+s32 sceRtcGetDaysInMonth(s32 year, s32 month);
 
 /**
  * Get day of the week for a date
@@ -105,9 +164,9 @@ s32 sceRtcGetDaysInMonth(int year, int month);
  * @param year - year in which to check (accounts for leap year)
  * @param month - month that day is in
  * @param day - day to get day of week for
- * @return day of week with 0 representing Monday
+ * @return day of week with 0 representing Sunday
  */
-s32 sceRtcGetDayOfWeek(int year, int month, int day);
+s32 sceRtcGetDayOfWeek(s32 year, s32 month, s32 day);
 
 /**
  * Validate pspDate component ranges
@@ -152,17 +211,17 @@ s32 sceRtcCompareTick(const u64 *tick1, const u64 *tick2);
  * @param numTicks - number of ticks to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddTicks(u64 *destTick, const u64 *srcTick, u64 numTicks);
+s32 sceRtcTickAddTicks(u64 *destTick, const u64 *srcTick, s64 numTicks);
 
 /**
- * Add an amount of ms to a tick
+ * Add an amount of microseconds to a tick
  *
  * @param destTick - pointer to tick to hold result
  * @param srcTick - pointer to source tick
- * @param numMS - number of ms to add
+ * @param numMicroseconds - number of microseconds to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddMicroseconds(u64 *destTick, const u64 *srcTick, u64 numMS);
+s32 sceRtcTickAddMicroseconds(u64 *destTick, const u64 *srcTick, s64 numMicroseconds);
 
 /**
  * Add an amount of seconds to a tick
@@ -172,7 +231,7 @@ s32 sceRtcTickAddMicroseconds(u64 *destTick, const u64 *srcTick, u64 numMS);
  * @param numSecs - number of seconds to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddSeconds(u64 *destTick, const u64 *srcTick, u64 numSecs);
+s32 sceRtcTickAddSeconds(u64 *destTick, const u64 *srcTick, s64 numSecs);
 
 /**
  * Add an amount of minutes to a tick
@@ -182,7 +241,7 @@ s32 sceRtcTickAddSeconds(u64 *destTick, const u64 *srcTick, u64 numSecs);
  * @param numMins - number of minutes to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddMinutes(u64 *destTick, const u64 *srcTick, u64 numMins);
+s32 sceRtcTickAddMinutes(u64 *destTick, const u64 *srcTick, s64 numMins);
 
 /**
  * Add an amount of hours to a tick
@@ -192,7 +251,7 @@ s32 sceRtcTickAddMinutes(u64 *destTick, const u64 *srcTick, u64 numMins);
  * @param numHours - number of hours to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddHours(u64 *destTick, const u64 *srcTick, int numHours);
+s32 sceRtcTickAddHours(u64 *destTick, const u64 *srcTick, s32 numHours);
 
 /**
  * Add an amount of days to a tick
@@ -202,7 +261,7 @@ s32 sceRtcTickAddHours(u64 *destTick, const u64 *srcTick, int numHours);
  * @param numDays - number of days to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddDays(u64 *destTick, const u64 *srcTick, int numDays);
+s32 sceRtcTickAddDays(u64 *destTick, const u64 *srcTick, s32 numDays);
 
 /**
  * Add an amount of weeks to a tick
@@ -212,7 +271,7 @@ s32 sceRtcTickAddDays(u64 *destTick, const u64 *srcTick, int numDays);
  * @param numWeeks - number of weeks to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddWeeks(u64 *destTick, const u64 *srcTick, int numWeeks);
+s32 sceRtcTickAddWeeks(u64 *destTick, const u64 *srcTick, s32 numWeeks);
 
 
 /**
@@ -223,7 +282,7 @@ s32 sceRtcTickAddWeeks(u64 *destTick, const u64 *srcTick, int numWeeks);
  * @param numMonths - number of months to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddMonths(u64 *destTick, const u64 *srcTick, int numMonths);
+s32 sceRtcTickAddMonths(u64 *destTick, const u64 *srcTick, s32 numMonths);
 
 /**
  * Add an amount of years to a tick
@@ -233,21 +292,24 @@ s32 sceRtcTickAddMonths(u64 *destTick, const u64 *srcTick, int numMonths);
  * @param numYears - number of years to add
  * @return 0 on success, <0 on error
  */
-s32 sceRtcTickAddYears(u64 *destTick, const u64 *srcTick, int numYears);
+s32 sceRtcTickAddYears(u64 *destTick, const u64 *srcTick, s32 numYears);
 
-//s32 sceRtcSetTime_t(pspTime* date, const time_t time);
-//s32 sceRtcGetTime_t(const pspTime* date, time_t *time);
+/* The Get functions return an error, and store the nearest value, if the date cannot be represented. */
+s32 sceRtcSetTime_t(pspTime *date, u32 time);
+s32 sceRtcGetTime_t(const pspTime *date, u32 *time);
+s32 sceRtcSetTime64_t(pspTime *date, u64 time);
+s32 sceRtcGetTime64_t(const pspTime *date, u64 *time);
 s32 sceRtcSetDosTime(pspTime *date, u32 dosTime);
-s32 sceRtcGetDosTime(pspTime *date, u32 dosTime);
-s32 sceRtcSetWin32FileTime(pspTime *date, u64 *win32Time);
-s32 sceRtcGetWin32FileTime(pspTime *date, u64 *win32Time);
+s32 sceRtcGetDosTime(const pspTime *date, u32 *dosTime);
+s32 sceRtcSetWin32FileTime(pspTime *date, u64 win32Time);
+s32 sceRtcGetWin32FileTime(const pspTime *date, u64 *win32Time);
 
 s32 sceRtcParseDateTime(u64 *destTick, const char *dateString);
 
 /**
  * Format Tick-representation UTC time in RFC2822 format
  */
-s32 sceRtcFormatRFC2822(char *pszDateTime, const u64 *pUtc, int iTimeZoneMinutes);
+s32 sceRtcFormatRFC2822(char *pszDateTime, const u64 *pUtc, s32 iTimeZoneMinutes);
 
 /**
  * Format Tick-representation UTC time in RFC2822 format
@@ -257,7 +319,7 @@ s32 sceRtcFormatRFC2822LocalTime(char *pszDateTime, const u64 *pUtc);
 /**
  * Format Tick-representation UTC time in RFC3339(ISO8601) format
  */
-s32 sceRtcFormatRFC3339(char *pszDateTime, const u64 *pUtc, int iTimeZoneMinutes);
+s32 sceRtcFormatRFC3339(char *pszDateTime, const u64 *pUtc, s32 iTimeZoneMinutes);
 
 /**
  * Format Tick-representation UTC time in RFC3339(ISO8601) format
@@ -268,7 +330,5 @@ s32 sceRtcFormatRFC3339LocalTime(char *pszDateTime, const u64 *pUtc);
  * Parse time information represented in RFC3339 format
  */
 s32 sceRtcParseRFC3339(u64 *pUtc, const char *pszDateTime);
-
-void registerFunctions(void);
 
 #endif

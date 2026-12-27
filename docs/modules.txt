@@ -100,7 +100,7 @@ pspnet_resolver            kd/pspnet_resolver             11780
 pspnet_upnp                kd/pspnet_upnp                 43284
 pspnet_wispr               kd/pspnet_wispr                13520
 registry                   kd/registry                    30572
-rtc                        kd/rtc                         19760 partial
+rtc                        kd/rtc                         19760
 sc_sascore                 kd/sc_sascore                  13006
 semawm                     kd/semawm                      32222
 sircs                      kd/sircs                       11404
