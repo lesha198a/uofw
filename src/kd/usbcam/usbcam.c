@@ -5284,7 +5284,7 @@ int sceUsbCamReadMic(u8 *buf, SceSize size)
             ret = SCE_ERROR_USBCAM_NOT_ATTACHED;
             goto out;
         }
-        sceKernelClearEventFlag(g_micState.eventflag, 0xFBFF);
+        sceKernelClearEventFlag(g_micState.eventflag, ~0x400u);
     }
     intr = sceKernelCpuSuspendIntr();
     ret = validateMicRead(buf, size);
@@ -5327,7 +5327,7 @@ int sceUsbCamReadMicBlocking(u8 *buf, SceSize size)
             ret = SCE_ERROR_USBCAM_NOT_ATTACHED;
             goto out;
         }
-        sceKernelClearEventFlag(g_micState.eventflag, 0xFBFF);
+        sceKernelClearEventFlag(g_micState.eventflag, ~0x400u);
     }
     intr = sceKernelCpuSuspendIntr();
     ret = validateMicRead(buf, size);
@@ -5468,7 +5468,7 @@ s32 sceUsbCamSetMicGain(int gain)
     oldK1 = pspShiftK1();
     g_micState.aux = 1;
     ret = 0;
-    sceKernelClearEventFlag(g_micState.eventflag, 0xFBFF);
+    sceKernelClearEventFlag(g_micState.eventflag, ~0x400u);
 
     ret = SCE_ERROR_USBCAM_NOT_INIT;
     if (g_micState.started == 0)
