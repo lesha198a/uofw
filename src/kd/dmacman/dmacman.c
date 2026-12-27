@@ -194,18 +194,18 @@ s32 sceKernelDmaRegisterDdrFlush(s32 (*func)(s32))
 /* Subroutine sceKernelDmaSoftRequest - Address 0x00000328 */
 s32 sceKernelDmaSoftRequest(s32 dmac, s32 line, s32 burst, s32 last)
 {
-    u32 base = dmac != 0 ? DMAC1_BASE : DMAC0_BASE;
+    vu32 *regs = (vu32 *)(dmac == 0 ? DMAC0_BASE : DMAC1_BASE);
 
-    if (!last) {
-        if (burst)
-            HW(base + 0x20) = 1 << line;
+    if (last == 0) {
+        if (burst != 0)
+            regs[0x20 / 4] = 1 << line;
         else
-            HW(base + 0x24) = 1 << line;
+            regs[0x24 / 4] = 1 << line;
     } else {
-        if (burst)
-            HW(base + 0x28) = 1 << line;
+        if (burst != 0)
+            regs[0x28 / 4] = 1 << line;
         else
-            HW(base + 0x2C) = 1 << line;
+            regs[0x2C / 4] = 1 << line;
     }
     pspSync();
     return 0;
