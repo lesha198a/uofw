@@ -292,12 +292,10 @@ static s32 parseHttpStrncasecmp(const char *s1, const char *s2, u32 n)
 /* Subroutine sub_00000698 - Address 0x00000698 */
 static u32 parseHttpStrlen(const char *s)
 {
-    u32 len;
+    u32 len = 0;
 
     if (s == NULL)
         return 0;
-
-    len = 0;
     while (*s++ != '\0')
         len++;
     return len;
@@ -306,21 +304,16 @@ static u32 parseHttpStrlen(const char *s)
 /* Subroutine sub_000006CC - Address 0x000006CC */
 static s32 parseHttpStrncmp(const char *s1, const char *s2, s32 n)
 {
-    char c;
-
     if (s1 == NULL || s2 == NULL) {
         if (s1 == s2)
             return 0;
-        return (s1 != NULL) ? 1 : -1;
+        return (s1 == NULL) ? -1 : 1;
     }
-
-    while (--n >= 0) {
-        c = *s1;
-        if (c != *s2++)
-            return c - s2[-1];
-        s1++;
-        if (c == '\0')
+    n--;
+    while (n >= 0 && *s1 == *s2++) {
+        if (*s1++ == '\0')
             return 0;
+        n--;
     }
-    return 0;
+    return (n < 0) ? 0 : *s1 - *(s2 - 1);
 }
