@@ -150,23 +150,23 @@ int sceKernelReleaseExceptionHandler(int exno, void (*func)())
         dbg_printf("(ERROR)\n");
         return 0x80020032;
     }
-    SceExceptionHandler *lastEx = ExcepManCB.hdlr2[exno];
-    SceExceptionHandler *ex = lastEx->next;
+    SceExceptionHandler **lastEx = &ExcepManCB.hdlr2[exno];
+    SceExceptionHandler *ex = *lastEx;
     // 07A0
     while (ex != NULL)
     {
         if ((void*)((int)ex->cb & 0xFFFFFFFC) == func)
         {  
             // 07E8
-            *(int*)(ex->cb) = 0;
-            lastEx->next = ex->next;
+            *(int*)((int)ex->cb & 0xFFFFFFFC) = 0;
+            *lastEx = ex->next;
             FreeExcepCB(ex);
             build_exectbl();
             resumeIntr(oldIntr);
             dbg_printf("(end)\n");
             return 0;
         }
-        lastEx = ex;
+        lastEx = &ex->next;
         ex = ex->next;
     }
     // 07C0
@@ -179,28 +179,26 @@ int sceKernelReleaseDefaultExceptionHandler(void (*func)())
 {
     dbg_printf("exec %s\n", __FUNCTION__);
     int oldIntr = suspendIntr();
-    void (*actualFunc)() = func + 8;
     SceExceptionHandler *releaseEx = (SceExceptionHandler*)func;
-    SceExceptionHandler *ex = (SceExceptionHandler*)func;
+    /* The list links the code of the handlers, which is 8 bytes after their header. */
+    void *code = (void*)func + 8;
     if (func != sub_016C)
     {
-        SceExceptionHandler *next = ExcepManCB.defaultHdlr->next;
+        SceExceptionHandler **lastEx = &ExcepManCB.defaultHdlr;
         // 085C
-        while (next != NULL)
+        while (*lastEx != NULL)
         {
-            void (*nextFunc) = ex->next;
-            if (nextFunc == actualFunc)
+            if ((void*)*lastEx == code)
             {
                 // 0898
-                ex->next = releaseEx->next;
-                releaseEx->next = 0;
+                *lastEx = releaseEx->next;
+                releaseEx->next = NULL;
                 build_exectbl();
                 resumeIntr(oldIntr);
                 dbg_printf("(end)\n");
                 return 0;
             }
-            ex = nextFunc - 8;
-            next = ex->next;
+            lastEx = (void*)*lastEx - 8;
         }
     }
     // 0874
