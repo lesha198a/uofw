@@ -1956,7 +1956,7 @@ _sceGeFinishInterrupt(int arg0 __attribute__ ((unused)), int arg1
     // 31C8
     // Run the end event flag for the stopped DL
     if (curRunningDl != NULL) {
-        u32 idx = (curRunningDl - g_displayLists) / sizeof(SceGeDisplayList);
+        u32 idx = curRunningDl - g_displayLists;
         sceKernelSetEventFlag(g_AwQueue.listEvFlagIds[idx / 32], 1 << (idx % 32));
     }
 }
@@ -2324,7 +2324,7 @@ int sceGeListDeQueue(int dlId)
         g_AwQueue.free_last = dl;
 
         // Set the event flag corresponding to the display list
-        u32 idx = (dl - g_displayLists) / sizeof(SceGeDisplayList);
+        u32 idx = dl - g_displayLists;
         sceKernelSetEventFlag(g_AwQueue.listEvFlagIds[idx / 32], 1 << (idx % 32));
 
         if (g_GeLogHandler != NULL) {
@@ -2344,7 +2344,7 @@ SceGeListState sceGeListSync(int dlId, int mode)
 {
     int ret;
     SceGeDisplayList *dl = (SceGeDisplayList *) (dlId ^ g_dlMask);
-    u32 idx = (dl - g_displayLists) / sizeof(SceGeDisplayList);
+    u32 idx = dl - g_displayLists;
 
     int oldK1 = pspShiftK1();
     // Check if the display list ID is valid
@@ -3613,7 +3613,7 @@ int _sceGeListEnQueue(void *list, void *stall, int cbid, SceGeListArgs *arg, int
 
     // 5A28
     // Clear the event flag for this DL.
-    u32 idx = (newDl - g_displayLists) / sizeof(SceGeDisplayList);
+    u32 idx = newDl - g_displayLists;
     sceKernelClearEventFlag(g_AwQueue.listEvFlagIds[idx / 32], ~(1 << (idx % 32)));
 
     sceKernelCpuResumeIntr(oldIntr);
