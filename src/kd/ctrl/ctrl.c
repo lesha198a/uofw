@@ -1412,7 +1412,7 @@ static s32 _sceCtrlSysconCmdIntr1(SceSysconPacket *sysPacket, void *argp)
 
 	(void)argp;
 
-    curButtons = 0;
+    curButtons = g_ctrl.rawButtons;
     g_ctrl.sysconStatus.busy.intr1 = SCE_FALSE;
     
     if (g_ctrl.sysconTransfersLeft > 0)
@@ -1607,15 +1607,14 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
     u32 sysTimeLow;
     u32 buttons, curButtons, prevButtons, pressedButtons;
     u32 index;
-    u8 analogX, tmpAnalogX, tmpAnalogX2;
-    u8 analogY, tmpAnalogY, tmpAnalogY2;
+    u8 analogX, tmpAnalogX;
+    u8 analogY, tmpAnalogY;
     u8 aXCenterOffset, aXCenterOffset2;
     u8 aYCenterOffset, aYCenterOffset2;
     u8 minIdleReset;
 	s32(*transferInputFunc)(void *, SceCtrlData2 *);
     s32 status;
     s32 res;
-    u32 storeData;
     /* Contains the real pressed buttons (received via SYSCON) and the 
      * custom button settings. 
      */
@@ -1635,6 +1634,11 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
     u32 i, j;
     /* global pointer. */
     u32 gp;
+    /* Sum of the analog offsets of the external controllers. */
+    s32 extOffsetX = 0;
+    s32 extOffsetY = 0;
+    s32 mergedX, mergedY;
+    u32 rfButtons;
     u8 check = 0;
 
     sysTimeLow = sceKernelGetSystemTimeLow();
@@ -1780,7 +1784,7 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
              ctrlUserBufExt->buttons &= g_ctrl.maskSupportButtons;
              ctrlUserBufExt->buttons |= g_ctrl.maskApplyButtons;
 
-             if ((g_ctrl.unk768 >> i) == 1) {
+             if ((g_ctrl.unk768 >> i) & 1) {
                  buttons = ctrlKernelBufExt->buttons;
                  g_ctrl.emulationData[i + 1].uiButtonMake = 1;
                  kModeBtnEmulation = (buttons & 0xFFFFF0FF)
@@ -1794,53 +1798,35 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
                                          -(ctrlKernelBufExt->aX - CTRL_ANALOG_PAD_CENTER_VALUE));
                  aYCenterOffset = pspMax(ctrlKernelBufExt->aY - CTRL_ANALOG_PAD_CENTER_VALUE, 
                                          -(ctrlKernelBufExt->aY - CTRL_ANALOG_PAD_CENTER_VALUE));
-                 if (aXCenterOffset <= CTRL_ANALOG_PAD_CENTER_POS_ERROR_MARGIN && 
-                   aYCenterOffset > CTRL_ANALOG_PAD_CENTER_POS_ERROR_MARGIN) {
+                 if (aXCenterOffset > CTRL_ANALOG_PAD_CENTER_POS_ERROR_MARGIN
+                   || aYCenterOffset > CTRL_ANALOG_PAD_CENTER_POS_ERROR_MARGIN) {
                      check = 1;
-                     tmpAnalogY = analogY & 0xFF;
-                     tmpAnalogY -= CTRL_ANALOG_PAD_CENTER_VALUE;
-                     tmpAnalogX -= CTRL_ANALOG_PAD_CENTER_VALUE;
+                     extOffsetX += ctrlKernelBufExt->aX - CTRL_ANALOG_PAD_CENTER_VALUE;
+                     extOffsetY += ctrlKernelBufExt->aY - CTRL_ANALOG_PAD_CENTER_VALUE;
                  }
              }
          }
     }
-    if ((tmpAnalogX | tmpAnalogY) != 0) {            
-        tmpAnalogX2 = tmpAnalogX + analogX; 
-        storeData = 1;
-        if ((analogX - 65) < (CTRL_ANALOG_PAD_CENTER_VALUE - 1)) { 
-            analogX = CTRL_ANALOG_PAD_MAX_VALUE;
-            if ((analogY - 65) < (CTRL_ANALOG_PAD_CENTER_VALUE - 1)) {
-                analogX = CTRL_ANALOG_PAD_CENTER_VALUE;
-                analogY = CTRL_ANALOG_PAD_CENTER_VALUE;
-                tmpAnalogX2 = tmpAnalogX + analogX;
-            }
-            else {
-                storeData = 0; //simple check to not break the ASM code.
-            }
+    if (extOffsetX != 0 || extOffsetY != 0) {
+        /* Ignore the PSP's own analog pad if it is near its center. */
+        if ((u32)(analogX - 65) < (CTRL_ANALOG_PAD_CENTER_VALUE - 1)
+          && (u32)(analogY - 65) < (CTRL_ANALOG_PAD_CENTER_VALUE - 1)) {
+            analogX = CTRL_ANALOG_PAD_CENTER_VALUE;
+            analogY = CTRL_ANALOG_PAD_CENTER_VALUE;
         }
-        if (storeData)
-            analogX = CTRL_ANALOG_PAD_MAX_VALUE;
+        mergedX = pspMax(pspMin(extOffsetX + analogX, CTRL_ANALOG_PAD_MAX_VALUE), CTRL_ANALOG_PAD_MIN_VALUE);
+        mergedY = pspMax(pspMin(extOffsetY + analogY, CTRL_ANALOG_PAD_MAX_VALUE), CTRL_ANALOG_PAD_MIN_VALUE);
 
-        tmpAnalogY += analogY;
-        tmpAnalogX = pspMin(tmpAnalogX2, analogX);
-        if ((s8)tmpAnalogX2 < CTRL_ANALOG_PAD_MIN_VALUE)
-            tmpAnalogX = CTRL_ANALOG_PAD_MIN_VALUE;
-
-        analogY = CTRL_ANALOG_PAD_MAX_VALUE;
-        tmpAnalogY2 = pspMin(tmpAnalogY, analogY);
-        if ((s8)tmpAnalogY < CTRL_ANALOG_PAD_MIN_VALUE)
-            tmpAnalogY2 = CTRL_ANALOG_PAD_MIN_VALUE;
-
-        if (g_ctrl.samplingMode[USER_MODE] == SCE_CTRL_INPUT_DIGITAL_ANALOG) {
-            ctrlUserBuf->aX = tmpAnalogX;
-            ctrlUserBuf->aY = tmpAnalogY2;
+        if (g_ctrl.samplingMode[USER_MODE] != SCE_CTRL_INPUT_DIGITAL_ONLY) {
+            ctrlUserBuf->aX = mergedX;
+            ctrlUserBuf->aY = mergedY;
         }
-        if (g_ctrl.samplingMode[KERNEL_MODE] == SCE_CTRL_INPUT_DIGITAL_ANALOG) {
-            ctrlKernelBuf->aX = tmpAnalogX;
-            ctrlKernelBuf->aY = tmpAnalogY2;
+        if (g_ctrl.samplingMode[KERNEL_MODE] != SCE_CTRL_INPUT_DIGITAL_ONLY) {
+            ctrlKernelBuf->aX = mergedX;
+            ctrlKernelBuf->aY = mergedY;
         }
     }
-    
+
     /*
      * Update the controller module's kernel controller data buffers.
      */
@@ -1877,8 +1863,6 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
 
     pressedButtons = g_ctrl.kernelModeData.btnPress | updatedButtons;
     g_ctrl.prevModifiedButtons = updatedButtons;
-    
-    updatedButtons = rawButtons & g_ctrl.maskSupportButtons;
 
     g_ctrl.kernelModeData.btnPress = pressedButtons;
     g_ctrl.kernelModeData.btnRelease |= unpressedButtons;
@@ -1886,6 +1870,7 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
     g_ctrl.kernelModeData.btnBreak |= (changedButtons & unpressedButtons);
     g_ctrl.kernelModeData.readLatchCount++;
 
+    updatedButtons = rawButtons & g_ctrl.maskSupportButtons;
     if (updatedButtons & SCE_CTRL_HOLD)
         updatedButtons &= (SCE_CTRL_HOLD | SCE_CTRL_INTERCEPTED);
     
@@ -1905,7 +1890,7 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
          if (numBufUpdates > 0) {
              if (--numBufUpdates == 0) {
                  g_ctrl.emulationData[i].userButtons = 0;
-                 g_ctrl.emulationData[i].userButtons = 0;
+                 g_ctrl.emulationData[i].kernelButtons = 0;
              }
              g_ctrl.emulationData[i].uiButtonMake = numBufUpdates;
          }
@@ -1937,11 +1922,13 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
 
     /* 
      * Here, we check for rapid fire events belonging to buttons waiting
-     * for their execution.
+     * for their execution.  The triggers are compared with the buttons
+     * before any rapid fire event was applied, from the last slot to the first.
      */
-    for (i = 0; i < CTRL_BUTTONS_RAPID_FIRE_SLOTS; i++) {
+    rfButtons = updatedButtons;
+    for (i = CTRL_BUTTONS_RAPID_FIRE_SLOTS; i-- > 0; ) {
          if (g_ctrl.rapidFire[i].uiMask != 0) {
-             pressedButtons = updatedButtons & g_ctrl.rapidFire[i].uiMask;
+             pressedButtons = rfButtons & g_ctrl.rapidFire[i].uiMask;
              if (pressedButtons == g_ctrl.rapidFire[i].uiTrigger) {
                  rfEventModeTimeLeft = RF_EVENT_GET_APPLY_TIME_LEFT(g_ctrl.rapidFire[i].eventData) - 1;               
                  rfEventMode = RF_EVENT_GET_MODE(g_ctrl.rapidFire[i].eventData);
@@ -1992,11 +1979,11 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
             updatedButtons &= ~SCE_CTRL_HOLD;
         }
     }
-    changedButtons = updatedButtons ^ g_ctrl.userButtons;
-    if (updatedButtons & SCE_CTRL_HOLD) {
+    if (updatedButtons & SCE_CTRL_HOLD)
         updatedButtons &= (SCE_CTRL_HOLD | SCE_CTRL_INTERCEPTED);
-        changedButtons = updatedButtons ^ g_ctrl.userButtons;
-    }
+
+    prevButtons = g_ctrl.userButtons;
+    changedButtons = updatedButtons ^ prevButtons;
     ctrlUserBuf->buttons = updatedButtons;
     g_ctrl.userButtons = updatedButtons;
     
@@ -2006,18 +1993,15 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
     if (g_ctrl.unk582 != 0) {
         updatedButtons &= SCE_CTRL_INTERCEPTED;
         g_ctrl.unk582--;
-        changedButtons = updatedButtons ^ g_ctrl.userButtons;
+        changedButtons = updatedButtons ^ prevButtons;
     }
     unpressedButtons = ~updatedButtons;
-    updatedButtons &= changedButtons;
-
-    pressedButtons = g_ctrl.userModeData.btnPress | updatedButtons;
 
     /* Update the user mode latch data. */
     g_ctrl.userModeData.btnRelease |= unpressedButtons;
-    g_ctrl.userModeData.btnBreak |= (unpressedButtons & changedButtons);
-    g_ctrl.userModeData.btnPress |= pressedButtons;
-    g_ctrl.userModeData.btnMake |= changedButtons;
+    g_ctrl.userModeData.btnBreak |= (changedButtons & unpressedButtons);
+    g_ctrl.userModeData.btnPress |= updatedButtons;
+    g_ctrl.userModeData.btnMake |= (changedButtons & updatedButtons);
     g_ctrl.userModeData.readLatchCount++;
 
     return SCE_ERROR_OK;
