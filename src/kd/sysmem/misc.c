@@ -24,12 +24,14 @@ u32 g_1453C;
 // 14540
 u32 gSysmemModel;
 
+/* Subroutine sub_A1E8 - Address 0x0000A1E8 */
 void sub_A1E8(void)
 {
     strncpy(g_140C8, "invalid", 8);
     g_140C8[8] = '\0';
 }
 
+/* Subroutine sceKernelGetNpEnv - Address 0x0000A224 */
 s32 sceKernelGetNpEnv(char *arg)
 {
     s32 oldK1 = pspShiftK1();
@@ -44,12 +46,14 @@ s32 sceKernelGetNpEnv(char *arg)
     return 0;
 }
 
+/* Subroutine SysMemForKernel_A03CB480 - Address 0x0000A298 */
 s32 SysMemForKernel_A03CB480(char *arg)
 {
     strncpy(g_140C8, arg, 8);
     return 0;
 }
 
+/* Subroutine SysMemForKernel_807179E7 - Address 0x00008F44 */
 s32 SysMemForKernel_807179E7(char *gameId, int arg1, char *arg2, char *arg3, int arg4, int arg5, char *arg6)
 {
     if (gameId == NULL) {
@@ -97,6 +101,7 @@ s32 SysMemForKernel_807179E7(char *gameId, int arg1, char *arg2, char *arg3, int
     return 0;
 }
 
+/* Subroutine sceKernelCopyGameInfo - Address 0x000090B4 */
 s32 sceKernelCopyGameInfo(SceGameInfo *info)
 {
     if (info == NULL)
@@ -172,7 +177,7 @@ s32 sceKernelCopyGameInfo(SceGameInfo *info)
     return 0;
 }
 
-// 92BC
+/* Subroutine CopyGameInfo - Address 0x000092BC */
 void CopyGameInfo(SceGameInfo *info)
 {
     if (info == NULL)
@@ -245,6 +250,7 @@ void CopyGameInfo(SceGameInfo *info)
     }
 }
 
+/* Subroutine InitGameInfo - Address 0x00009508 */
 void InitGameInfo(void)
 {
     SystemGameInfo.size = sizeof SystemGameInfo;
@@ -263,6 +269,7 @@ void InitGameInfo(void)
     SystemGameInfo.utility_location = 0;
 }
 
+/* Subroutine SysMemForKernel_F3BDB718 - Address 0x00009550 */
 s32 SysMemForKernel_F3BDB718(char *arg0)
 {
     if (arg0 == NULL) {
@@ -278,6 +285,7 @@ s32 SysMemForKernel_F3BDB718(char *arg0)
     return 0;
 }
 
+/* Subroutine sceKernelGetQTGP2 - Address 0x000095CC */
 s32 sceKernelGetQTGP2(char *qtgp2)
 {
     if ((SystemGameInfo.flags & 0x4) == 0)
@@ -286,6 +294,7 @@ s32 sceKernelGetQTGP2(char *qtgp2)
     return 0;
 }
 
+/* Subroutine sceKernelSetQTGP2 - Address 0x00009614 */
 s32 sceKernelSetQTGP2(char *qtgp2)
 {
     if (qtgp2 == NULL) {
@@ -300,6 +309,7 @@ s32 sceKernelSetQTGP2(char *qtgp2)
     return 0;
 }
 
+/* Subroutine sceKernelGetQTGP3 - Address 0x00009688 */
 s32 sceKernelGetQTGP3(char *qtgp3)
 {
     if ((SystemGameInfo.flags & 0x8) == 0)
@@ -308,6 +318,7 @@ s32 sceKernelGetQTGP3(char *qtgp3)
     return 0;
 }
 
+/* Subroutine sceKernelSetQTGP3 - Address 0x000096D0 */
 s32 sceKernelSetQTGP3(char *qtgp3)
 {
     if (qtgp3 == NULL) {
@@ -321,6 +332,7 @@ s32 sceKernelSetQTGP3(char *qtgp3)
     return 0;
 }
 
+/* Subroutine sceKernelGetAllowReplaceUmd - Address 0x00009744 */
 s32 sceKernelGetAllowReplaceUmd(u32 *allow)
 {
     if ((SystemGameInfo.flags & 0x10) == 0)
@@ -329,6 +341,7 @@ s32 sceKernelGetAllowReplaceUmd(u32 *allow)
     return 0;
 }
 
+/* Subroutine sceKernelSetAllowReplaceUmd - Address 0x00009774 */
 s32 sceKernelSetAllowReplaceUmd(u32 allow)
 {
     SystemGameInfo.allow_replace_umd = allow;
@@ -336,6 +349,7 @@ s32 sceKernelSetAllowReplaceUmd(u32 allow)
     return 0;
 }
 
+/* Subroutine sceKernelSetUmdCacheOn - Address 0x00009794 */
 s32 sceKernelSetUmdCacheOn(u32 umdCacheOn)
 {
     SystemGameInfo.umd_cache_on = umdCacheOn;
@@ -343,6 +357,7 @@ s32 sceKernelSetUmdCacheOn(u32 umdCacheOn)
     return 0;
 }
 
+/* Subroutine SysMemForKernel_40B744A4 - Address 0x000097B4 */
 s32 SysMemForKernel_40B744A4(u32 utility_location)
 {
     SystemGameInfo.utility_location = utility_location;
@@ -350,6 +365,7 @@ s32 SysMemForKernel_40B744A4(u32 utility_location)
     return 0;
 }
 
+/* Subroutine SysMemForKernel_BFE08689 - Address 0x000097D8 */
 s32 SysMemForKernel_BFE08689(char *vsh_bootfilename)
 {
     if (vsh_bootfilename == NULL)
@@ -361,6 +377,7 @@ s32 SysMemForKernel_BFE08689(char *vsh_bootfilename)
     return 0;
 }
 
+/* Subroutine SysMemForKernel_2A8B8B2D - Address 0x00009838 */
 s32 SysMemForKernel_2A8B8B2D(char *subscription_validity)
 {
     if (subscription_validity == NULL) {
@@ -373,11 +390,13 @@ s32 SysMemForKernel_2A8B8B2D(char *subscription_validity)
     return 0;
 }
 
+/* Subroutine sceKernelGetGameInfo - Address 0x000098A4 */
 SceGameInfo *sceKernelGetGameInfo(void)
 {
     return &SystemGameInfo;
 }
 
+/* Subroutine sceKernelGetCompiledSdkVersion - Address 0x000098B0 */
 u32 sceKernelGetCompiledSdkVersion(void)
 {
     if ((SystemGameInfo.flags & 0x1000) == 0)
@@ -385,6 +404,7 @@ u32 sceKernelGetCompiledSdkVersion(void)
     return SystemGameInfo.compiled_sdk_version;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion100 - Address 0x000098D4 */
 s32 sceKernelSetCompiledSdkVersion100(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -419,6 +439,7 @@ s32 sceKernelSetCompiledSdkVersion100(u32 ver)
     }
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion370 - Address 0x000099F4 */
 s32 sceKernelSetCompiledSdkVersion370(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -436,6 +457,7 @@ s32 sceKernelSetCompiledSdkVersion370(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion380_390 - Address 0x00009A8C */
 s32 sceKernelSetCompiledSdkVersion380_390(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -454,6 +476,7 @@ s32 sceKernelSetCompiledSdkVersion380_390(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion395 - Address 0x00009B3C */
 s32 sceKernelSetCompiledSdkVersion395(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -477,6 +500,7 @@ s32 sceKernelSetCompiledSdkVersion395(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion410_420 - Address 0x00009C10 */
 s32 sceKernelSetCompiledSdkVersion410_420(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -497,6 +521,7 @@ s32 sceKernelSetCompiledSdkVersion410_420(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion500_550 - Address 0x00009CB4 */
 s32 sceKernelSetCompiledSdkVersion500_550(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -516,6 +541,7 @@ s32 sceKernelSetCompiledSdkVersion500_550(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion570 - Address 0x00009D58 */
 s32 sceKernelSetCompiledSdkVersion570(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -532,6 +558,7 @@ s32 sceKernelSetCompiledSdkVersion570(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion600_620 - Address 0x00009DF0 */
 s32 sceKernelSetCompiledSdkVersion600_620(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -552,6 +579,7 @@ s32 sceKernelSetCompiledSdkVersion600_620(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion630_650 - Address 0x00009EA0 */
 s32 sceKernelSetCompiledSdkVersion630_650(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -572,6 +600,7 @@ s32 sceKernelSetCompiledSdkVersion630_650(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelSetCompiledSdkVersion660 - Address 0x00009F50 */
 s32 sceKernelSetCompiledSdkVersion660(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
@@ -588,6 +617,7 @@ s32 sceKernelSetCompiledSdkVersion660(u32 ver)
         ;
 }
 
+/* Subroutine sceKernelGetCompilerVersion - Address 0x00009FE8 */
 s32 sceKernelGetCompilerVersion(void)
 {
     if ((SystemGameInfo.flags & 0x2000) == 0)
@@ -595,12 +625,14 @@ s32 sceKernelGetCompilerVersion(void)
     return SystemGameInfo.compiler_version;
 }
 
+/* Subroutine sceKernelSetCompilerVersion - Address 0x0000A00C */
 s32 sceKernelSetCompilerVersion(s32 version)
 {
     SystemGameInfo.compiler_version = version;
     return 0;
 }
 
+/* Subroutine sceKernelGetDNAS - Address 0x0000A02C */
 s32 sceKernelGetDNAS(void)
 {
     if ((SystemGameInfo.flags & 0x10000) == 0)
@@ -608,17 +640,20 @@ s32 sceKernelGetDNAS(void)
     return SystemGameInfo.DNAS;
 }
 
+/* Subroutine sceKernelSetDNAS - Address 0x0000A054 */
 s32 sceKernelSetDNAS(s32 DNAS)
 {
     SystemGameInfo.DNAS = DNAS;
     return 0;
 }
 
+/* Subroutine sceKernelGetInitialRandomValue - Address 0x0000A078 */
 s32 sceKernelGetInitialRandomValue(void)
 {
     return gSysmemRandomValue;
 }
 
+/* Subroutine SysMemUserForUser_D8DE5C1E - Address 0x0000A084 */
 s32 SysMemUserForUser_D8DE5C1E(void)
 {
     if (g_1453C != 0)
@@ -626,22 +661,26 @@ s32 SysMemUserForUser_D8DE5C1E(void)
     return 0;
 }
 
+/* Subroutine SysMemForKernel_13EE28DA - Address 0x0000A09C */
 u32 SysMemForKernel_13EE28DA(u32 flag)
 {
     return (g_1453C &= flag);
 }
 
+/* Subroutine sceKernelGetModel - Address 0x0000A0B0 */
 u32 sceKernelGetModel(void)
 {
     return gSysmemModel;
 }
 
+/* Subroutine sceKernelSetRebootKernel - Address 0x0000A0BC */
 s32 sceKernelSetRebootKernel(s32 (*rebootKernel)(void*))
 {
     gRebootFunc = rebootKernel;
     return 0;
 }
 
+/* Subroutine sceKernelRebootKernel - Address 0x0000A0CC */
 s32 sceKernelRebootKernel(void *arg)
 {
     if (gRebootFunc == NULL)
@@ -649,6 +688,7 @@ s32 sceKernelRebootKernel(void *arg)
     return gRebootFunc(arg);
 }
 
+/* Subroutine sceKernelRegisterGetIdFunc - Address 0x0000A0FC */
 s32 sceKernelRegisterGetIdFunc(void *func)
 {
     if (gGetIdFunc != NULL)
@@ -657,6 +697,7 @@ s32 sceKernelRegisterGetIdFunc(void *func)
     return 0;
 }
 
+/* Subroutine sceKernelGetId - Address 0x0000A120 */
 s32 sceKernelGetId(const char *path, char *id)
 {
     if (gGetIdFunc == NULL || gGetIdFunc == (void*)-1)

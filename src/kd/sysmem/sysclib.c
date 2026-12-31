@@ -147,21 +147,25 @@ u8 _ctype_[] =
     CTYPE_CTRL
 };
 
+/* Subroutine bcmp - Address 0x0000D164 */
 int bcmp(void *s1, void *s2, int n)
 {
     return memcmp(s1, s2, n);
 }
 
+/* Subroutine bcopy - Address 0x0000D180 */
 void bcopy(void *src, void *dst, int n)
 {
     memmove(dst, src, n);
 }
 
+/* Subroutine bzero - Address 0x0000D1A4 */
 void bzero(void *s, int n)
 {
     memset(s, 0, n);
 }
 
+/* Subroutine toupper - Address 0x0000D1C4 */
 int toupper(int c)
 {
     if ((_ctype_[c + 1] & CTYPE_UPCASE_LETTER) == 0)
@@ -169,6 +173,7 @@ int toupper(int c)
     return (char)c - 32;
 }
 
+/* Subroutine tolower - Address 0x0000D1EC */
 int tolower(int c)
 {
     if ((_ctype_[c + 1] & CTYPE_DOWNCASE_LETTER) == 0)
@@ -176,11 +181,13 @@ int tolower(int c)
     return (char)c + 32;
 }
 
+/* Subroutine look_ctype_table - Address 0x0000D214 */
 int look_ctype_table(int c)
 {
     return _ctype_[c + 1];
 }
 
+/* Subroutine index - Address 0x0000D228 */
 char *index(char *s, int c)
 {
     char match = (char)c;
@@ -197,6 +204,7 @@ char *index(char *s, int c)
     return NULL;
 }
 
+/* Subroutine __udivmoddi4 - Address 0x0000D258 */
 u64 __udivmoddi4(u64 arg01, u64 arg23, u64 *v)
 {
     u64 or = arg01 | arg23;
@@ -253,6 +261,7 @@ u64 __udivmoddi4(u64 arg01, u64 arg23, u64 *v)
     return div1 / div2;
 }
 
+/* Subroutine __udivdi3 - Address 0x0000D488 */
 u64 __udivdi3(u64 arg01, u64 arg23)
 {
     int shift;
@@ -303,6 +312,7 @@ u64 __udivdi3(u64 arg01, u64 arg23)
     return result;
 }
 
+/* Subroutine __umoddi3 - Address 0x0000D670 */
 u64 __umoddi3(u64 arg01, u64 arg23)
 {
     u64 mod;
@@ -310,6 +320,7 @@ u64 __umoddi3(u64 arg01, u64 arg23)
     return mod;
 }
 
+/* Subroutine memchr - Address 0x0000D694 */
 void *memchr(const void *s, int c, int n)
 {
     if (s != NULL)
@@ -325,6 +336,7 @@ void *memchr(const void *s, int c, int n)
     return NULL;
 }
 
+/* Subroutine memcmp - Address 0x0000D6CC */
 int memcmp(const void *s1, const void *s2, int n)
 {
     // D6D8
@@ -343,6 +355,7 @@ int memcmp(const void *s1, const void *s2, int n)
     return 0;
 }
 
+/* Subroutine sceKernelMemcpy - Address 0x0000D714 */
 void *sceKernelMemcpy(void *dst, const void *src, u32 n)
 {
     const char *curSrc = (const char*)src;
@@ -460,6 +473,7 @@ void *sceKernelMemcpy(void *dst, const void *src, u32 n)
     return dst;
 }
 
+/* Subroutine memcpy - Address 0x0000D988 */
 void *memcpy(void *dst, const void *src, u32 n)
 {
     if (dst == NULL)
@@ -467,6 +481,7 @@ void *memcpy(void *dst, const void *src, u32 n)
     return sceKernelMemcpy(dst, src, n);
 }
 
+/* Subroutine memmove - Address 0x0000D998 */
 void *memmove(void *dst, const void *src, int n)
 {
     char *dst2 = dst;
@@ -489,6 +504,7 @@ void *memmove(void *dst, const void *src, int n)
     return dst;
 }
 
+/* Subroutine prnt - Address 0x0000DA0C */
 int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
 {
     if (fmt == NULL)
@@ -893,6 +909,7 @@ int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
     }
 }
 
+/* Subroutine rindex - Address 0x0000E208 */
 char *rindex(const char *s, char c)
 {
     const char *cur = s;
@@ -908,6 +925,7 @@ char *rindex(const char *s, char c)
     return 0;
 }
 
+/* Subroutine sprintf - Address 0x0000E250 */
 int sprintf(char *str, const char *format, ...)
 {
     va_list ap;
@@ -919,6 +937,7 @@ int sprintf(char *str, const char *format, ...)
     return ret;
 }
 
+/* Subroutine snprintf - Address 0x0000E29C */
 int snprintf(char *str, u32 size, const char *format, ...)
 {
     va_list ap;
@@ -954,6 +973,7 @@ void snprintf_char(int *ctx, int c)
     }
 }
 
+/* Subroutine strcat - Address 0x0000E35C */
 char *strcat(char *dst, const char *src)
 {
     if (dst == NULL || src == NULL)
@@ -966,6 +986,7 @@ char *strcat(char *dst, const char *src)
     return dst;
 }
 
+/* Subroutine strchr - Address 0x0000E3E4 */
 char *strchr(const char *s, char c)
 {
     if (s == NULL)
@@ -980,6 +1001,7 @@ char *strchr(const char *s, char c)
     return NULL;
 }
 
+/* Subroutine strcmp - Address 0x0000E414 */
 int strcmp(const char *s1, const char *s2)
 {
     if (s1 != NULL && s2 != NULL)
@@ -998,6 +1020,7 @@ int strcmp(const char *s1, const char *s2)
     return -1;
 }
 
+/* Subroutine strcpy - Address 0x0000E494 */
 char *strcpy(char *dest, const char *src)
 {
     char *curDest = dest;
@@ -1013,6 +1036,7 @@ char *strcpy(char *dest, const char *src)
     return dest;
 }
 
+/* Subroutine strtol - Address 0x0000E4CC */
 int strtol(const char *nptr, char **endptr, int base)
 {
     int sign = +1;
@@ -1092,6 +1116,7 @@ int strtol(const char *nptr, char **endptr, int base)
     }
 }
 
+/* Subroutine strtoul - Address 0x0000E6E8 */
 u32 strtoul(char *nptr, char **endptr, int base)
 {
     int num = 0;
@@ -1154,6 +1179,7 @@ u32 strtoul(char *nptr, char **endptr, int base)
     }
 }
 
+/* Subroutine strncmp - Address 0x0000E86C */
 int strncmp(const char *s1, const char *s2, int n)
 {
     if (s1 != NULL && s2 != NULL)
@@ -1177,6 +1203,7 @@ int strncmp(const char *s1, const char *s2, int n)
     return -1;
 }
 
+/* Subroutine strncpy - Address 0x0000E908 */
 char *strncpy(char *dest, const char *src, int n)
 {
     char *curDst = dest;
@@ -1201,6 +1228,7 @@ char *strncpy(char *dest, const char *src, int n)
     return dest;
 }
 
+/* Subroutine strnlen - Address 0x0000E984 */
 u32 strnlen(const char *s, u32 maxlen)
 {
     u32 len = 0;
@@ -1220,6 +1248,7 @@ u32 strnlen(const char *s, u32 maxlen)
     return len;
 }
 
+/* Subroutine strlen - Address 0x0000E9C8 */
 u32 strlen(const char *s)
 {
     int len = 0;
@@ -1231,6 +1260,7 @@ u32 strlen(const char *s)
     return len;
 }
 
+/* Subroutine strrchr - Address 0x0000E9FC */
 char *strrchr(char *s, int c)
 {
     char *curS = s;
@@ -1249,6 +1279,7 @@ char *strrchr(char *s, int c)
     return NULL;
 }
 
+/* Subroutine strpbrk - Address 0x0000EA44 */
 char *strpbrk(char *s, const char *accept)
 {
     // EA58
@@ -1264,6 +1295,7 @@ char *strpbrk(char *s, const char *accept)
     return NULL;
 }
 
+/* Subroutine strstr - Address 0x0000EA9C */
 char *strstr(char *haystack, const char *needle)
 {
     if (*needle == 0)

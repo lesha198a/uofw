@@ -8,6 +8,7 @@
 // 140D4
 u32 mem_extend_nest;
 
+/* Subroutine MemoryProtectInit - Address 0x0000A2C4 */
 void MemoryProtectInit(u32 size, u32 extSize)
 {
     if (sceKernelGetModel() == 0 && sceKernelDipsw(10) == 0 && sceKernelDipsw(12) == 0) // A4B8
@@ -72,6 +73,7 @@ void MemoryProtectInit(u32 size, u32 extSize)
     }
 }
 
+/* Subroutine sceKernelMemoryExtendSize - Address 0x0000A4EC */
 void sceKernelMemoryExtendSize(void)
 {
     if (sceKernelGetModel() != 0)
@@ -89,6 +91,7 @@ void sceKernelMemoryExtendSize(void)
     }
 }
 
+/* Subroutine sceKernelMemoryShrinkSize - Address 0x0000A564 */
 void sceKernelMemoryShrinkSize(void)
 {
     if (sceKernelGetModel() != 0)
@@ -111,6 +114,7 @@ void sceKernelMemoryShrinkSize(void)
     resumeIntr(oldIntr);
 }
 
+/* Subroutine sceKernelMemoryOpenSize - Address 0x0000A624 */
 u32 sceKernelMemoryOpenSize(void)
 {
     u32 oldState = HW(0xBC100040);
@@ -118,11 +122,13 @@ u32 sceKernelMemoryOpenSize(void)
     return (oldState & 3);
 }
 
+/* Subroutine sceKernelMemoryCloseSize - Address 0x0000A648 */
 void sceKernelMemoryCloseSize(u32 state)
 {
     HW(0xBC100040) = (HW(0xBC100040) & 0xFFFFFFFC) | (state & 3);
 }
 
+/* Subroutine sceKernelSetDdrMemoryProtection - Address 0x0000A668 */
 s32 sceKernelSetDdrMemoryProtection(u32 addr, u32 size, u32 set)
 {
     // A684

@@ -240,6 +240,7 @@ s32 AllocSysTable(u16 numEntries)
  * 
  * Returns the address of the freed table on success.
  */
+/* Subroutine FreeSysTable - Address 0x00003BB8 */
 SceSysCallEntryTable *FreeSysTable(u32 sysTableEntryAddr) 
 {
     SceSysCallEntryTable *curSysTableEntry = NULL;

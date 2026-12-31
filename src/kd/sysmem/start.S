@@ -195,6 +195,7 @@ loc_00000000:
     jr $t9
     move $v0, $zr
 
+/* Subroutine sub_00000304 - Address 0x00000304 */
 sub_00000304:
     sw $t0, 0($t8)
     sw $t1, 4($t8)
@@ -391,6 +392,7 @@ loc_0000032C:
     jr $ra
     move $v0, $a1
 
+/* Subroutine sub_00000604 - Address 0x00000604 */
 sub_00000604:
     lw $t0, 0($t8)
     lw $t1, 4($t8)
@@ -403,6 +405,7 @@ sub_00000604:
     jr $ra
     addiu $t8, $t8, 32
 
+/* Subroutine sceKernelSuspendSetjmp - Address 0x0000062C */
     .globl sceKernelSuspendSetjmp
 sceKernelSuspendSetjmp:
     lui $a0, %hi(g_suspendCtx)
@@ -410,6 +413,7 @@ sceKernelSuspendSetjmp:
     j loc_00000000
     nop
 
+/* Subroutine sceKernelResumeLongjmp - Address 0x0000063C */
     .globl sceKernelResumeLongjmp
 sceKernelResumeLongjmp:
     move $a1, $a0
@@ -430,6 +434,7 @@ sceKernelResumeLongjmp:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheWritebackAll - Address 0x00000670 */
     .globl sceKernelDcacheWritebackAll
 sceKernelDcacheWritebackAll:
     mfc0 $t8, $24
@@ -437,6 +442,7 @@ sceKernelDcacheWritebackAll:
     bnez $t8, loc_00000714
     move $at, $ra
 
+/* Subroutine sceKernelL1DcacheWritebackAll - Address 0x00000680 */
     .globl sceKernelL1DcacheWritebackAll
 sceKernelL1DcacheWritebackAll:
     mfic $v0, $0
@@ -501,6 +507,7 @@ loc_00000714:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheWritebackInvalidateAll - Address 0x00000744 */
     .globl sceKernelDcacheWritebackInvalidateAll
 sceKernelDcacheWritebackInvalidateAll:
     mfc0 $t8, $24
@@ -508,6 +515,7 @@ sceKernelDcacheWritebackInvalidateAll:
     bnez $t8, loc_00000784
     move $at, $ra
 
+/* Subroutine sceKernelL1DcacheWritebackInvalidateAll - Address 0x00000754 */
     .globl sceKernelL1DcacheWritebackInvalidateAll
 sceKernelL1DcacheWritebackInvalidateAll:
     mfc0 $t0, COP0_STATE_CONFIG
@@ -543,6 +551,7 @@ loc_00000784:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheInvalidateAll - Address 0x000007B4 */
     .globl sceKernelDcacheInvalidateAll
 sceKernelDcacheInvalidateAll:
     mfc0 $t8, $24
@@ -550,6 +559,7 @@ sceKernelDcacheInvalidateAll:
     bnez $t8, loc_00000804
     move $at, $ra
 
+/* Subroutine sceKernelL1DcacheInvalidateAll - Address 0x000007C4 */
     .globl sceKernelL1DcacheInvalidateAll
 sceKernelL1DcacheInvalidateAll:
     mfc0 $t0, COP0_STATE_CONFIG
@@ -589,6 +599,7 @@ loc_00000804:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheWritebackRange - Address 0x00000834 */
     .globl sceKernelDcacheWritebackRange
 sceKernelDcacheWritebackRange:
     mfc0 $t8, $24
@@ -596,6 +607,7 @@ sceKernelDcacheWritebackRange:
     bnez $t8, loc_000008F0
     move $at, $ra
 
+/* Subroutine sceKernelL1DcacheWritebackRange - Address 0x00000844 */
     .globl sceKernelL1DcacheWritebackRange
 sceKernelL1DcacheWritebackRange:
     srl $v0, $a1, 16
@@ -678,6 +690,7 @@ loc_000008F0:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheWritebackInvalidateRange - Address 0x00000930 */
     .globl sceKernelDcacheWritebackInvalidateRange
 sceKernelDcacheWritebackInvalidateRange:
     mfc0 $t8, $24
@@ -685,6 +698,7 @@ sceKernelDcacheWritebackInvalidateRange:
     bnez $t8, loc_000009EC
     move $at, $ra
 
+/* Subroutine sceKernelL1DcacheWritebackInvalidateRange - Address 0x00000940 */
     .globl sceKernelL1DcacheWritebackInvalidateRange
 sceKernelL1DcacheWritebackInvalidateRange:
     srl $v0, $a1, 16
@@ -767,6 +781,7 @@ loc_000009EC:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheInvalidateRange - Address 0x00000A2C */
     .globl sceKernelDcacheInvalidateRange
 sceKernelDcacheInvalidateRange:
     mfc0 $t8, $24
@@ -774,6 +789,7 @@ sceKernelDcacheInvalidateRange:
     bnez $t8, loc_00000ADC
     move $at, $ra
 
+/* Subroutine sceKernelL1DcacheInvalidateRange - Address 0x00000A3C */
     .globl sceKernelL1DcacheInvalidateRange
 sceKernelL1DcacheInvalidateRange:
     beqz $a1, loc_00000A68
@@ -848,6 +864,7 @@ loc_00000ADC:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcachePurgeRange - Address 0x00000B08 */
     .globl sceKernelDcachePurgeRange
 sceKernelDcachePurgeRange:
     mfc0 $t0, COP0_STATE_CONFIG
@@ -959,6 +976,7 @@ loc_00000C28:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheProbe - Address 0x00000C70 */
     .globl sceKernelDcacheProbe
 sceKernelDcacheProbe:
     mfc0 $t8, $24
@@ -966,6 +984,7 @@ sceKernelDcacheProbe:
     bnez $t8, loc_00000CD0
     move $at, $ra
 
+/* Subroutine sceKernelL1DcacheProbe - Address 0x00000C80 */
     .globl sceKernelL1DcacheProbe
 sceKernelL1DcacheProbe:
     mfic $v0, $0
@@ -1003,6 +1022,7 @@ loc_00000CD0:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheReadTagForUser - Address 0x00000CF8 */
     .globl sceKernelDcacheReadTagForUser
 sceKernelDcacheReadTagForUser:
     mfic $t0, $0
@@ -1020,6 +1040,7 @@ sceKernelDcacheReadTagForUser:
     jr $ra
     nop
 
+/* Subroutine sceKernelDcacheReadTag - Address 0x00000D30 */
     .globl sceKernelDcacheReadTag
 sceKernelDcacheReadTag:
     mfic $t0, $0
@@ -1045,6 +1066,7 @@ sceKernelDcacheReadTag:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelDcacheProbeRange - Address 0x00000D78 */
     .globl sceKernelDcacheProbeRange
 sceKernelDcacheProbeRange:
     mfc0 $t8, $24
@@ -1052,6 +1074,7 @@ sceKernelDcacheProbeRange:
     bnez $t8, loc_00000E50
     move $at, $ra
 
+/* Subroutine sceKernelL1DcacheProbeRange - Address 0x00000D88 */
     .globl sceKernelL1DcacheProbeRange
 sceKernelL1DcacheProbeRange:
     mfc0 $t0, COP0_STATE_CONFIG
@@ -1141,6 +1164,7 @@ loc_00000E50:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelIcacheInvalidateAll - Address 0x00000E98 */
     .globl sceKernelIcacheInvalidateAll
 sceKernelIcacheInvalidateAll:
     mfc0 $t8, $24
@@ -1148,6 +1172,7 @@ sceKernelIcacheInvalidateAll:
     bnez $t8, loc_00000EE8
     move $at, $ra
 
+/* Subroutine sceKernelL1IcacheInvalidateAll - Address 0x00000EA8 */
     .globl sceKernelL1IcacheInvalidateAll
 sceKernelL1IcacheInvalidateAll:
     mfc0 $t0, COP0_STATE_CONFIG
@@ -1187,6 +1212,7 @@ loc_00000EE8:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelIcacheInvalidateRange - Address 0x00000F18 */
     .globl sceKernelIcacheInvalidateRange
 sceKernelIcacheInvalidateRange:
     mfc0 $t8, $24
@@ -1194,6 +1220,7 @@ sceKernelIcacheInvalidateRange:
     bnez $t8, loc_00000FF8
     move $at, $ra
 
+/* Subroutine sceKernelL1IcacheInvalidateRange - Address 0x00000F28 */
     .globl sceKernelL1IcacheInvalidateRange
 sceKernelL1IcacheInvalidateRange:
     mfc0 $t0, COP0_STATE_CONFIG
@@ -1284,6 +1311,7 @@ loc_00000FF8:
     lui $t0, 0xA000
     or $ra, $t0, $ra
 
+/* Subroutine sceKernelIcacheProbe - Address 0x0000103C */
     .globl sceKernelIcacheProbe
 sceKernelIcacheProbe:
     mfc0 $t8, $24
@@ -1291,6 +1319,7 @@ sceKernelIcacheProbe:
     bnez $t8, loc_00001098
     move $at, $ra
 
+/* Subroutine sceKernelL1IcacheProbe - Address 0x0000104C */
     .globl sceKernelL1IcacheProbe
 sceKernelL1IcacheProbe:
     mfic $v0, $0
@@ -1327,6 +1356,7 @@ loc_00001098:
     lui $ra, %hi(sub_1120)
     addiu $ra, $ra, %lo(sub_1120)
 
+/* Subroutine sceKernelIcacheReadTagForUser - Address 0x000010C0 */
     .globl sceKernelIcacheReadTagForUser
 sceKernelIcacheReadTagForUser:
     mfic $t0, $0
@@ -1344,6 +1374,7 @@ sceKernelIcacheReadTagForUser:
     jr $ra
     nop
 
+/* Subroutine sceKernelIcacheReadTag - Address 0x000010F8 */
     .globl sceKernelIcacheReadTag
 sceKernelIcacheReadTag:
     mfic $t0, $0
@@ -1357,6 +1388,7 @@ sceKernelIcacheReadTag:
     jr $ra
     nop
 
+/* Subroutine sub_1120 - Address 0x00001120 */
 sub_1120:
     move $ra, $t9
     eret
@@ -1366,6 +1398,7 @@ sub_1120:
     lui $ra, %hi(sub_1594)
     addiu $ra, $ra, %lo(sub_1594)
 
+/* Subroutine sceKernelL2cacheWritebackAll - Address 0x00001134 */
     .globl sceKernelL2cacheWritebackAll
 sceKernelL2cacheWritebackAll:
     lui $t0, 0xA7F0
@@ -1417,6 +1450,7 @@ loc_000011A0:
     lui $ra, %hi(sub_1594)
     addiu $ra, $ra, %lo(sub_1594)
 
+/* Subroutine sceKernelL2cacheWritebackInvalidateAll - Address 0x000011D4 */
     .globl sceKernelL2cacheWritebackInvalidateAll
 sceKernelL2cacheWritebackInvalidateAll:
     lui $t0, 0xA7F0
@@ -1468,6 +1502,7 @@ loc_00001240:
     lui $ra, %hi(sub_1594)
     addiu $ra, $ra, %lo(sub_1594)
 
+/* Subroutine sceKernelL2cacheInvalidateAll - Address 0x00001274 */
     .globl sceKernelL2cacheInvalidateAll
 sceKernelL2cacheInvalidateAll:
     lui $t0, 0xA7F0
@@ -1498,6 +1533,7 @@ loc_0000129C:
     lui $ra, %hi(sub_1594)
     addiu $ra, $ra, %lo(sub_1594)
 
+/* Subroutine sceKernelL2cacheWritebackRange - Address 0x000012D0 */
     .globl sceKernelL2cacheWritebackRange
 sceKernelL2cacheWritebackRange:
     lui $v0, 0x2000
@@ -1510,6 +1546,7 @@ sceKernelL2cacheWritebackRange:
     lui $ra, %hi(sub_1594)
     addiu $ra, $ra, %lo(sub_1594)
 
+/* Subroutine sceKernelL2cacheWritebackInvalidateRange - Address 0x000012EC */
     .globl sceKernelL2cacheWritebackInvalidateRange
 sceKernelL2cacheWritebackInvalidateRange:
     lui $v0, 0x3000
@@ -1522,6 +1559,7 @@ sceKernelL2cacheWritebackInvalidateRange:
     lui $ra, %hi(sub_1594)
     addiu $ra, $ra, %lo(sub_1594)
 
+/* Subroutine sceKernelL2cacheInvalidateRange - Address 0x00001308 */
     .globl sceKernelL2cacheInvalidateRange
 sceKernelL2cacheInvalidateRange:
     or $t0, $a0, $a1
@@ -1636,6 +1674,7 @@ loc_00001458:
     lui $ra, %hi(sub_1594)
     addiu $ra, $ra, %lo(sub_1594)
 
+/* Subroutine sceKernelL2cacheProbe - Address 0x0000146C */
     .globl sceKernelL2cacheProbe
 sceKernelL2cacheProbe:
     li $t0, 19532
@@ -1682,6 +1721,7 @@ loc_000014E0:
     lui $ra, %hi(sub_1594)
     addiu $ra, $ra, %lo(sub_1594)
 
+/* Subroutine sceKernelL2cacheProbeRange - Address 0x000014F8 */
     .globl sceKernelL2cacheProbeRange
 sceKernelL2cacheProbeRange:
     li $t0, 19532
@@ -1728,16 +1768,19 @@ loc_0000158C:
     jr $ra
     nop
 
+/* Subroutine sub_1594 - Address 0x00001594 */
 sub_1594:
     move $ra, $t9
     eret
 
+/* Subroutine UtilsForKernel_A6B0A6B8 - Address 0x0000159C */
     .globl UtilsForKernel_A6B0A6B8 # return 1 if there's the additional cache?
 UtilsForKernel_A6B0A6B8:
     mfc0 $v0, $24
     jr $ra
     nop
 
+/* Subroutine UtilsForKernel_39FFB756 - Address 0x000015A8 */
     .globl UtilsForKernel_39FFB756 # copy a function doing cache stuff (DcacheWritebackInvalidateAll?) to 0xBFC00F00 and run it there
 UtilsForKernel_39FFB756:
     lui $t0, 0xBFC0
@@ -1759,6 +1802,7 @@ loc_000015BC:
     jr $t0
     nop
 
+/* Subroutine sub_15E8 - Address 0x000015E8 */
 sub_15E8:
     mfic $t6, $0
     mtic $zr, $0
@@ -1833,6 +1877,7 @@ loc_000016DC:
     jr $ra
     mtic $t6, $0
 
+/* Subroutine sceKernelDdrFlush - Address 0x000016E8 */
     .globl sceKernelDdrFlush # while (*0xBD000004 & (arg0 & 5) != 0) {} (not called anywhere)
 sceKernelDdrFlush:
     sync
@@ -1848,7 +1893,7 @@ loc_000016F8:
     jr $ra
     move $v0, $zr
 
-# 0x1710
+/* Subroutine md5BlockUpdate - Address 0x00001710 */
     .globl md5BlockUpdate
 md5BlockUpdate:
     move $at, $ra
@@ -1894,6 +1939,7 @@ loc_00001748:
     jr $t7
     nop
 
+/* Subroutine sub_17B0 - Address 0x000017B0 */
 sub_17B0:
     xor $v0, $t2, $t3
     and $v0, $t1, $v0
@@ -1944,7 +1990,7 @@ sub_17B0:
     jr $ra
     sw $t7, 12($a0)
 
-# 0x1870
+/* Subroutine sha1BlockUpdate - Address 0x00001870 */
     .globl sha1BlockUpdate
 sha1BlockUpdate:
     addiu $sp, $sp, -64
@@ -1978,6 +2024,7 @@ sha1BlockUpdate:
     addiu $sp, $sp, 64
     nop
 
+/* Subroutine sub_000018E8 - Address 0x000018E8 */
 sub_000018E8:
     move $t0, $s0
     move $t1, $s1
@@ -2078,7 +2125,7 @@ loc_00001A00:
     jr $ra
     addu $s4, $t4, $s4
 
-# 1A40
+/* Subroutine sha1Digest - Address 0x00001A40 */
     .globl sha1Digest
 sha1Digest:
     addiu $sp, $sp, -256
@@ -2288,7 +2335,7 @@ loc_00001C88:
     jr $ra
     addiu $sp, $sp, 256
 
-# 1CF0
+/* Subroutine mt19937UInt - Address 0x00001CF0 */
     .globl mt19937UInt
 mt19937UInt:
     lw $a1, 0($a0)
@@ -2348,6 +2395,7 @@ loc_00001DA0:
     nop
     nop
 
+/* Subroutine sceKernelGetGPI - Address 0x00001DC0 */
     .globl sceKernelGetGPI
 sceKernelGetGPI:
     lui $v0, %hi(g_GetGPI)
@@ -2361,6 +2409,7 @@ loc_00001DD8:
     jr $ra
     move $v0, $zr
 
+/* Subroutine sceKernelSetGPO - Address 0x00001DE0 */
     .globl sceKernelSetGPO
 sceKernelSetGPO:
     lui $v0, %hi(g_SetGPO)
@@ -2373,6 +2422,7 @@ sceKernelSetGPO:
     jr $v0
     and $a0, $a0, $v1
 
+/* Subroutine sceKernelGetGPO - Address 0x00001E04 */
     .globl sceKernelGetGPO
 sceKernelGetGPO:
     lui $v0, %hi(g_SetGPO)
@@ -2382,6 +2432,7 @@ sceKernelGetGPO:
     jr $v0
     move $a1, $zr
 
+/* Subroutine sceKernelSetGPIMask - Address 0x00001E1C */
     .globl sceKernelSetGPIMask
 sceKernelSetGPIMask:
     lui $t0, %hi(g_GPIMask)
@@ -2392,6 +2443,7 @@ sceKernelSetGPIMask:
     jr $ra
     sw $v0, %lo(g_GPIMask)($t0)
 
+/* Subroutine sceKernelSetGPOMask - Address 0x00001E38 */
     .globl sceKernelSetGPOMask
 sceKernelSetGPOMask:
     lui $t0, %hi(g_GPOMask)
@@ -2413,6 +2465,7 @@ sceKernelSetGPOMask:
     nop
     nop
 
+/* Subroutine sceKernelSetPTRIG - Address 0x00001E80 */
     .globl sceKernelSetPTRIG
 sceKernelSetPTRIG:
     lui $v0, %hi(g_SetPTRIG)
@@ -2427,6 +2480,7 @@ loc_00001E9C:
     jr $ra
     move $v0, $zr
 
+/* Subroutine sceKernelGetPTRIG - Address 0x00001EA4 */
     .globl sceKernelGetPTRIG
 sceKernelGetPTRIG:
     lui $v0, %hi(g_GetPTRIG)
@@ -2436,12 +2490,14 @@ sceKernelGetPTRIG:
     jr $v0
     nop
 
+/* Subroutine sceKernelSetPTRIGMask - Address 0x00001EBC */
     .globl sceKernelSetPTRIGMask
 sceKernelSetPTRIGMask:
     lui $v0, %hi(g_PTRIGMask)
     jr $ra
     sw $a0, %lo(g_PTRIGMask)($v0)
 
+/* Subroutine sceKernelPutUserLog - Address 0x00001EC8 */
     .globl sceKernelPutUserLog
 sceKernelPutUserLog:
     lui $v0, %hi(g_UserLog)
@@ -2455,12 +2511,14 @@ loc_00001EE0:
     jr $ra
     move $v0, $zr
 
+/* Subroutine sceKernelRegisterUserLogHandler - Address 0x00001EE8 */
     .globl sceKernelRegisterUserLogHandler
 sceKernelRegisterUserLogHandler:
     lui $v0, %hi(g_UserLog)
     jr $ra
     sw $a0, %lo(g_UserLog)($v0)
 
+/* Subroutine sceKernelDeflateDecompress - Address 0x00001EF4 */
     .globl sceKernelDeflateDecompress
 sceKernelDeflateDecompress:
     addiu $sp, $sp, -1344
@@ -2674,6 +2732,7 @@ loc_00002170:
     jr $ra
     subu $s4, $s4, $v0
 
+/* Subroutine sub_00002194 - Address 0x00002194 */
 sub_00002194:
     bltz $v0, loc_00002560
     subu $t9, $t9, $t2
@@ -2683,6 +2742,7 @@ sub_00002194:
     jr $ra
     subu $s4, $s4, $v0
 
+/* Subroutine sub_000021B0 - Address 0x000021B0 */
 sub_000021B0:
     sra $t2, $t2, 28
     beq $s4, $t2, loc_000021D0
@@ -2715,6 +2775,7 @@ loc_000021FC:
     jr $ra
     addiu $sp, $sp, 1344
 
+/* Subroutine sub_00002210 - Address 0x00002210 */
 sub_00002210:
     blez $t9, loc_00002268
     sllv $v0, $v0, $t5
@@ -2741,6 +2802,7 @@ loc_00002244:
     jr $ra
     lh $v0, 60($v0)
 
+/* Subroutine sub_00002258 - Address 0x00002258 */
 sub_00002258:
     srlv $v0, $t8, $t9
     subu $t9, $t9, $t4
@@ -2774,6 +2836,7 @@ loc_000022A0:
     j loc_0000228C
     ins $v0, $t8, 0, 1
 
+/* Subroutine sub_000022B4 - Address 0x000022B4 */
 sub_000022B4:
     sw $zr, 56($s4)
     sw $zr, 44($s4)
@@ -2922,6 +2985,7 @@ loc_00002460:
     jr $ra
     sh $at, 28($t1)
 
+/* Subroutine sub_00002474 - Address 0x00002474 */
 sub_00002474:
     sw $zr, 32($s4)
     move $t0, $zr
@@ -3012,6 +3076,7 @@ loc_00002578:
     j loc_000021FC
     ori $v0, $v0, 0x104
 
+/* Subroutine sceKernelLzrc4Decode - Address 0x00002584 */
     .globl sceKernelLzrc4Decode
 sceKernelLzrc4Decode:
     addiu $sp, $sp, -2832

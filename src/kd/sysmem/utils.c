@@ -8,6 +8,7 @@
 u32 sceKernelUtilsMt19937UInt(SceKernelUtilsMt19937Context *ctx);
 const void *sceKernelGzipGetCompressedData(const void *buf);
 
+/* Subroutine sceKernelDcacheInvalidateRangeForUser - Address 0x0000EB00 */
 int sceKernelDcacheInvalidateRangeForUser(const void *p, u32 size)
 {
     int ret;
@@ -20,6 +21,7 @@ int sceKernelDcacheInvalidateRangeForUser(const void *p, u32 size)
     return ret;
 }
 
+/* Subroutine sceKernelL1DcacheInvalidateRangeForUser - Address 0x0000EB58 */
 int sceKernelL1DcacheInvalidateRangeForUser(const void *p, u32 size)
 {
     int ret;
@@ -32,6 +34,7 @@ int sceKernelL1DcacheInvalidateRangeForUser(const void *p, u32 size)
     return ret;
 }
 
+/* Subroutine sceKernelDcachePurgeRangeForUser - Address 0x0000EBB0 */
 int sceKernelDcachePurgeRangeForUser(const void *p, u32 size)
 {
     int ret;
@@ -44,6 +47,7 @@ int sceKernelDcachePurgeRangeForUser(const void *p, u32 size)
     return ret;
 }
 
+/* Subroutine sceKernelIcacheInvalidateRangeForUser - Address 0x0000EC08 */
 int sceKernelIcacheInvalidateRangeForUser(const void *p, u32 size)
 {
     int ret;
@@ -56,6 +60,7 @@ int sceKernelIcacheInvalidateRangeForUser(const void *p, u32 size)
     return ret;
 }
 
+/* Subroutine sceKernelL1IcacheInvalidateRangeForUser - Address 0x0000EC60 */
 int sceKernelL1IcacheInvalidateRangeForUser(const void *p, u32 size)
 {
     int ret;
@@ -68,6 +73,7 @@ int sceKernelL1IcacheInvalidateRangeForUser(const void *p, u32 size)
     return ret;
 }
 
+/* Subroutine sceKernelUtilsMd5BlockUpdate - Address 0x0000ECB8 */
 int sceKernelUtilsMd5BlockUpdate(SceKernelUtilsMd5Context *ctx, u8 *data, u32 size)
 {
     int oldK1 = pspShiftK1();
@@ -123,6 +129,7 @@ int sceKernelUtilsMd5BlockUpdate(SceKernelUtilsMd5Context *ctx, u8 *data, u32 si
     return 0;
 }
 
+/* Subroutine sceKernelUtilsMd5BlockResult - Address 0x0000EE4C */
 int sceKernelUtilsMd5BlockResult(SceKernelUtilsMd5Context *ctx, u8 *digest)
 {
     u8 buf[64];
@@ -169,6 +176,7 @@ int sceKernelUtilsMd5BlockResult(SceKernelUtilsMd5Context *ctx, u8 *digest)
     return 0;
 }
 
+/* Subroutine sceKernelUtilsMd5Digest - Address 0x0000EFF4 */
 int sceKernelUtilsMd5Digest(u8 *data, u32 size, u8 *digest)
 {
     SceKernelUtilsMd5Context ctx;
@@ -197,6 +205,7 @@ int sceKernelUtilsMd5Digest(u8 *data, u32 size, u8 *digest)
     return 0;
 }
 
+/* Subroutine sceKernelUtilsMd5BlockInit - Address 0x0000F0D8 */
 int sceKernelUtilsMd5BlockInit(SceKernelUtilsMd5Context *ctx)
 {
     int oldK1 = pspShiftK1();
@@ -215,6 +224,7 @@ int sceKernelUtilsMd5BlockInit(SceKernelUtilsMd5Context *ctx)
     return 0;
 }
 
+/* Subroutine sceKernelUtilsSha1BlockUpdate - Address 0x0000F150 */
 int sceKernelUtilsSha1BlockUpdate(SceKernelUtilsSha1Context *ctx, u8 *data, u32 size)
 {
     int buf[16];
@@ -276,6 +286,7 @@ int sceKernelUtilsSha1BlockUpdate(SceKernelUtilsSha1Context *ctx, u8 *data, u32 
     return 0;
 }
 
+/* Subroutine sceKernelUtilsSha1BlockResult - Address 0x0000F300 */
 int sceKernelUtilsSha1BlockResult(SceKernelUtilsSha1Context *ctx, u8 *digest)
 {
     int buf[16];
@@ -326,6 +337,7 @@ int sceKernelUtilsSha1BlockResult(SceKernelUtilsSha1Context *ctx, u8 *digest)
     return 0;
 }
 
+/* Subroutine sceKernelUtilsSha1Digest - Address 0x0000F510 */
 int sceKernelUtilsSha1Digest(u8 *data, u32 size, u8 *digest)
 {
     int oldK1 = pspShiftK1();
@@ -340,6 +352,7 @@ int sceKernelUtilsSha1Digest(u8 *data, u32 size, u8 *digest)
     return 0;
 }
 
+/* Subroutine sceKernelUtilsSha1BlockInit - Address 0x0000F57C */
 int sceKernelUtilsSha1BlockInit(SceKernelUtilsSha1Context *ctx)
 {
     int oldK1 = pspShiftK1();
@@ -361,6 +374,7 @@ int sceKernelUtilsSha1BlockInit(SceKernelUtilsSha1Context *ctx)
     return 0;
 }
 
+/* Subroutine sceKernelUtilsMt19937Init - Address 0x0000F600 */
 int sceKernelUtilsMt19937Init(SceKernelUtilsMt19937Context *ctx, u32 seed)
 {
     int oldK1 = pspShiftK1();
@@ -383,6 +397,7 @@ int sceKernelUtilsMt19937Init(SceKernelUtilsMt19937Context *ctx, u32 seed)
     return 0;
 }
 
+/* Subroutine sceKernelUtilsMt19937UInt - Address 0x0000F6B8 */
 u32 sceKernelUtilsMt19937UInt(SceKernelUtilsMt19937Context *ctx)
 {
     int ret;
@@ -415,6 +430,7 @@ GettimeofdayHandler g_pFuncGettimeofday;
 // 1440C
 RtcTickHandler g_pFuncGetTick;
 
+/* Subroutine sceKernelRegisterRtcFunc - Address 0x0000F704 */
 int sceKernelRegisterRtcFunc(ClockHandler clock, TimeHandler time, GettimeofdayHandler gettimeofday, RtcTickHandler rtctick)
 {
     g_pFuncClock = clock;
@@ -424,6 +440,7 @@ int sceKernelRegisterRtcFunc(ClockHandler clock, TimeHandler time, GettimeofdayH
     return 0;
 }
 
+/* Subroutine sceKernelReleaseRtcFunc - Address 0x0000F72C */
 int sceKernelReleaseRtcFunc(void)
 {
     g_pFuncClock = NULL;
@@ -433,6 +450,7 @@ int sceKernelReleaseRtcFunc(void)
     return 0;
 }
 
+/* Subroutine sceKernelLibcClock - Address 0x0000F754 */
 clock_t sceKernelLibcClock(void)
 {
     if (g_pFuncClock == NULL)
@@ -443,6 +461,7 @@ clock_t sceKernelLibcClock(void)
     return ret;
 }
 
+/* Subroutine sceKernelLibcTime - Address 0x0000F794 */
 time_t sceKernelLibcTime(time_t *t)
 {
     time_t ret;
@@ -457,6 +476,7 @@ time_t sceKernelLibcTime(time_t *t)
     return ret;
 }
 
+/* Subroutine sceKernelLibcGettimeofday - Address 0x0000F7F0 */
 int sceKernelLibcGettimeofday(struct timeval *tp, struct timezone *tzp)
 {
     int ret;
@@ -471,6 +491,7 @@ int sceKernelLibcGettimeofday(struct timeval *tp, struct timezone *tzp)
     return ret;
 }
 
+/* Subroutine sceKernelRtcGetTick - Address 0x0000F850 */
 int sceKernelRtcGetTick(u64 *tick)
 {
     if (g_pFuncGetTick == NULL)
@@ -478,6 +499,7 @@ int sceKernelRtcGetTick(u64 *tick)
     return g_pFuncGetTick(tick);
 }
 
+/* Subroutine sceKernelGzipDecompress - Address 0x0000F880 */
 int sceKernelGzipDecompress(u8 *dest, u32 destSize, const void *src, u32 *crc32)
 {
     const void *buf = sceKernelGzipGetCompressedData(src);
@@ -502,6 +524,7 @@ int sceKernelGzipDecompress(u8 *dest, u32 destSize, const void *src, u32 *crc32)
     return ret;
 }
 
+/* Subroutine sceKernelGzipGetInfo - Address 0x0000F944 */
 int sceKernelGzipGetInfo(const void *buf, const void **extra, const char **name, const char **comment, u16 *crc16, const void **compressedData)
 {
     const char *curBuf = buf + 10;
@@ -567,6 +590,7 @@ int sceKernelGzipGetInfo(const void *buf, const void **extra, const char **name,
     return 0;
 }
 
+/* Subroutine sceKernelGzipGetCompressedData - Address 0x0000FAD0 */
 const void *sceKernelGzipGetCompressedData(const void *buf)
 {
     const void *data;
@@ -575,6 +599,7 @@ const void *sceKernelGzipGetCompressedData(const void *buf)
     return data;
 }
 
+/* Subroutine sceKernelGzipIsValid - Address 0x0000FB08 */
 int sceKernelGzipIsValid(const void *buf)
 {
     if (((u8*)buf)[0] == 0x1F && ((u8*)buf)[1] == 0x8B)
@@ -582,6 +607,7 @@ int sceKernelGzipIsValid(const void *buf)
     return 0;
 }
 
+/* Subroutine sceKernelGzipGetName - Address 0x0000FB3C */
 const char *sceKernelGzipGetName(const void *buf)
 {
     const char *name;
@@ -590,6 +616,7 @@ const char *sceKernelGzipGetName(const void *buf)
     return name;
 }
 
+/* Subroutine sceKernelGzipGetComment - Address 0x0000FB74 */
 const char *sceKernelGzipGetComment(const void *buf)
 {
     const char *comment;

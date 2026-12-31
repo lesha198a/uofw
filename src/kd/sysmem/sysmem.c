@@ -81,6 +81,7 @@ void SetMemoryPartitionTable(SysMemConfig *config, SceSysmemPartTable *table);
 s32 suspendSysmem(s32 unk __attribute__((unused)), void *param __attribute__((unused)));
 s32 resumeSysmem(s32 unk __attribute__((unused)), void *param __attribute__((unused)));
 
+/* Subroutine SysMemInit - Address 0x00010A90 */
 int SysMemInit(SceSize argSize __attribute__((unused)), const void *argBlock)
 {
     SysMemConfig *config = (SysMemConfig *)argBlock;
@@ -139,6 +140,7 @@ int SysMemInit(SceSize argSize __attribute__((unused)), const void *argBlock)
     return 0;
 }
 
+/* Subroutine SysMemInitMain - Address 0x00010D0C */
 int SysMemInitMain(SysMemConfig *config, SceSysmemMemoryPartition *mainPart, SceSysmemPartTable *table)
 {
     table->unk4 = config->unk12;
@@ -173,6 +175,7 @@ int SysMemInitMain(SysMemConfig *config, SceSysmemMemoryPartition *mainPart, Sce
     return 0;
 }
 
+/* Subroutine SysMemReInit - Address 0x00010E48 */
 int SysMemReInit(SceSysmemMemoryPartition *mainPart)
 {
     int oldIntr = suspendIntr();
@@ -209,6 +212,7 @@ int SysMemReInit(SceSysmemMemoryPartition *mainPart)
     return 0;
 }
 
+/* Subroutine SysMemPostInit - Address 0x00010F80 */
 int SysMemPostInit(SceSysmemMemoryPartition *mainPart, SceSysmemPartTable *partTable)
 {
     int oldIntr = suspendIntr();
@@ -327,6 +331,7 @@ int SysMemPostInit(SceSysmemMemoryPartition *mainPart, SceSysmemPartTable *partT
     return 0;
 }
 
+/* Subroutine sceKernelGetSysMemoryInfo - Address 0x00011460 */
 void sceKernelGetSysMemoryInfo(s32 mpid, u32 needsInit, SceSysMemoryInfo *info)
 {
     SceSysmemMemoryPartition *part = MpidToCB(mpid);
@@ -393,6 +398,7 @@ void sceKernelGetSysMemoryInfo(s32 mpid, u32 needsInit, SceSysMemoryInfo *info)
     resumeIntr(oldIntr);
 }
 
+/* Subroutine sceKernelGetSysmemIdList - Address 0x000115B0 */
 s32 sceKernelGetSysmemIdList(s32 id, s32 *uids, s32 maxCount, s32 *totalCount)
 {
     switch (id) {
@@ -445,11 +451,13 @@ s32 sceKernelGetSysmemIdList(s32 id, s32 *uids, s32 maxCount, s32 *totalCount)
     return storedIdCount;
 }
 
+/* Subroutine sceKernelSysMemRealMemorySize - Address 0x00011704 */
 s32 sceKernelSysMemRealMemorySize(void)
 {
     return g_MemInfo.realMemSize;
 }
 
+/* Subroutine sceKernelSysMemMemSize - Address 0x00011710 */
 s32 sceKernelSysMemMemSize(void)
 {
     if (MpidToCB(1)->firstCtlBlk == NULL)
@@ -457,6 +465,7 @@ s32 sceKernelSysMemMemSize(void)
     return g_MemInfo.memSize;
 }
 
+/* Subroutine sceKernelSysMemMaxFreeMemSize - Address 0x00011740 */
 s32 sceKernelSysMemMaxFreeMemSize(void)
 {
     u32 maxSize = 0;
@@ -479,6 +488,7 @@ s32 sceKernelSysMemMaxFreeMemSize(void)
     return maxSize;
 }
 
+/* Subroutine sceKernelSysMemTotalFreeMemSize - Address 0x000117CC */
 s32 sceKernelSysMemTotalFreeMemSize(void)
 {
     s32 totalSize = 0;
@@ -499,17 +509,20 @@ s32 sceKernelSysMemTotalFreeMemSize(void)
     return totalSize;
 }
 
+/* Subroutine sceKernelDeci2pRegisterOperations - Address 0x00011854 */
 int sceKernelDeci2pRegisterOperations(SceKernelDeci2Ops *ops)
 {
     g_pDeci2pOps = ops;
     return 0;
 }
 
+/* Subroutine sceKernelDeci2pReferOperations - Address 0x00011864 */
 SceKernelDeci2Ops *sceKernelDeci2pReferOperations(void)
 {
     return g_pDeci2pOps;
 }
 
+/* Subroutine sceKernelGetMEeDramSaveAddr - Address 0x00011870 */
 s32 sceKernelGetMEeDramSaveAddr(void)
 {
     if (gSysmemModel != 0) {
@@ -523,6 +536,7 @@ s32 sceKernelGetMEeDramSaveAddr(void)
         return g_MemInfo.vshell->addr;
 }
 
+/* Subroutine sceKernelGetAWeDramSaveAddr - Address 0x000118B8 */
 s32 sceKernelGetAWeDramSaveAddr(void)
 {
     if (gSysmemModel != 0) {
@@ -532,6 +546,7 @@ s32 sceKernelGetAWeDramSaveAddr(void)
         return g_MemInfo.vshell->addr + 0x200000;
 }
 
+/* Subroutine sceKernelGetMEeDramSaveSize - Address 0x000118EC */
 s32 sceKernelGetMEeDramSaveSize(void)
 {
     if (gSysmemModel != 0)
@@ -539,6 +554,7 @@ s32 sceKernelGetMEeDramSaveSize(void)
     return 0x200000;
 }
 
+/* Subroutine sceKernelGetAWeDramSaveSize - Address 0x00011904 */
 s32 sceKernelGetAWeDramSaveSize(void)
 {
     if (gSysmemModel != 0)
@@ -546,21 +562,25 @@ s32 sceKernelGetAWeDramSaveSize(void)
     return 0x200000;
 }
 
+/* Subroutine sceKernelDevkitVersion - Address 0x0001191C */
 s32 sceKernelDevkitVersion(void)
 {
     return 0x06060010;
 }
 
+/* Subroutine sceKernelGetSystemStatus - Address 0x00011928 */
 s32 sceKernelGetSystemStatus(void)
 {
     return SystemStatus;
 }
 
+/* Subroutine sceKernelSetSystemStatus - Address 0x00011934 */
 s32 sceKernelSetSystemStatus(s32 newStatus)
 {
     return (SystemStatus = newStatus);
 }
 
+/* Subroutine sceKernelSetUsersystemLibWork - Address 0x00011944 */
 s32 sceKernelSetUsersystemLibWork(s32 *cmdList, s32 (*sceGeListUpdateStallAddr_lazy)(s32, void*), SceGeLazy *lazy)
 {
     s32 oldK1 = pspShiftK1();
@@ -577,11 +597,13 @@ s32 sceKernelSetUsersystemLibWork(s32 *cmdList, s32 (*sceGeListUpdateStallAddr_l
     return 0;
 }
 
+/* Subroutine sceKernelGetUsersystemLibWork - Address 0x0001199C */
 SceKernelUsersystemLibWork *sceKernelGetUsersystemLibWork(void)
 {
     return &g_UsersystemLibWork;
 }
 
+/* Subroutine SetMemoryPartitionTable - Address 0x000119A8 */
 void SetMemoryPartitionTable(SysMemConfig *config, SceSysmemPartTable *table)
 {
     int type;
@@ -734,6 +756,7 @@ s32 resumeSysmem(s32 unk __attribute__((unused)), void *param __attribute__((unu
     return 0;
 }
 
+/* Subroutine wmemset - Address 0x00011DF0 */
 s32 *wmemset(s32 *src, s32 c, u32 n)
 {
     n = n & 0xFFFFFFFC;

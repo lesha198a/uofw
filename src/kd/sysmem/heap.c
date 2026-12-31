@@ -20,6 +20,7 @@ s32 _DeleteHeap(SceSysmemHeap *heap);
 // 145A4
 SceSysmemUidCB *g_HeapType;
 
+/* Subroutine sceKernelCreateHeap - Address 0x00002E88 */
 SceUID sceKernelCreateHeap(SceUID mpid, SceSize size, int flag, const char *name)
 {
     int oldIntr = suspendIntr();
@@ -63,6 +64,7 @@ SceUID sceKernelCreateHeap(SceUID mpid, SceSize size, int flag, const char *name
     return uid->uid;
 }
 
+/* Subroutine _AllocHeapMemory - Address 0x00003020 */
 void *_AllocHeapMemory(SceSysmemHeap *heap, u32 size, u32 align)
 {
     if (size > 0x20000000)
@@ -120,6 +122,7 @@ void *_AllocHeapMemory(SceSysmemHeap *heap, u32 size, u32 align)
     return hmalloc(heap, (SceSysmemLowheap*)(block + 1), size, align);
 }
 
+/* Subroutine _FreeHeapMemory - Address 0x00003224 */
 s32 _FreeHeapMemory(SceSysmemHeap *heap, void *addr)
 {
     SceSysmemHeapBlock *block = heap->firstBlock->next;
@@ -153,6 +156,7 @@ s32 _FreeHeapMemory(SceSysmemHeap *heap, void *addr)
     }
 }
 
+/* Subroutine sceKernelQueryHeapInfo - Address 0x0000332C */
 int sceKernelQueryHeapInfo(SceUID id, SceSysmemHeapInfo *info)
 {
     if (info->size < 64)
@@ -233,6 +237,7 @@ int sceKernelQueryHeapInfo(SceUID id, SceSysmemHeapInfo *info)
     return 0;
 }
 
+/* Subroutine sceKernelQueryLowheapInfo - Address 0x00003540 */
 s32 sceKernelQueryLowheapInfo(SceSysmemHeapBlock *block, SceSysmemLowheapInfo *info)
 {
     u32 maxInfoSize = info->size;
@@ -321,6 +326,7 @@ int _CreateHeap(void *partition, int size, int attr, SceSysmemHeapBlock **out)
     return 0;
 }
 
+/* Subroutine sceKernelDeleteHeap - Address 0x00003738 */
 int sceKernelDeleteHeap(SceUID id)
 {
     int oldIntr = suspendIntr();
@@ -329,6 +335,7 @@ int sceKernelDeleteHeap(SceUID id)
     return ret;
 }
 
+/* Subroutine sceKernelAllocHeapMemoryWithOption - Address 0x00003780 */
 void *sceKernelAllocHeapMemoryWithOption(SceUID id, int size, SceSysmemHeapAllocOption *opt)
 {
     int oldIntr = suspendIntr();
@@ -344,6 +351,7 @@ void *sceKernelAllocHeapMemoryWithOption(SceUID id, int size, SceSysmemHeapAlloc
     return ret;
 }
 
+/* Subroutine sceKernelAllocHeapMemory - Address 0x0000383C */
 void *sceKernelAllocHeapMemory(SceUID id, int size)
 {
     int oldIntr = suspendIntr();
@@ -358,6 +366,7 @@ void *sceKernelAllocHeapMemory(SceUID id, int size)
     return ret;
 }
 
+/* Subroutine sceKernelFreeHeapMemory - Address 0x000038DC */
 s32 sceKernelFreeHeapMemory(SceUID id, void *addr)
 {
     s32 oldIntr = suspendIntr();
@@ -370,6 +379,7 @@ s32 sceKernelFreeHeapMemory(SceUID id, void *addr)
     return ret;
 }
 
+/* Subroutine sceKernelHeapTotalFreeSize - Address 0x00003970 */
 s32 sceKernelHeapTotalFreeSize(SceUID id)
 {
     s32 oldIntr = suspendIntr();

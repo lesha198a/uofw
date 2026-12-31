@@ -6,6 +6,7 @@
 // 140F0
 SceSysEventHandler *g_pHandlers;
 
+/* Subroutine sceKernelUnregisterSysEventHandler - Address 0x0000C818 */
 s32 sceKernelUnregisterSysEventHandler(SceSysEventHandler *handler)
 {
     int oldIntr = suspendIntr();
@@ -41,6 +42,7 @@ s32 sceKernelUnregisterSysEventHandler(SceSysEventHandler *handler)
     return 0;
 }
 
+/* Subroutine sceKernelSysEventDispatch - Address 0x0000C8BC */
 s32 sceKernelSysEventDispatch(s32 ev_type_mask, s32 ev_id, char* ev_name, void* param, s32* result, s32 break_nonzero, SceSysEventHandler **break_handler)
 {
     int oldGp = pspGetGp();
@@ -77,12 +79,14 @@ s32 sceKernelSysEventDispatch(s32 ev_type_mask, s32 ev_id, char* ev_name, void* 
     return ret;
 }
 
+/* Subroutine sceKernelSysEventInit - Address 0x0000C9EC */
 s32 sceKernelSysEventInit(void)
 {
     g_pHandlers = NULL;
     return 0;
 }
 
+/* Subroutine sceKernelIsRegisterSysEventHandler - Address 0x0000C9FC */
 s32 sceKernelIsRegisterSysEventHandler(SceSysEventHandler* handler)
 {
     int oldIntr = suspendIntr();
@@ -99,6 +103,7 @@ s32 sceKernelIsRegisterSysEventHandler(SceSysEventHandler* handler)
     return (cur != NULL);
 }
 
+/* Subroutine sceKernelRegisterSysEventHandler - Address 0x0000CA58 */
 s32 sceKernelRegisterSysEventHandler(SceSysEventHandler* handler)
 {
     int oldIntr1 = suspendIntr();
@@ -127,6 +132,7 @@ s32 sceKernelRegisterSysEventHandler(SceSysEventHandler* handler)
     return SCE_ERROR_KERNEL_HANDLER_ALREADY_EXISTS;
 }
 
+/* Subroutine sceKernelReferSysEventHandler - Address 0x0000CB04 */
 SceSysEventHandler *sceKernelReferSysEventHandler(void)
 {
     return g_pHandlers;

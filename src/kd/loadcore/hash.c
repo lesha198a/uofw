@@ -16,6 +16,7 @@
  * 
  * Returns the index in the hash table where the array can be found
  */
+/* Subroutine getCyclicPolynomialHash - Address 0x000075C8 */
 __inline__ u32 getCyclicPolynomialHash(const char *str, u32 radix, u32 hashTableSize)
 {
     u32 len;

@@ -41,6 +41,7 @@ int (*debug_read_handler)(SceUID fd, void *data, SceSize size);
 int DipswSet(int reg, int val);
 void SetIsDvdMode(void);
 
+/* Subroutine DipswInit - Address 0x0000FBAC */
 int DipswInit(u32 lo, u32 hi, u32 cpTime)
 {
     gDipLo = lo;
@@ -49,6 +50,7 @@ int DipswInit(u32 lo, u32 hi, u32 cpTime)
     return 0;
 }
 
+/* Subroutine sceKernelDipsw - Address 0x0000FBCC */
 int sceKernelDipsw(u32 reg)
 {
     if (reg >= 64)
@@ -60,36 +62,43 @@ int sceKernelDipsw(u32 reg)
     return (gDipLo >> reg) & 1;
 }
 
+/* Subroutine sceKernelDipswAll - Address 0x0000FC10 */
 u32 sceKernelDipswAll()
 {
     return gDipLo;
 }
 
+/* Subroutine sceKernelDipswLow32 - Address 0x0000FC1C */
 u32 sceKernelDipswLow32()
 {
     return gDipLo;
 }
 
+/* Subroutine sceKernelDipswHigh32 - Address 0x0000FC28 */
 u32 sceKernelDipswHigh32()
 {
     return gDipHi;
 }
 
+/* Subroutine sceKernelDipswSet - Address 0x0000FC34 */
 int sceKernelDipswSet(u32 reg)
 {
     return DipswSet(reg, 1);
 }
 
+/* Subroutine sceKernelDipswClear - Address 0x0000FC50 */
 int sceKernelDipswClear(u32 reg)
 {
     return DipswSet(reg, 0);
 }
 
+/* Subroutine sceKernelDipswCpTime - Address 0x0000FC6C */
 int sceKernelDipswCpTime(void)
 {
     return g_uiCpTime;
 }
 
+/* Subroutine sceKernelIsToolMode - Address 0x0000FC78 */
 int sceKernelIsToolMode(void)
 {
     if (((gDipLo >> 30) & 1) == 1 || ((gDipLo >> 28) & 1) == 1)
@@ -97,23 +106,27 @@ int sceKernelIsToolMode(void)
     return 0;
 }
 
+/* Subroutine sceKernelIsDevelopmentToolMode - Address 0x0000FCAC */
 int sceKernelIsDevelopmentToolMode()
 {
     return (gDipLo >> 30) & 1;
 }
 
+/* Subroutine sceKernelIsUMDMode - Address 0x0000FCBC */
 int sceKernelIsUMDMode()
 {
     SetIsDvdMode();
     return (gIsDvdMode == 0);
 }
 
+/* Subroutine sceKernelIsDVDMode - Address 0x0000FCE4 */
 int sceKernelIsDVDMode()
 {
     SetIsDvdMode();
     return gIsDvdMode;
 }
 
+/* Subroutine sceKernelSm1RegisterOperations - Address 0x0000FD08 */
 int sceKernelSm1RegisterOperations(void *arg)
 {
     g_pSm1Ops = arg;
@@ -127,11 +140,13 @@ int sceKernelSm1RegisterOperations(void *arg)
     return 0;
 }
 
+/* Subroutine sceKernelSm1ReferOperations - Address 0x0000FD50 */
 void *sceKernelSm1ReferOperations()
 {
     return g_pSm1Ops;
 }
 
+/* Subroutine DipswSet - Address 0x0000FD5C */
 int DipswSet(int reg, int val)
 {
     int oldK1 = pspShiftK1();
@@ -185,6 +200,7 @@ int DipswSet(int reg, int val)
     return oldVar;
 }
 
+/* Subroutine SetIsDvdMode - Address 0x0000FE08 */
 void SetIsDvdMode(void)
 {
     if (gUmdDvdInitialized != 0)
@@ -649,6 +665,7 @@ int kprnt(short *arg0, const char *fmt, va_list ap, int userMode)
 
 int sceKernelPrintf(const char *fmt, ...) __attribute__((alias("KprintfForUser")));
 
+/* Subroutine KprintfForUser - Address 0x00010774 */
 int KprintfForUser(const char *fmt, ...)
 {
     va_list ap;
@@ -669,6 +686,7 @@ int KprintfForUser(const char *fmt, ...)
     return ret;
 }
 
+/* Subroutine Kprintf - Address 0x00010860 */
 int Kprintf(const char *fmt, ...)
 {
     va_list ap;
@@ -692,24 +710,28 @@ void (*sceKernelGetDebugPutchar(void))(short*, int)
     return kprintf_putchar_handler;
 }
 
+/* Subroutine sceKernelRegisterDebugPutchar - Address 0x0001094C */
 void sceKernelRegisterDebugPutchar(void (*func)(short*, int))
 {
     kprintf_putchar_handler = func;
     kprintf_putchar_initial = 0;
 }
 
+/* Subroutine sceKernelRegisterDebugPutcharByBootloader - Address 0x00010960 */
 void sceKernelRegisterDebugPutcharByBootloader(void (*func)(short*, int))
 {
     if (kprintf_putchar_initial != 0)
         kprintf_putchar_handler = func;
 }
 
+/* Subroutine sceKernelRegisterKprintfHandler - Address 0x0001097C */
 void sceKernelRegisterKprintfHandler(int (*func)(short*, const char*, va_list, int), void *param)
 {
     kprinthandler = func;
     kprintwork = param;
 }
 
+/* Subroutine _CheckDebugHandler - Address 0x00010990 */
 int _CheckDebugHandler(void *ptr, u32 size)
 {
     int ret = 0;
@@ -729,6 +751,7 @@ int _CheckDebugHandler(void *ptr, u32 size)
     return ret;
 }
 
+/* Subroutine sceKernelDebugWrite - Address 0x000109F4 */
 int sceKernelDebugWrite(SceUID fd, const void *data, SceSize size)
 {
     int (*func)(SceUID, const void *, SceSize) = debug_write_handler;
@@ -737,12 +760,14 @@ int sceKernelDebugWrite(SceUID fd, const void *data, SceSize size)
     return func(fd, data, size);
 }
 
+/* Subroutine sceKernelRegisterDebugWrite - Address 0x00010A24 */
 int sceKernelRegisterDebugWrite(int (*func)(SceUID fd, const void *data, SceSize size))
 {
     debug_write_handler = func;
     return 0;
 }
 
+/* Subroutine sceKernelDebugRead - Address 0x00010A34 */
 int sceKernelDebugRead(SceUID fd, void *data, SceSize size)
 {
     int (*func)(SceUID, void *, SceSize) = debug_read_handler;
@@ -751,17 +776,20 @@ int sceKernelDebugRead(SceUID fd, void *data, SceSize size)
     return func(fd, data, size);
 }
 
+/* Subroutine sceKernelRegisterDebugRead - Address 0x00010A64 */
 int sceKernelRegisterDebugRead(int (*func)(SceUID fd, void *data, SceSize size))
 {
     debug_read_handler = func;
     return 0;
 }
 
+/* Subroutine sceKernelDebugEcho - Address 0x00010A74 */
 int sceKernelDebugEcho(void)
 {
     return debug_echo_mode;
 }
 
+/* Subroutine sceKernelDebugEchoSet - Address 0x00010A80 */
 int sceKernelDebugEchoSet(int echo)
 {
     debug_echo_mode = echo;

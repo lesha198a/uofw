@@ -19,6 +19,7 @@ s32 block_do_getheadaddr(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 f
 // 13FE0
 SceSysmemUidCB *g_MemBlockType;
 
+/* Subroutine sceKernelResizeMemoryBlock - Address 0x00004DA0 */
 s32 sceKernelResizeMemoryBlock(SceUID id, s32 leftShift, s32 rightShift)
 {
     u32 rightSegs = 0;
@@ -200,6 +201,7 @@ fail:
     return SCE_ERROR_KERNEL_FAILED_RESIZE_MEMBLOCK;
 }
 
+/* Subroutine sceKernelJointMemoryBlock - Address 0x000053E4 */
 s32 sceKernelJointMemoryBlock(SceUID id1, SceUID id2)
 {
     s32 oldIntr = suspendIntr();
@@ -267,6 +269,7 @@ fail:
     return ret;
 }
 
+/* Subroutine sceKernelSeparateMemoryBlock - Address 0x00005688 */
 s32 sceKernelSeparateMemoryBlock(SceUID id, u32 cutBefore, u32 size)
 {
     s32 oldIntr = suspendIntr();
@@ -361,6 +364,7 @@ fail:
     return ret;
 }
 
+/* Subroutine sceKernelQueryMemoryInfoForUser - Address 0x00005A6C */
 s32 sceKernelQueryMemoryInfoForUser(u32 address, SceUID *partitionId, SceUID *memoryBlockId)
 {
     s32 oldK1 = pspShiftK1();
@@ -453,6 +457,7 @@ s32 sceKernelQueryMemoryInfoForUser(u32 address, SceUID *partitionId, SceUID *me
     return 0;
 }
 
+/* Subroutine sceKernelQueryMemoryBlockInfo - Address 0x00005CBC */
 s32 sceKernelQueryMemoryBlockInfo(SceUID id, SceSysmemMemoryBlockInfo *infoPtr)
 {
     SceSysmemMemoryBlockInfo info;
@@ -491,6 +496,7 @@ s32 sceKernelQueryMemoryBlockInfo(SceUID id, SceSysmemMemoryBlockInfo *infoPtr)
     return 0;
 }
 
+/* Subroutine _allocSysMemory - Address 0x00005E34 */
 void *_allocSysMemory(SceSysmemMemoryPartition *part, int type, u32 size, u32 addr, SceSysmemCtlBlk **ctlBlkOut)
 {
     u32 numSegs = (size + 0xFF) >> 8;
@@ -967,6 +973,7 @@ void SeparateSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk)
     }
 }
 
+/* Subroutine updateSmemCtlBlk - Address 0x0000793C */
 void updateSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk)
 {
     if (part->ctlBlkCount != 1 && ctlBlk->segCount < 6) {
@@ -993,11 +1000,13 @@ SceSysmemUidLookupFunc MemBlockFuncs[] = {
     { 0, NULL }
 };
 
+/* Subroutine MemoryBlockServiceInit - Address 0x00006E44 */
 void MemoryBlockServiceInit(void)
 {
     sceKernelCreateUIDtype("SceSysMemMemoryBlock", 12, MemBlockFuncs, 0, &g_MemBlockType);
 }
 
+/* Subroutine InitSmemCtlBlk - Address 0x00006E7C */
 void InitSmemCtlBlk(SceSysmemCtlBlk *ctlBlk)
 {
     int i;
@@ -1010,6 +1019,7 @@ void InitSmemCtlBlk(SceSysmemCtlBlk *ctlBlk)
     ctlBlk->firstSeg = 0x3F;
 }
 
+/* Subroutine _AllocPartitionMemory - Address 0x00006EC8 */
 void *_AllocPartitionMemory(SceSysmemMemoryPartition *part, int type, int size, int addr)
 {
     if (type == 2)
@@ -1026,6 +1036,7 @@ void *_AllocPartitionMemory(SceSysmemMemoryPartition *part, int type, int size, 
     return _allocSysMemory(part, type, size, addr, NULL);
 }
 
+/* Subroutine sceKernelSizeLockMemoryBlock - Address 0x00006F18 */
 s32 sceKernelSizeLockMemoryBlock(SceUID id)
 {
     s32 oldIntr = suspendIntr();
@@ -1043,6 +1054,7 @@ s32 sceKernelSizeLockMemoryBlock(SceUID id)
     return 0;
 }
 
+/* Subroutine _FreePartitionMemory - Address 0x00006FB8 */
 s32 _FreePartitionMemory(void *addr)
 {
     SceSysmemMemoryPartition *part = AddrToCB((u32)addr);
@@ -1060,6 +1072,7 @@ s32 _FreePartitionMemory(void *addr)
     return _freeSysMemory(part, addr);
 }
 
+/* Subroutine sceKernelFreePartitionMemory - Address 0x0000702C */
 s32 sceKernelFreePartitionMemory(SceUID id)
 {
     SceSysmemUidCB *uid;
@@ -1072,6 +1085,7 @@ s32 sceKernelFreePartitionMemory(SceUID id)
     return ret;
 }
 
+/* Subroutine sceKernelFreePartitionMemoryForUser - Address 0x000070A0 */
 s32 sceKernelFreePartitionMemoryForUser(SceUID id)
 {
     s32 oldK1 = pspShiftK1();
@@ -1093,6 +1107,7 @@ s32 sceKernelFreePartitionMemoryForUser(SceUID id)
     return ret;
 }
 
+/* Subroutine sceKernelQueryMemoryInfo - Address 0x00007160 */
 s32 sceKernelQueryMemoryInfo(u32 address, SceUID *partitionId, SceUID *memoryBlockId)
 {
     s32 oldIntr = suspendIntr();
@@ -1101,6 +1116,7 @@ s32 sceKernelQueryMemoryInfo(u32 address, SceUID *partitionId, SceUID *memoryBlo
     return 0;
 }
 
+/* Subroutine sceKernelGetBlockHeadAddr - Address 0x000071C4 */
 void *sceKernelGetBlockHeadAddr(SceUID id)
 {
     s32 oldIntr = suspendIntr();
@@ -1116,6 +1132,7 @@ void *sceKernelGetBlockHeadAddr(SceUID id)
     return addr;
 }
 
+/* Subroutine SysMemForKernel_CC31DEAD - Address 0x00007240 */
 u32 SysMemForKernel_CC31DEAD(SceUID id)
 {
     s32 oldIntr = suspendIntr();
@@ -1129,6 +1146,7 @@ u32 SysMemForKernel_CC31DEAD(SceUID id)
     return size;
 }
 
+/* Subroutine sceKernelGetBlockHeadAddrForUser - Address 0x000072BC */
 void *sceKernelGetBlockHeadAddrForUser(SceUID id)
 {
     s32 oldK1 = pspShiftK1();
@@ -1147,11 +1165,13 @@ void *sceKernelGetBlockHeadAddrForUser(SceUID id)
     return addr;
 }
 
+/* Subroutine sceKernelProtectMemoryBlock - Address 0x00007370 */
 void sceKernelProtectMemoryBlock(SceSysmemMemoryPartition *part, void *addr)
 {
     AddrToSeg(part, addr)->isProtected = 1;
 }
 
+/* Subroutine _freeSysMemory - Address 0x00007398 */
 s32 _freeSysMemory(SceSysmemMemoryPartition *part, void *addr)
 {
     if (((u32)addr & 0xFF) != 0)
@@ -1342,6 +1362,7 @@ void _ReturnSegBlankList(SceSysmemSeg *seg)
     ctlBlk->segCount--;
 }
 
+/* Subroutine _QueryMemoryInfo - Address 0x00007A3C */
 void _QueryMemoryInfo(u32 address, SceUID *partitionId, SceUID *memoryBlockId)
 {
     if (partitionId != NULL) {
@@ -1562,6 +1583,7 @@ void JointSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk)
 
 Note: if allocation fails, results are probably unknown. */
 
+/* Subroutine hmalloc - Address 0x0000822C */
 void *hmalloc(SceSysmemHeap *heap, SceSysmemLowheap *lowh, u32 size, u32 align)
 {
     if (lowh == NULL)
@@ -1660,6 +1682,7 @@ end_noresize:
     return curBlock + 1;
 }
 
+/* Subroutine hfree - Address 0x00008478 */
 s32 hfree(SceSysmemHeap *heap, SceSysmemLowheap *lowh, void *ptr)
 {
     SceSysmemLowheapBlock *allocatedBlock = (SceSysmemLowheapBlock *)(ptr - 8);
@@ -1740,6 +1763,7 @@ s32 hfree(SceSysmemHeap *heap, SceSysmemLowheap *lowh, void *ptr)
     return 0;
 }
 
+/* Subroutine initheap - Address 0x000086D8 */
 void initheap(SceSysmemLowheap *lowh, u32 size)
 {
     u32 count = (size - 16) / 8;
@@ -1757,6 +1781,7 @@ void initheap(SceSysmemLowheap *lowh, u32 size)
     }
 }
 
+/* Subroutine checkheapnouse - Address 0x00008730 */
 s32 checkheapnouse(SceSysmemLowheap *lowh)
 {
     if (lowh == NULL || lowh->addr != (u32)lowh - 1)
@@ -1764,6 +1789,7 @@ s32 checkheapnouse(SceSysmemLowheap *lowh)
     return (lowh->busyBlocks == 0);
 }
 
+/* Subroutine htotalfreesize - Address 0x00008758 */
 u32 htotalfreesize(SceSysmemLowheap *lowh)
 {
     u32 numBlocks = (lowh->size - 16) / 8;
@@ -1771,6 +1797,7 @@ u32 htotalfreesize(SceSysmemLowheap *lowh)
     return (freeBlocks - 1) * 8;
 }
 
+/* Subroutine hmaxfreesize - Address 0x00008778 */
 s32 hmaxfreesize(SceSysmemHeap *heap, SceSysmemLowheap *lowh)
 {
     SceSysmemLowheapBlock *firstBlock = lowh->firstBlock;
@@ -1790,6 +1817,7 @@ s32 hmaxfreesize(SceSysmemHeap *heap, SceSysmemLowheap *lowh)
     }
 }
 
+/* Subroutine memset - Address 0x000087D0 */
 void *memset(void *s, int c, u32 n)
 {
     if (s != NULL)
@@ -1797,6 +1825,7 @@ void *memset(void *s, int c, u32 n)
     return s;
 }
 
+/* Subroutine sceKernelMemset - Address 0x000087E0 */
 void *sceKernelMemset(void *src, s8 c, u32 size)
 {
     void *end = src + size;
@@ -1822,6 +1851,7 @@ void *sceKernelMemset(void *src, s8 c, u32 size)
     return src;
 }
 
+/* Subroutine sceKernelMemset32 - Address 0x00008864 */
 void *sceKernelMemset32(void *src, s32 c, u32 size)
 {
     size = size & 0xFFFFFFFC;
@@ -1859,6 +1889,7 @@ void *sceKernelMemset32(void *src, s32 c, u32 size)
     return src;
 }
 
+/* Subroutine sceKernelMemmove - Address 0x00008974 */
 void *sceKernelMemmove(void *dst, void *src, u32 size)
 {
     void *realDst = (void*)((u32)dst & 0x1FFFFFFF);
@@ -1931,6 +1962,7 @@ void *sceKernelMemmove(void *dst, void *src, u32 size)
     return dst;
 }
 
+/* Subroutine sceKernelMemmoveWithFill - Address 0x00008B2C */
 void *sceKernelMemmoveWithFill(void *dst, void *src, u32 size, s32 fill)
 {
     void *realDst = (void*)((u32)dst & 0x1FFFFFFF);

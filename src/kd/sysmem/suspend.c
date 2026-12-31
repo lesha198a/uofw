@@ -26,6 +26,7 @@ SceSuspendHandler g_SuspendHandlers[32];
 // 1427C
 SceResumeHandler g_ResumeHandlers[32];
 
+/* Subroutine sceKernelSuspendInit - Address 0x0000CB10 */
 int sceKernelSuspendInit(void)
 {
     int i;
@@ -38,12 +39,14 @@ int sceKernelSuspendInit(void)
     return 0;
 }
 
+/* Subroutine sceKernelRegisterPowerHandlers - Address 0x0000CB50 */
 int sceKernelRegisterPowerHandlers(const ScePowerHandlers *handlers)
 {
     g_pPowerHandlers = (ScePowerHandlers *)handlers;
     return g_iTempPowerLock;
 }
 
+/* Subroutine sceKernelPowerLock - Address 0x0000CB64 */
 s32 sceKernelPowerLock(s32 unk)
 {
     if (g_pPowerHandlers == NULL)
@@ -57,6 +60,7 @@ s32 sceKernelPowerLock(s32 unk)
     return g_pPowerHandlers->lock(unk);
 }
 
+/* Subroutine sceKernelPowerLockForUser - Address 0x0000CBB8 */
 s32 sceKernelPowerLockForUser(s32 unk)
 {
     if (g_pPowerHandlers != NULL)
@@ -64,6 +68,7 @@ s32 sceKernelPowerLockForUser(s32 unk)
     return 0;
 }
 
+/* Subroutine sceKernelPowerUnlock - Address 0x0000CBF0 */
 s32 sceKernelPowerUnlock(s32 unk)
 {
     if (g_pPowerHandlers == NULL)
@@ -77,6 +82,7 @@ s32 sceKernelPowerUnlock(s32 unk)
     return g_pPowerHandlers->unlock(unk);
 }
 
+/* Subroutine sceKernelPowerUnlockForUser - Address 0x0000CC44 */
 s32 sceKernelPowerUnlockForUser(s32 unk)
 {
     if (g_pPowerHandlers != NULL)
@@ -84,6 +90,7 @@ s32 sceKernelPowerUnlockForUser(s32 unk)
     return 0;
 }
 
+/* Subroutine sceKernelPowerTick - Address 0x0000CC7C */
 int sceKernelPowerTick(int unk)
 {
     if (g_pPowerHandlers != NULL) {
@@ -93,6 +100,7 @@ int sceKernelPowerTick(int unk)
     return 0;
 }
 
+/* Subroutine sceKernelVolatileMemLock - Address 0x0000CCB4 */
 int sceKernelVolatileMemLock(int unk, void **ptr, SceSize *size)
 {
     if (g_pPowerHandlers != NULL)
@@ -100,6 +108,7 @@ int sceKernelVolatileMemLock(int unk, void **ptr, SceSize *size)
     return -1;
 }
 
+/* Subroutine sceKernelVolatileMemTryLock - Address 0x0000CCE4 */
 int sceKernelVolatileMemTryLock(int unk, void **ptr, SceSize *size)
 {
     if (g_pPowerHandlers != NULL)
@@ -107,6 +116,7 @@ int sceKernelVolatileMemTryLock(int unk, void **ptr, SceSize *size)
     return -1;
 }
 
+/* Subroutine sceKernelVolatileMemUnlock - Address 0x0000CD14 */
 int sceKernelVolatileMemUnlock(int unk)
 {
     if (g_pPowerHandlers != NULL)
@@ -114,6 +124,7 @@ int sceKernelVolatileMemUnlock(int unk)
     return -1;
 }
 
+/* Subroutine sceKernelPowerRebootStart - Address 0x0000CD44 */
 s32 sceKernelPowerRebootStart(s32 unk)
 {
     if (g_pPowerHandlers != NULL)
@@ -121,6 +132,7 @@ s32 sceKernelPowerRebootStart(s32 unk)
     return 0;
 }
 
+/* Subroutine sceKernelRegisterSuspendHandler - Address 0x0000CD7C */
 s32 sceKernelRegisterSuspendHandler(s32 reg, s32 (*handler)(s32 unk, void *param), void *param)
 {
     if (reg < 0 || reg >= 32)
@@ -134,6 +146,7 @@ s32 sceKernelRegisterSuspendHandler(s32 reg, s32 (*handler)(s32 unk, void *param
     return 0;
 }
 
+/* Subroutine sceKernelRegisterResumeHandler - Address 0x0000CE00 */
 s32 sceKernelRegisterResumeHandler(s32 reg, s32 (*handler)(s32, void*), void *param)
 {
     if (reg < 0 || reg >= 32)
@@ -147,6 +160,7 @@ s32 sceKernelRegisterResumeHandler(s32 reg, s32 (*handler)(s32, void*), void *pa
     return 0;
 }
 
+/* Subroutine sceKernelDispatchSuspendHandlers - Address 0x0000CE84 */
 int sceKernelDispatchSuspendHandlers(int unk)
 {
     int oldGp = pspGetGp();
@@ -168,6 +182,7 @@ int sceKernelDispatchSuspendHandlers(int unk)
     return 0;
 }
 
+/* Subroutine sceKernelDispatchResumeHandlers - Address 0x0000CF10 */
 int sceKernelDispatchResumeHandlers(int unk)
 {
     int oldGp = pspGetGp();

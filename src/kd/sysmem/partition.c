@@ -20,6 +20,7 @@ SceSysmemUidCB *g_PartType;
 // 145C0
 SceSysmemMemInfo g_MemInfo;
 
+/* Subroutine MpidToCB - Address 0x00003D28 */
 SceSysmemMemoryPartition *MpidToCB(int mpid)
 {
     SceSysmemUidCB *uid;
@@ -71,6 +72,7 @@ SceSysmemMemoryPartition *MpidToCB(int mpid)
     }
 }
 
+/* Subroutine CanoniMpid - Address 0x00003E34 */
 s32 CanoniMpid(s32 mpid)
 {
     SceSysmemMemoryPartition *part = MpidToCB(mpid);
@@ -104,6 +106,7 @@ s32 CanoniMpid(s32 mpid)
         return mpid;
 }
 
+/* Subroutine AddrToCB - Address 0x00003F04 */
 SceSysmemMemoryPartition *AddrToCB(u32 addr)
 {
     SceSysmemMemoryPartition *cur = g_MemInfo.main;
@@ -135,11 +138,13 @@ SceSysmemUidLookupFunc PartFuncs[] = {
     { 0, NULL }
 };
 
+/* Subroutine PartitionServiceInit - Address 0x00003F58 */
 void PartitionServiceInit(void)
 {
     sceKernelCreateUIDtype("SceSysmemMemoryPartition", sizeof(SceSysmemMemoryPartition), PartFuncs, 0, &g_PartType);
 }
 
+/* Subroutine sceKernelCreateMemoryPartition - Address 0x00003F90 */
 s32 sceKernelCreateMemoryPartition(const char *name, u32 attr, u32 addr, u32 size)
 {
     s32 oldIntr = suspendIntr();
@@ -183,6 +188,7 @@ s32 sceKernelCreateMemoryPartition(const char *name, u32 attr, u32 addr, u32 siz
     return uid->uid;
 }
 
+/* Subroutine sceKernelQueryMemoryPartitionInfo - Address 0x00004100 */
 s32 sceKernelQueryMemoryPartitionInfo(s32 mpid, SceSysmemPartitionInfo *info)
 {
     SceSysmemMemoryPartition *part = MpidToCB(mpid);
@@ -225,6 +231,7 @@ void PartitionInit(SceSysmemMemoryPartition *part)
     }
 }
 
+/* Subroutine PartitionQueryMaxFreeMemSize - Address 0x00004240 */
 u32 PartitionQueryMaxFreeMemSize(SceSysmemMemoryPartition *part)
 {
     SceSysmemCtlBlk *curCtlBlk = part->firstCtlBlk;
@@ -247,6 +254,7 @@ u32 PartitionQueryMaxFreeMemSize(SceSysmemMemoryPartition *part)
     return maxSize << 8;
 }
 
+/* Subroutine sceKernelPartitionMaxFreeMemSize - Address 0x000042B8 */
 u32 sceKernelPartitionMaxFreeMemSize(s32 mpid)
 {
     s32 oldIntr = suspendIntr();
@@ -272,6 +280,7 @@ u32 sceKernelPartitionMaxFreeMemSize(s32 mpid)
     return maxSize << 8;
 }
 
+/* Subroutine sceKernelPartitionMaxFreeMemSizeForUser - Address 0x00004370 */
 u32 sceKernelPartitionMaxFreeMemSizeForUser(void)
 {
     s32 oldK1 = pspShiftK1();
@@ -280,6 +289,7 @@ u32 sceKernelPartitionMaxFreeMemSizeForUser(void)
     return ret;
 }
 
+/* Subroutine sceKernelPartitionTotalMemSize - Address 0x000043A0 */
 u32 sceKernelPartitionTotalMemSize(s32 mpid)
 {
     SceSysmemMemoryPartition *part = MpidToCB(mpid);
@@ -288,6 +298,7 @@ u32 sceKernelPartitionTotalMemSize(s32 mpid)
     return part->size;
 }
 
+/* Subroutine sceKernelTotalMemSize - Address 0x000043D0 */
 u32 sceKernelTotalMemSize(void)
 {
     s32 oldK1 = pspShiftK1();
@@ -298,6 +309,7 @@ u32 sceKernelTotalMemSize(void)
     return part->size;
 }
 
+/* Subroutine PartitionQueryTotalFreeMemSize - Address 0x00004414 */
 u32 PartitionQueryTotalFreeMemSize(SceSysmemMemoryPartition *part)
 {
     SceSysmemCtlBlk *curCtlBlk = part->firstCtlBlk;
@@ -320,6 +332,7 @@ u32 PartitionQueryTotalFreeMemSize(SceSysmemMemoryPartition *part)
     return size << 8;
 }
 
+/* Subroutine sceKernelPartitionTotalFreeMemSize - Address 0x00004488 */
 u32 sceKernelPartitionTotalFreeMemSize(s32 mpid)
 {
     s32 oldIntr = suspendIntr();
@@ -343,6 +356,7 @@ u32 sceKernelPartitionTotalFreeMemSize(s32 mpid)
     return size << 8;
 }
 
+/* Subroutine sceKernelPartitionTotalFreeMemSizeForUser - Address 0x0000453C */
 u32 sceKernelPartitionTotalFreeMemSizeForUser(void)
 {
     s32 oldK1 = pspShiftK1();
@@ -351,6 +365,7 @@ u32 sceKernelPartitionTotalFreeMemSizeForUser(void)
     return ret;
 }
 
+/* Subroutine sceKernelFillFreeBlock - Address 0x0000456C */
 s32 sceKernelFillFreeBlock(s32 mpid, u32 c)
 {
     SceSysmemMemoryPartition *part = MpidToCB(mpid);
@@ -450,6 +465,7 @@ s32 partition_do_maxfreememsize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc
     return uid->uid;
 }
 
+/* Subroutine _CreateMemoryPartition - Address 0x00004864 */
 s32 _CreateMemoryPartition(SceSysmemMemoryPartition *part, u32 attr, u32 addr, u32 size)
 {
     u32 physAddr = addr & 0x1FFFFFFF;
@@ -492,6 +508,7 @@ s32 _CreateMemoryPartition(SceSysmemMemoryPartition *part, u32 attr, u32 addr, u
     return 0;
 }
 
+/* Subroutine AddrToSeg - Address 0x000049B0 */
 SceSysmemSeg *AddrToSeg(SceSysmemMemoryPartition *part, void *addr)
 {
     s32 blockOff = ((u32)addr & 0x1FFFFFFF) - (part->addr & 0x1FFFFFFF);
@@ -518,6 +535,7 @@ SceSysmemSeg *AddrToSeg(SceSysmemMemoryPartition *part, void *addr)
     return NULL;
 }
 
+/* Subroutine sceKernelAllocPartitionMemory - Address 0x00004AB4 */
 SceUID sceKernelAllocPartitionMemory(s32 mpid, char *name, u32 type, u32 size, u32 addr)
 {
     if (type > 4)
@@ -566,6 +584,7 @@ SceUID sceKernelAllocPartitionMemory(s32 mpid, char *name, u32 type, u32 size, u
     return uid->uid;
 }
 
+/* Subroutine sceKernelAllocPartitionMemoryForUser - Address 0x00004CC0 */
 SceUID sceKernelAllocPartitionMemoryForUser(s32 mpid, char *name, u32 type, u32 size, u32 addr)
 {
     SceSysmemPartitionInfo info;

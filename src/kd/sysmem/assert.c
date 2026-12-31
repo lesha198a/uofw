@@ -3,11 +3,13 @@
 // 143FC
 void (*assert_handler)(int);
 
+/* Subroutine sceKernelRegisterAssertHandler - Address 0x0000CFA0 */
 void sceKernelRegisterAssertHandler(void (*func)(int))
 {
     assert_handler = func;
 }
 
+/* Subroutine sceKernelAssert - Address 0x0000CFAC */
 void sceKernelAssert(int test, int lvl)
 {
     if (test)

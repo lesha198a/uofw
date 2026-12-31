@@ -1,5 +1,6 @@
 #include <sysmem_kernel.h>
 
+/* Subroutine sceKernelAllocMemoryBlock - Address 0x0000D024 */
 SceUID sceKernelAllocMemoryBlock(char *name, u32 type, u32 size, SceSysmemMemoryBlockAllocOption *opt)
 {
     s32 oldK1 = pspShiftK1();
@@ -21,6 +22,7 @@ SceUID sceKernelAllocMemoryBlock(char *name, u32 type, u32 size, SceSysmemMemory
     return id;
 }
 
+/* Subroutine sceKernelFreeMemoryBlock - Address 0x0000D0CC */
 s32 sceKernelFreeMemoryBlock(SceUID id)
 {
     s32 oldK1 = pspShiftK1();
@@ -29,6 +31,7 @@ s32 sceKernelFreeMemoryBlock(SceUID id)
     return ret;
 }
 
+/* Subroutine sceKernelGetMemoryBlockAddr - Address 0x0000D0F8 */
 s32 sceKernelGetMemoryBlockAddr(SceUID id, void **addrPtr)
 {
     s32 oldK1 = pspShiftK1();

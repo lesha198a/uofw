@@ -7,6 +7,7 @@
 static void *wmemcpy(u32 *dest, const u32 *src, u32 n);
 
 //sub_000074CC
+/* Subroutine strcmp - Address 0x000074CC */
 s32 strcmp(const char *s1, const char *s2)
 {   
     if (s1 != NULL && s2 != NULL) {   
@@ -26,6 +27,7 @@ s32 strcmp(const char *s1, const char *s2)
 }
 
 //sub_0000754C
+/* Subroutine strncpy - Address 0x0000754C */
 char *strncpy(char *dest, const char *src, s32 n) 
 {
     char *tmpDest;

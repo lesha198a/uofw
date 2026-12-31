@@ -551,6 +551,7 @@ static SceUID module_do_delete(SceSysmemUidCB *cb, SceSysmemUidCB *uidWithFunc, 
  * If a resident library does not have a legal SDK version, 
  * the module won't be loaded.
  */
+/* Subroutine CheckDevkitVersion - Address 0x000072E8 */
 static s32 CheckDevkitVersion(SceModuleInfo *modInfo, u32 *fileDevKitVersion)
 {
     u32 i;
@@ -584,6 +585,7 @@ static s32 CheckDevkitVersion(SceModuleInfo *modInfo, u32 *fileDevKitVersion)
  * Recall that creating a module only sets a temporary UID name,
  * as we didn't know the module's name or is purpose back then.
  */
+/* Subroutine updateUIDName - Address 0x000073B8 */
 static void updateUIDName(SceModule *mod)
 {
     if ((mod->status & 0x2000) == 0 && mod->moduleBlockId > 0) { //0x000073D0 & 0x000073DC

@@ -14,6 +14,7 @@
 ##
 
     .ent loadCoreCpuSuspendIntr
+/* Subroutine loadCoreCpuSuspendIntr - Address 0x00007680 */
 loadCoreCpuSuspendIntr:
     mfic       $v0, INTR_CTRL_STATE
 	mtic       $zero, INTR_CTRL_STATE
@@ -34,6 +35,7 @@ loc_000076A4:
 ##
 
     .ent loadCoreCpuResumeIntr
+/* Subroutine loadCoreCpuResumeIntr - Address 0x000076B4 */
 loadCoreCpuResumeIntr:
     mtic       $a0, INTR_CTRL_STATE
 	nop        
@@ -49,6 +51,7 @@ loadCoreCpuResumeIntr:
 ##
 
     .ent sub_00003D84
+/* Subroutine sub_00003D84 - Address 0x00003D84 */
 sub_00003D84:
     break
     j          sub_00003D84

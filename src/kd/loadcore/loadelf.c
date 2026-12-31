@@ -241,6 +241,7 @@ s32 sceKernelCheckExecFile(u8 *buf, SceLoadCoreExecFileInfo *execInfo)
 }
 
 //LoadCoreForKernel_41D10899
+/* Subroutine sceKernelProbeExecutableObject - Address 0x000043D8 */
 s32 sceKernelProbeExecutableObject(u8 *buf, SceLoadCoreExecFileInfo *execInfo)
 {
     SceHeader *sceHeader = NULL;
@@ -1002,6 +1003,7 @@ static s32 sceKernelApplyPspRelSection(u32 *segmentAddr, u32 nSegments, Elf32_Re
 }
 
 //sub_000056B8
+/* Subroutine PspUncompress - Address 0x00006324 */
 static s32 PspUncompress(u8 *modBuf, SceLoadCoreExecFileInfo *execInfo, 
                          u32 *newSize) 
 {   
@@ -1406,6 +1408,7 @@ static s32 PspUncompress(u8 *modBuf, SceLoadCoreExecFileInfo *execInfo,
  * to set the entry address for the executable).  Also compute the largest
  * segment size and the maximal segment align info.
  */
+/* Subroutine readElfSegmentInfo - Address 0x000056B8 */
 static void readElfSegmentInfo(PspHeader *header, SceLoadCoreExecFileInfo *execInfo)
 {
     u32 i;
@@ -1438,6 +1441,7 @@ static void readElfSegmentInfo(PspHeader *header, SceLoadCoreExecFileInfo *execI
  * 
  * Returns 0 on success.
  */
+/* Subroutine CheckElfSection - Address 0x000063C0 */
 static s32 CheckElfSection(Elf32_Ehdr *elfHeader, SceLoadCoreExecFileInfo *execInfo)
 {
     Elf32_Phdr *progHeader;

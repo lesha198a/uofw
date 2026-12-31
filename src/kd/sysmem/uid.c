@@ -52,6 +52,7 @@ SceUID HeapCBUid;
 // 145B0
 SceSysmemUidList g_uidTypeList;
 
+/* Subroutine InitUid - Address 0x0000A738 */
 void InitUid(void)
 {
     SceSysmemHeapBlock *heapBlock = NULL;
@@ -101,6 +102,7 @@ void InitUid(void)
     return;
 }
 
+/* Subroutine AllocSceUIDtypeCB - Address 0x0000A990 */
 void *AllocSceUIDtypeCB(void)
 {
     int *buf = _AllocHeapMemory(&EHeap4UID, 36, 0);
@@ -114,12 +116,14 @@ void *AllocSceUIDtypeCB(void)
     return buf;
 }
 
+/* Subroutine FreeSceUIDtypeCB - Address 0x0000A9D0 */
 int FreeSceUIDtypeCB(void *uidType)
 {
     _FreeHeapMemory(&EHeap4UID, uidType);
     return 0;
 }
 
+/* Subroutine AllocSceUIDobjectCB - Address 0x0000A9F8 */
 SceSysmemUidCB *AllocSceUIDobjectCB(s32 size)
 {
     SceSysmemUidCB *uid = _AllocHeapMemory(&EHeap4UID, size, 0);
@@ -128,12 +132,14 @@ SceSysmemUidCB *AllocSceUIDobjectCB(s32 size)
     return uid;
 }
 
+/* Subroutine FreeSceUIDobjectCB - Address 0x0000AA54 */
 s32 FreeSceUIDobjectCB(SceSysmemUidCB *uid)
 {
     _FreeHeapMemory(&EHeap4UID, uid);
     return 0;
 }
 
+/* Subroutine AllocSceUIDnamestr - Address 0x0000AA7C */
 char *AllocSceUIDnamestr(const char *str1, const char *str2)
 {
     u32 len1 = strnlen(str1, 31);
@@ -149,12 +155,14 @@ char *AllocSceUIDnamestr(const char *str1, const char *str2)
     return buf;
 }
 
+/* Subroutine FreeSceUIDnamestr - Address 0x0000AB48 */
 int FreeSceUIDnamestr(char *name)
 {
     _FreeHeapMemory(&EHeap4UID, name);
     return 0;
 }
 
+/* Subroutine AllocSceUIDHoldHead - Address 0x0000AB70 */
 SceSysmemHoldHead *AllocSceUIDHoldHead(void)
 {
     SceSysmemHoldHead *head = _AllocHeapMemory(&EHeap4UID, sizeof(SceSysmemHoldHead), 0);
@@ -163,12 +171,14 @@ SceSysmemHoldHead *AllocSceUIDHoldHead(void)
     return head;
 }
 
+/* Subroutine FreeSceUIDHoldHead - Address 0x0000ABB0 */
 s32 FreeSceUIDHoldHead(SceSysmemHoldHead *head)
 {
     _FreeHeapMemory(&EHeap4UID, head);
     return 0;
 }
 
+/* Subroutine AllocSceUIDHoldElement - Address 0x0000ABD8 */
 SceSysmemHoldElement *AllocSceUIDHoldElement(void)
 {
     SceSysmemHoldElement *elem = _AllocHeapMemory(&EHeap4UID, sizeof(SceSysmemHoldElement), 0);
@@ -177,12 +187,14 @@ SceSysmemHoldElement *AllocSceUIDHoldElement(void)
     return elem;
 }
 
+/* Subroutine FreeSceUIDHoldElement - Address 0x0000AC18 */
 s32 FreeSceUIDHoldElement(SceSysmemHoldElement *elem)
 {
     _FreeHeapMemory(&EHeap4UID, elem);
     return 0;
 }
 
+/* Subroutine sceKernelCallUIDFunction - Address 0x0000AC40 */
 s32 sceKernelCallUIDFunction(SceUID id, s32 funcId, ...)
 {
     va_list ap;
@@ -214,6 +226,7 @@ s32 sceKernelCallUIDFunction(SceUID id, s32 funcId, ...)
     return ret;
 }
 
+/* Subroutine sceKernelCallUIDObjFunction - Address 0x0000AD2C */
 s32 sceKernelCallUIDObjFunction(SceSysmemUidCB *uid, s32 funcId, ...)
 {
     va_list ap;
@@ -234,6 +247,7 @@ s32 sceKernelCallUIDObjFunction(SceSysmemUidCB *uid, s32 funcId, ...)
     return ret;
 }
 
+/* Subroutine sceKernelLookupUIDFunction - Address 0x0000ADDC */
 int sceKernelLookupUIDFunction(SceSysmemUidCB *uid, int id, SceSysmemUidFunc *func, SceSysmemUidCB **parentUidWithFunc)
 {
     int oldIntr = suspendIntr();
@@ -263,6 +277,7 @@ int sceKernelLookupUIDFunction(SceSysmemUidCB *uid, int id, SceSysmemUidFunc *fu
     return SCE_ERROR_KERNEL_NOT_FOUND_FUNCTION_UID;
 }
 
+/* Subroutine sceKernelCallUIDObjCommonFunction - Address 0x0000AE94 */
 s32 sceKernelCallUIDObjCommonFunction(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 funcId, va_list ap)
 {
     SceSysmemUidCB *parentWithFunc = uidWithFunc;
@@ -280,6 +295,7 @@ s32 sceKernelCallUIDObjCommonFunction(SceSysmemUidCB *uid, SceSysmemUidCB *uidWi
     return ret;
 }
 
+/* Subroutine sceKernelCreateUIDtypeInherit - Address 0x0000AF3C */
 int sceKernelCreateUIDtypeInherit(const char *parentName, const char *name, int size,
                                  SceSysmemUidLookupFunc *funcTable,
                                  SceSysmemUidLookupFunc *metaFuncTable,
@@ -353,6 +369,7 @@ int sceKernelCreateUIDtypeInherit(const char *parentName, const char *name, int 
     return 0;
 }
 
+/* Subroutine sceKernelCreateUID - Address 0x0000B1BC */
 int sceKernelCreateUID(SceSysmemUidCB *type, const char *name, u8 k1, SceSysmemUidCB **outUid)
 {
     if (type == NULL || name == NULL)
@@ -389,6 +406,7 @@ int sceKernelCreateUID(SceSysmemUidCB *type, const char *name, u8 k1, SceSysmemU
     return 0;
 }
 
+/* Subroutine sceKernelSearchUIDbyName - Address 0x0000B30C */
 SceUID sceKernelSearchUIDbyName(const char *name, SceUID typeId)
 {
     SceSysmemMemoryPartition *part = g_MemInfo.kernel;
@@ -430,6 +448,7 @@ SceUID sceKernelSearchUIDbyName(const char *name, SceUID typeId)
     return uid->uid;
 }
 
+/* Subroutine search_UidType_By_Name - Address 0x0000B46C */
 SceSysmemUidCB *search_UidType_By_Name(const char *name)
 {
     SceSysmemUidCB *cur = g_uidTypeList.root;
@@ -562,12 +581,14 @@ int _sceKernelCreateUIDtypeInherit_sub(SceSysmemUidCB *root, SceSysmemUidCB *bas
     return 0;
 }
 
+/* Subroutine sceKernelCreateUIDtype - Address 0x0000B7CC */
 int sceKernelCreateUIDtype(const char *name, int size, SceSysmemUidLookupFunc *funcTable,
                            SceSysmemUidLookupFunc *metaFuncTable, SceSysmemUidCB **uidTypeOut)
 {
     return sceKernelCreateUIDtypeInherit("Basic", name, size, funcTable, metaFuncTable, uidTypeOut);
 }
 
+/* Subroutine sceKernelDeleteUIDtype - Address 0x0000B810 */
 s32 sceKernelDeleteUIDtype(SceSysmemUidCB *uid)
 {
     s32 oldIntr = suspendIntr();
@@ -592,6 +613,7 @@ s32 sceKernelDeleteUIDtype(SceSysmemUidCB *uid)
     return 0;
 }
 
+/* Subroutine sceKernelGetUIDname - Address 0x0000B8C4 */
 s32 sceKernelGetUIDname(SceUID id, s32 len, char *out)
 {
     SceSysmemMemoryPartition *part = g_MemInfo.kernel;
@@ -622,6 +644,7 @@ s32 sceKernelGetUIDname(SceUID id, s32 len, char *out)
     return 0;
 }
 
+/* Subroutine sceKernelRenameUID - Address 0x0000B9C0 */
 s32 sceKernelRenameUID(SceUID id, const char *name)
 {
     SceSysmemMemoryPartition *part = g_MemInfo.kernel;
@@ -646,6 +669,7 @@ s32 sceKernelRenameUID(SceUID id, const char *name)
     return 0;
 }
 
+/* Subroutine sceKernelGetUIDtype - Address 0x0000BAC0 */
 s32 sceKernelGetUIDtype(SceUID id)
 {
     SceSysmemUidCB *uid = (SceSysmemUidCB *)(0x88000000 | (((u32)id >> 7) * 4));
@@ -657,11 +681,13 @@ s32 sceKernelGetUIDtype(SceUID id)
     return uid->meta->uid;
 }
 
+/* Subroutine sceKernelDeleteUID - Address 0x0000BB34 */
 s32 sceKernelDeleteUID(SceUID id)
 {
     return sceKernelCallUIDFunction(id, 0x87089863);
 }
 
+/* Subroutine sceKernelGetUIDcontrolBlock - Address 0x0000BB54 */
 s32 sceKernelGetUIDcontrolBlock(SceUID id, SceSysmemUidCB **uidOut)
 {
     SceSysmemUidCB *uid = (SceSysmemUidCB *)(0x88000000 | (((u32)id >> 7) << 2));
@@ -673,6 +699,7 @@ s32 sceKernelGetUIDcontrolBlock(SceUID id, SceSysmemUidCB **uidOut)
     return 0;
 }
 
+/* Subroutine sceKernelGetUIDcontrolBlockWithType - Address 0x0000BBC8 */
 s32 sceKernelGetUIDcontrolBlockWithType(SceUID id, SceSysmemUidCB *type, SceSysmemUidCB **outUid)
 {
     s32 oldIntr = suspendIntr();
@@ -695,6 +722,7 @@ s32 sceKernelGetUIDcontrolBlockWithType(SceUID id, SceSysmemUidCB *type, SceSysm
     return 0;
 }
 
+/* Subroutine sceKernelIsKindOf - Address 0x0000BCAC */
 s32 sceKernelIsKindOf(SceSysmemUidCB *uid, SceSysmemUidCB *type)
 {
     SceSysmemUidCB *cur = uid->meta;
@@ -705,6 +733,7 @@ s32 sceKernelIsKindOf(SceSysmemUidCB *uid, SceSysmemUidCB *type)
     return (cur == type);
 }
 
+/* Subroutine sceKernelPrintUidListAll - Address 0x0000BCEC */
 s32 sceKernelPrintUidListAll(void)
 {
     s32 oldIntr = suspendIntr();
@@ -731,6 +760,7 @@ s32 sceKernelPrintUidListAll(void)
     return 0;
 }
 
+/* Subroutine sceKernelGetUidmanCB - Address 0x0000BDF4 */
 SceSysmemUidList *sceKernelGetUidmanCB(void)
 {
     return &g_uidTypeList;
@@ -870,6 +900,7 @@ s32 obj_do_doseNotRecognize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __a
     return SCE_ERROR_KERNEL_NOT_FOUND_FUNCTION_UID;
 }
 
+/* Subroutine sceKernelIsHold - Address 0x0000C170 */
 s32 sceKernelIsHold(SceSysmemUidCB *uid0, SceSysmemUidCB *uid1)
 {
     s32 oldIntr = suspendIntr();
@@ -909,6 +940,7 @@ s32 sceKernelIsHold(SceSysmemUidCB *uid0, SceSysmemUidCB *uid1)
     return 0;
 }
 
+/* Subroutine sceKernelHoldUID - Address 0x0000C280 */
 s32 sceKernelHoldUID(SceUID id0, SceUID id1)
 {
     SceSysmemHoldElement *elem = NULL;
@@ -1000,6 +1032,7 @@ s32 sceKernelHoldUID(SceUID id0, SceUID id1)
     return SCE_ERROR_KERNEL_NO_MEMORY;
 }
 
+/* Subroutine sceKernelReleaseUID - Address 0x0000C4F0 */
 s32 sceKernelReleaseUID(SceUID id0, SceUID id1)
 {
     s32 oldIntr = suspendIntr();

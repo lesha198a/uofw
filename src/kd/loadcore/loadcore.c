@@ -459,6 +459,7 @@ static SceResidentLibrary *NewLibEntCB(void)
  * being used, the control block is freed instead of being placed on 
  * the linked list.
  */
+/* Subroutine FreeLibEntCB - Address 0x0000076C */
 static SceResidentLibrary *FreeLibEntCB(SceResidentLibrary *libEntry)
 {      
     if (libEntry->libNameInHeap) {
@@ -519,6 +520,7 @@ static SceStubLibrary *NewLibStubCB(void)
  * used, the control block is freed instead of being placed on the
  * linked list.
  */
+/* Subroutine FreeLibStubCB - Address 0x00000290 */
 static SceStubLibrary *FreeLibStubCB(SceStubLibrary *stubLib)
 {  
     if (stubLib->libNameInHeap == SCE_TRUE) { //0x000002A8
@@ -542,6 +544,7 @@ static s32 aLinkVariableStub(SceResidentLibrary *libEntry, SceStubLibraryEntryTa
 }
 
 //sub_0000076C
+/* Subroutine aUnLinkVariableStub - Address 0x000005BC */
 static s32 aUnLinkVariableStub(SceResidentLibrary *libEntry, SceStubLibraryEntryTable *stubLibEntryTable, u32 isUserLib)
 {
     return aLinkVariableStub_sub(libEntry, stubLibEntryTable, VARIABLE_STUB_UNLINK, isUserLib);
@@ -1480,6 +1483,7 @@ static void UpdateCacheRangeDataDynamic(const void *addr, u32 size)
  * 
  * Returns 0 on success.
  */
+/* Subroutine doRegisterLibrary - Address 0x00002880 */
 static s32 doRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable, u32 isUserLib) 
 {
     SceResidentLibrary *nLib = NULL;
@@ -1805,6 +1809,7 @@ static s32 ReleaseLibEntCB(SceResidentLibrary *lib, SceResidentLibrary **prevLib
  *    b) the address of the first slot.  This is the case when
  *       the library searched for is the first one in the linked-list.    
  */
+/* Subroutine FoundLibrary - Address 0x00002FCC */
 static SceResidentLibrary **FoundLibrary(SceResidentLibraryEntryTable *libEntryTable)
 {
     u32 index;
@@ -1827,6 +1832,7 @@ static SceResidentLibrary **FoundLibrary(SceResidentLibraryEntryTable *libEntryT
  * 
  * Returns 0 on success.
  */
+/* Subroutine doLinkLibraryEntries - Address 0x00003080 */
 static s32 doLinkLibraryEntries(SceStubLibraryEntryTable *stubLibEntryTable, u32 size, u32 isUserMode, 
                                 u32 arg4 __attribute__((unused)))
 {
@@ -1913,6 +1919,7 @@ static s32 doLinkLibraryEntries(SceStubLibraryEntryTable *stubLibEntryTable, u32
  * 
  * Returns 0 on success.
  */
+/* Subroutine UnLinkLibraryEntry - Address 0x00003244 */
 static s32 UnLinkLibraryEntry(SceStubLibraryEntryTable *stubLibEntryTable)
 {
     u32 i;
@@ -2142,6 +2149,7 @@ static s32 aLinkClient(SceStubLibrary *stubLib, SceResidentLibrary *lib)
  * 
  * Returns 0 on success.
  */
+/* Subroutine aLinkLibEntries - Address 0x00000140 */
 static s32 aLinkLibEntries(SceStubLibrary *stubLib)
 {
     u32 i;
