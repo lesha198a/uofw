@@ -27,7 +27,7 @@ s32 sceNetStrncasecmp(const char *s1, const char *s2, SceSize n);
 s32 sceNetApctlGetInfo(s32 code, void *info);
 
 /* SysMemUserForUser: gets the name of the server environment */
-s32 SysMemUserForUser_945E45DA(char *env);
+s32 sceKernelGetNpEnv(char *env);
 
 /* sceHttpStorage_bridge: copies the title ID (1), the application version (2) or the VSH version (3) */
 s32 sceHttpStorage_bridge_EFE06A20(s32 type, char *buf, SceSize size);

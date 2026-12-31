@@ -52,7 +52,7 @@ enum {
     DISCOVER_STATE_MODE0_WAIT_START,
     DISCOVER_STATE_MODE0_WAIT_WOL,
     DISCOVER_STATE_MODE0_WOL,
-    DISCOVER_STATE_MODE1_START,         /* sceNetAdhocctl_lib_1A2B6D03(). */
+    DISCOVER_STATE_MODE1_START,         /* sceNetAdhocctlWoLSuspendStart(). */
     DISCOVER_STATE_MODE1_WAIT_START,
     DISCOVER_STATE_MODE1_WAIT_WOL,
     DISCOVER_STATE_MODE1_WOL,
@@ -287,7 +287,7 @@ s32 sceNetAdhocDiscoverUpdate(void)
         break;
 
     case DISCOVER_STATE_MODE1_START:
-        ret = sceNetAdhocctl_lib_1A2B6D03(&g_param->groupName);
+        ret = sceNetAdhocctlWoLSuspendStart(&g_param->groupName);
         if (ret < 0) {
             g_param->result = ret;
             g_state = DISCOVER_STATE_DONE;

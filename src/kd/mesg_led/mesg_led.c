@@ -1709,8 +1709,8 @@ s32 sceDbmanSelectByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     return ret;
 }
 
-/* Subroutine sceNwman_driver_9555D68D - Address 0x00002B60 */
-s32 sceNwman_driver_9555D68D(u8 *psp, u32 pspSize, u32 *pNewSize)
+/* Subroutine sceUpdaterCheckChunkHeader - Address 0x00002B60 */
+s32 sceUpdaterCheckChunkHeader(u8 *psp, u32 pspSize, u32 *pNewSize)
 {
     s32 ret;
 
@@ -1725,8 +1725,8 @@ s32 sceNwman_driver_9555D68D(u8 *psp, u32 pspSize, u32 *pNewSize)
     return ret;
 }
 
-/* Subroutine sceResmgr_driver_9DC14891 - Address 0x00002C74 */
-s32 sceResmgr_driver_9DC14891(u8 *psp, u32 pspSize, u32 *pNewSize)
+/* Subroutine sceVshGetResourceSize - Address 0x00002C74 */
+s32 sceVshGetResourceSize(u8 *psp, u32 pspSize, u32 *pNewSize)
 {
     s32 oldK1;
     s32 ret;
@@ -2021,8 +2021,8 @@ s32 sceUtilsGetLoadModuleNLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     return ret;
 }
 
-/* Subroutine sceMesgd_driver_102DC8AF - Address 0x00004A0C */
-s32 sceMesgd_driver_102DC8AF(u8 *psp, u32 pspSize, u32 *pNewSize)
+/* Subroutine sceMesgdCutMessageBody - Address 0x00004A0C */
+s32 sceMesgdCutMessageBody(u8 *psp, u32 pspSize, u32 *pNewSize)
 {
     s32 ret;
 
@@ -2037,8 +2037,8 @@ s32 sceMesgd_driver_102DC8AF(u8 *psp, u32 pspSize, u32 *pNewSize)
     return ret;
 }
 
-/* Subroutine sceMesgd_driver_ADD0CB66 - Address 0x00004B20 */
-s32 sceMesgd_driver_ADD0CB66(u8 *psp, u32 pspSize, u32 *pNewSize)
+/* Subroutine sceMesgdCutMessageBodyByPolling - Address 0x00004B20 */
+s32 sceMesgdCutMessageBodyByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
 {
     s32 ret;
 
@@ -2235,8 +2235,8 @@ s32 sceUtilsGetLoadModuleWLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char
     return ret;
 }
 
-/* Subroutine scePauth_driver_F7AA47F6 - Address 0x000058F8 */
-s32 scePauth_driver_F7AA47F6(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+/* Subroutine scePauthDataXDecrypt - Address 0x000058F8 */
+s32 scePauthDataXDecrypt(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
 {
     s32 oldK1;
     s32 ret;
@@ -2257,8 +2257,8 @@ s32 scePauth_driver_F7AA47F6(u8 *psp, u32 pspSize, u32 *pNewSize, const char *se
     return pauthError(ret);
 }
 
-/* Subroutine scePauth_driver_98B83B5D - Address 0x00005ABC */
-s32 scePauth_driver_98B83B5D(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
+/* Subroutine scePauthDataXXDecrypt - Address 0x00005ABC */
+s32 scePauthDataXXDecrypt(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId)
 {
     s32 oldK1;
     s32 ret;

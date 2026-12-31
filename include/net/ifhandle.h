@@ -139,17 +139,17 @@ s32 sceNetIfhandlePollSema(SceUID sema, s32 signal);
  *
  * @return >= 0 on success, otherwise < 0.
  */
-s32 sceNetIfhandle_lib_0C391E9F(s32 partition, s32 size);
+s32 _sce_pspnet_arch_malloc_init(s32 partition, s32 size);
 /** Deletes the heap of the network libraries. */
-s32 sceNetIfhandle_lib_29ED84C5(void);
+s32 _sce_pspnet_arch_malloc_term(void);
 s32 sceNetGetMallocStatInternal(SceNetIfMallocStat *stat);
 
 /** Looks up whether the running game needs special parameters. Called by sceNetIfhandleInit(). */
-void sceNetIfhandle_lib_35FAB6A2(void);
+void sceNetConsistentInit(void);
 /** Forgets the special parameters of the game. */
-void sceNetIfhandle_lib_0B258B5E(void);
+void sceNetConsistentTerm(void);
 /** Gets special parameter 0 - 3 of the running game, 0 if it has none. */
-s32 sceNetIfhandle_lib_07505747(s32 index);
+s32 sceNetConsistentGetValue(s32 index);
 
 /* sceNetIfhandle_driver: for the drivers, in addition to the above */
 
@@ -183,9 +183,9 @@ s32 sceNetSetIfhandleOpt(SceNetIfHandle *handle, void *driverData);
 /** Gets the driver data of a handle. */
 void *sceNetGetIfhandleOpt(SceNetIfHandle *handle);
 /** Finds a handle by interface name, returns NULL if there is none. */
-SceNetIfHandle *sceNetIfhandle_driver_9CBA24D4(const char *name);
+SceNetIfHandle *_sce_pspnet_ifhandle_by_name(const char *name);
 /** Gets the MAC address of an interface. */
-s32 sceNetIfhandle_driver_C5623112(SceNetIfHandle *handle, SceNetIfEtherAddr *addr);
+s32 _sce_pspnet_ifhandle_mac_addr(SceNetIfHandle *handle, SceNetIfEtherAddr *addr);
 
 /**
  * Sets the hooks of pspnet_adhoc_auth. They return < 0 to have the packet dropped.
@@ -194,10 +194,11 @@ s32 sceNetIfhandle_driver_C5623112(SceNetIfHandle *handle, SceNetIfEtherAddr *ad
  * @param sending Called for packets to send with the flag M_ADHOC_AUTH.
  * @param control Called for received authentication packets, which it consumes.
  */
-s32 sceNetIfhandle_driver_0542835F(SceNetAdhocAuthHook received, SceNetAdhocAuthHook sending,
-    SceNetAdhocAuthHook control);
+s32 _sce_pspnet_ifhandle_start_of_adhoc_auth_module_in_ifhandle(SceNetAdhocAuthHook received,
+                                                                SceNetAdhocAuthHook sending,
+                                                                SceNetAdhocAuthHook control);
 /** Removes the hooks of pspnet_adhoc_auth. */
-s32 sceNetIfhandle_driver_773FC77C(void);
+s32 _sce_pspnet_ifhandle_stop_of_adhoc_auth_module_in_ifhandle(void);
 
 /* sceNetIfhandle */
 

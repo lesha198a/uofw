@@ -19,7 +19,7 @@
 
 /* The modes of SceNetAdhocDiscoverParam (uOFW names). */
 #define SCE_NET_ADHOC_DISCOVER_MODE_0       0 /* Starts with sceNetAdhocctlHostDiscoverStart(). */
-#define SCE_NET_ADHOC_DISCOVER_MODE_1       1 /* Starts with sceNetAdhocctl_lib_1A2B6D03(). */
+#define SCE_NET_ADHOC_DISCOVER_MODE_1       1 /* Starts with sceNetAdhocctlWoLSuspendStart(). */
 
 /* What sceNetAdhocDiscoverGetStatus() returns. */
 #define SCE_NET_ADHOC_DISCOVER_STATUS_NONE          0 /* Not started. */

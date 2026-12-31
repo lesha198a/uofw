@@ -958,7 +958,7 @@ struct in_multi *in_addmulti(struct in_addr *ap, struct ifnet *ifp)
         satosin(&ifr.ifr_addr)->sin_len = sizeof(struct sockaddr_in);
         satosin(&ifr.ifr_addr)->sin_family = AF_INET;
         satosin(&ifr.ifr_addr)->sin_addr = *ap;
-        if (sceNet_lib_E9D457B6(ifp, SIOCADDMULTI, (char *)&ifr) < 0) {
+        if (_sce_pspnet_ifp_ifioctl_wait(ifp, SIOCADDMULTI, (char *)&ifr) < 0) {
             LIST_REMOVE(inm, inm_list);
             sceNetFreeInternal(inm);
             _sce_pspnet_splunlock(s);
@@ -1001,7 +1001,7 @@ void in_delmulti(struct in_multi *inm)
         satosin(&ifr.ifr_addr)->sin_family = AF_INET;
         satosin(&ifr.ifr_addr)->sin_addr = inm->inm_addr;
         if (ifp != NULL)
-            sceNet_lib_E9D457B6(ifp, SIOCDELMULTI, (char *)&ifr);
+            _sce_pspnet_ifp_ifioctl_wait(ifp, SIOCDELMULTI, (char *)&ifr);
         sceNetFreeInternal(inm);
     }
     _sce_pspnet_splunlock(s);

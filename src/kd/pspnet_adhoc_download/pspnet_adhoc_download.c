@@ -561,8 +561,8 @@ s32 sceNetAdhocDownloadInitServer(SceSize poolSize)
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceNetAdhocDownload_04077014 - Address 0x00000C04 */
-s32 sceNetAdhocDownload_04077014(SceSize poolSize, s32 partition)
+/* Subroutine sceNetAdhocDownloadInitServerWithMpid - Address 0x00000C04 */
+s32 sceNetAdhocDownloadInitServerWithMpid(SceSize poolSize, s32 partition)
 {
     s32 res;
 
@@ -587,9 +587,9 @@ s32 sceNetAdhocDownloadStartServer(s32 eventPriority, s32 eventStackSize, s32 in
     return ServerStart(eventPriority, eventStackSize, USER_PARTITION, inputPriority, inputStackSize, USER_PARTITION);
 }
 
-/* Subroutine sceNetAdhocDownload_7CAC6934 - Address 0x00000D30 */
-s32 sceNetAdhocDownload_7CAC6934(s32 eventPriority, s32 eventStackSize, s32 eventPartition, s32 inputPriority,
-                                 s32 inputStackSize, s32 inputPartition)
+/* Subroutine sceNetAdhocDownloadStartServerWithMpid - Address 0x00000D30 */
+s32 sceNetAdhocDownloadStartServerWithMpid(s32 eventPriority, s32 eventStackSize, s32 eventPartition, s32 inputPriority,
+                                           s32 inputStackSize, s32 inputPartition)
 {
     if (_sceKernelCheckThreadStack() < 0xFD0)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -1124,8 +1124,8 @@ s32 sceNetAdhocDownloadInitClient(SceSize poolSize)
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceNetAdhocDownload_C8402ACD - Address 0x00001EA0 */
-s32 sceNetAdhocDownload_C8402ACD(SceSize poolSize, s32 partition)
+/* Subroutine sceNetAdhocDownloadInitClientWithMpid - Address 0x00001EA0 */
+s32 sceNetAdhocDownloadInitClientWithMpid(SceSize poolSize, s32 partition)
 {
     s32 res;
 
@@ -1172,9 +1172,9 @@ s32 sceNetAdhocDownloadStartClient(s32 eventPriority, s32 eventStackSize, s32 in
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceNetAdhocDownload_24FD9B7A - Address 0x00002078 */
-s32 sceNetAdhocDownload_24FD9B7A(s32 eventPriority, s32 eventStackSize, s32 eventPartition, s32 inputPriority,
-                                 s32 inputStackSize, s32 inputPartition)
+/* Subroutine sceNetAdhocDownloadStartClientWithMpid - Address 0x00002078 */
+s32 sceNetAdhocDownloadStartClientWithMpid(s32 eventPriority, s32 eventStackSize, s32 eventPartition, s32 inputPriority,
+                                           s32 inputStackSize, s32 inputPartition)
 {
     s32 res;
 
@@ -1794,8 +1794,8 @@ s32 sceNetAdhocDistributeInitServer(SceSize poolSize)
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceNetAdhocDownload_E01A6429 - Address 0x000033CC */
-s32 sceNetAdhocDownload_E01A6429(SceSize poolSize, s32 partition)
+/* Subroutine sceNetAdhocDistributeInitServerWithMpid - Address 0x000033CC */
+s32 sceNetAdhocDistributeInitServerWithMpid(SceSize poolSize, s32 partition)
 {
     s32 res;
 
@@ -1823,10 +1823,11 @@ s32 sceNetAdhocDistributeCreateServer(s32 maxWorkers, s32 workerPriority, s32 wo
                             totalSize, arg, handler, maxConcurrent);
 }
 
-/* Subroutine sceNetAdhocDownload_90B616A4 - Address 0x00003540 */
-s32 sceNetAdhocDownload_90B616A4(s32 maxWorkers, s32 workerPriority, s32 workerStackSize, s32 workerPartition,
-                                 SceSize dataLen, const void *data, const void *extra, s32 totalSize, void *arg,
-                                 SceNetAdhocDownloadDistributeHandler handler, s32 maxConcurrent)
+/* Subroutine sceNetAdhocDistributeCreateServerWithMpid - Address 0x00003540 */
+s32 sceNetAdhocDistributeCreateServerWithMpid(s32 maxWorkers, s32 workerPriority, s32 workerStackSize,
+                                              s32 workerPartition, SceSize dataLen, const void *data, const void *extra,
+                                              s32 totalSize, void *arg, SceNetAdhocDownloadDistributeHandler handler,
+                                              s32 maxConcurrent)
 {
     if (_sceKernelCheckThreadStack() < 0xFC0)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;
@@ -1843,9 +1844,9 @@ s32 sceNetAdhocDistributeStartServer(s32 eventPriority, s32 eventStackSize, s32 
                            USER_PARTITION);
 }
 
-/* Subroutine sceNetAdhocDownload_3E91D2DC - Address 0x0000368C */
-s32 sceNetAdhocDownload_3E91D2DC(s32 eventPriority, s32 eventStackSize, s32 eventPartition, s32 inputPriority,
-                                 s32 inputStackSize, s32 inputPartition)
+/* Subroutine sceNetAdhocDistributeStartServerWithMpid - Address 0x0000368C */
+s32 sceNetAdhocDistributeStartServerWithMpid(s32 eventPriority, s32 eventStackSize, s32 eventPartition,
+                                             s32 inputPriority, s32 inputStackSize, s32 inputPartition)
 {
     if (_sceKernelCheckThreadStack() < 0xFD0)
         return SCE_NET_ERROR_INSUFFICIENT_STACK;

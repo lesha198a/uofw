@@ -91,6 +91,6 @@ s32 sceNetAdhocctlRequestSuspend(void);
 /** Starts a discovery for the given group (mode 0 of sceNetAdhocDiscoverInitStart()). */
 s32 sceNetAdhocctlHostDiscoverStart(const SceNetAdhocctlGroupName *groupName);
 /** Name unknown. Starts a discovery for the given group (mode 1 of sceNetAdhocDiscoverInitStart()). */
-s32 sceNetAdhocctl_lib_1A2B6D03(const SceNetAdhocctlGroupName *groupName);
+s32 sceNetAdhocctlWoLSuspendStart(const SceNetAdhocctlGroupName *groupName);
 
 #endif /* PSPNET_ADHOCCTL_H */

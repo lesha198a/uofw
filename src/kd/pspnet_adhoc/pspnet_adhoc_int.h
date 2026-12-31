@@ -237,8 +237,8 @@ void _sce_pspnet_callout_stop(SceNetCallout *callout);
 AdhocIfnet *_sce_pspnet_ifplookup_lladdr(const u8 *addr);
 
 /* pspnet_adhoc_auth.prx: encrypt and decrypt GameMode data. */
-s32 sceNetAdhocAuth_lib_015A8A64(void *buf, SceSize size);
-s32 sceNetAdhocAuth_lib_AAB06250(void *buf, SceSize size);
+s32 _sce_pspnet_adhoc_gmcrypt_decrypt(void *buf, SceSize size);
+s32 _sce_pspnet_adhoc_gmcrypt_encrypt(void *buf, SceSize size);
 
 /* wlan.prx */
 s32 sceWlanDevIsGameMode(void);

@@ -1030,7 +1030,7 @@ struct mbuf *udpp2p_decode(struct mbuf *m, s32 off, s32 len, u8 type)
     }
 
     if (!encrypted)
-        return sceNetIfhandle_lib_E9BF5332(m, off, len, M_DONTWAIT);
+        return sceNetMCopymWithHdr(m, off, len, M_DONTWAIT);
 
     if (!g_Udpp2pKeySet)
         return NULL;

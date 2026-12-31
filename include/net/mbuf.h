@@ -182,13 +182,13 @@ struct mbuf *sceNetMPullup(struct mbuf *n, s32 len);
 struct mbuf *sceNetMPulldown(struct mbuf *m, s32 off, s32 len, s32 *offp);
 
 /** Like sceNetMCopym(), but copies the packet header even if off0 is not 0. */
-struct mbuf *sceNetIfhandle_lib_E9BF5332(struct mbuf *m, s32 off0, s32 len, s32 wait);
+struct mbuf *sceNetMCopymWithHdr(struct mbuf *m, s32 off0, s32 len, s32 wait);
 
 /** Resets max_linkhdr, max_protohdr, max_hdr and max_datalen to 0. */
-void sceNetIfhandle_lib_0FB8AE0D(void);
+void _sce_pspnet_mbinit(void);
 /** Gets max_linkhdr, max_protohdr, max_hdr and max_datalen; the pointers may be NULL. */
-s32 sceNetIfhandle_lib_5FB31C72(s32 *linkhdr, s32 *protohdr, s32 *hdr, s32 *datalen);
+s32 _sce_pspnet_get_mbuf_variables(s32 *linkhdr, s32 *protohdr, s32 *hdr, s32 *datalen);
 /** Sets max_linkhdr, max_protohdr, max_hdr and max_datalen. */
-s32 sceNetIfhandle_lib_62B20015(s32 linkhdr, s32 protohdr, s32 hdr, s32 datalen);
+s32 _sce_pspnet_set_mbuf_variables(s32 linkhdr, s32 protohdr, s32 hdr, s32 datalen);
 
 #endif /* NET_MBUF_H */

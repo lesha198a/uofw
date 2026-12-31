@@ -30,7 +30,7 @@ s32 sceMeCore_driver_FA398D71(s32 cmd, ...);
 #define VAUDIO_ME_ALC_INIT          0x121 /* (work, samples, gain, unk, unk, params) */
 #define VAUDIO_ME_SRC_CONVERT       0x122 /* (state, in, out, alc) */
 #define VAUDIO_ME_EQ_INIT           0x123 /* (work, samples, freq) */
-#define VAUDIO_ME_CMD_124           0x124 /* (freq, samples), see sceVaudio_E8E78DC8() */
+#define VAUDIO_ME_CMD_124           0x124 /* (freq, samples), see sceVaudioChReserveWithDpc() */
 #define VAUDIO_ME_CMD_125           0x125 /* (pcm, buf, meParam), see sceVaudioOutputBlocking() */
 #define VAUDIO_ME_CMD_126           0x126 /* (), see sceVaudioChRelease() */
 
@@ -197,8 +197,8 @@ s32 sceVaudioOutputBlocking(s32 vol, void *buf)
     return ret;
 }
 
-/* Subroutine sceVaudio_E8E78DC8 - Address 0x0000019C */
-s32 sceVaudio_E8E78DC8(u32 samples, s32 freq, s32 format)
+/* Subroutine sceVaudioChReserveWithDpc - Address 0x0000019C */
+s32 sceVaudioChReserveWithDpc(u32 samples, s32 freq, s32 format)
 {
     s32 oldK1;
     s32 ret;
@@ -340,8 +340,8 @@ s32 sceVaudioChReserveBuffering(s32 samples, s32 freq, s32 format)
     return vaudioChReserve(samples, freq, format, 1, -1);
 }
 
-/* Subroutine sceVaudio_504E4745 - Address 0x000005FC */
-s32 sceVaudio_504E4745(s32 meParam)
+/* Subroutine sceVaudioSetDpcSpeed - Address 0x000005FC */
+s32 sceVaudioSetDpcSpeed(s32 meParam)
 {
     if (g_vaudio.meParam < 0)
         return SCE_ERROR_NOT_INITIALIZED;
@@ -363,8 +363,8 @@ s32 sceVaudioSetEffectType(s32 effect)
     return ret;
 }
 
-/* Subroutine sceVaudio_driver_DCC18F25 - Address 0x00000668 */
-s32 sceVaudio_driver_DCC18F25(void)
+/* Subroutine sceVaudioGetNumberOfEffect - Address 0x00000668 */
+s32 sceVaudioGetNumberOfEffect(void)
 {
     /* Number of effect types? */
     return 5;

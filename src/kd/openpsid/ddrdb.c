@@ -437,9 +437,9 @@ s32 sceDdrdbPrngen(u8 *pDstData)
     return (tmpStatus != SCE_ERROR_OK) ? SCE_ERROR_SEMAPHORE : status; //0x000029B0 - 0x000029BC
 }
 
-/* Subroutine sceDdrdb_F013F8BF - Address 0x00002E2C */
+/* Subroutine sceNpDrmPackageSigvry - Address 0x00002E2C */
 // Name: sceDdrdbSigvryForUser ?
-s32 sceDdrdb_F013F8BF(u8 *pData, u8 *pSig) 
+s32 sceNpDrmPackageSigvry(u8 *pData, u8 *pSig) 
 {
     s32 status;
     s32 tmpStatus;

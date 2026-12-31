@@ -996,14 +996,14 @@ s32 sceHprm_driver_D3F17366(u32 *keys)
     return 0;
 }
 
-/* Subroutine sceHprm_3953DE6B - Address 0x000017D4 */
-s32 sceHprm_3953DE6B(void)
+/* Subroutine sceHprmPeekSircsBuffer - Address 0x000017D4 */
+s32 sceHprmPeekSircsBuffer(void)
 {
     return 0;
 }
 
-/* Subroutine sceHprm_396FD885 - Address 0x000017DC */
-s32 sceHprm_396FD885(void)
+/* Subroutine sceHprmReadSircsBuffer - Address 0x000017DC */
+s32 sceHprmReadSircsBuffer(void)
 {
     return 0;
 }

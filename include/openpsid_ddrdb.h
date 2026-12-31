@@ -152,7 +152,7 @@ extern "C" {
      *
      * @return 0 on success, otherwise < 0.
      */
-    s32 sceDdrdb_F013F8BF(u8 *pData, u8 *pSig);
+    s32 sceNpDrmPackageSigvry(u8 *pData, u8 *pSig);
 
 #ifdef	__cplusplus
 }

@@ -70,6 +70,6 @@ s32 sceMpegBaseCscAvcRange(void *dst, void *dst2, SceMpegBaseCscRange *range, s3
     SceMpegBaseYCrCbBuffer *src);
 s32 sceMpegBaseCscInit(s32 frameWidth);
 s32 sceMpegBaseCscChangePixelFormat(s32 mode);
-s32 sceMpegbase_AC9E717E(s32 frameWidth, const SceMpegBaseCscMatrix *matrix);
+s32 sceMpegBaseCscInitWithCoefficient(s32 frameWidth, const SceMpegBaseCscMatrix *matrix);
 
 #endif /* AVCODEC_MPEGBASE_H */

@@ -62,7 +62,7 @@
 #include <net/pspnet.h>
 
 /* Imports without a header. */
-s32 sceWlanDrv_lib_8D5F551B(s32 flags);
+s32 sceWlanSetNetStackVer(s32 flags);
 /* SysMemUserForUser NID 0x2A3E5280 (sceKernelQueryMemoryInfoForUser), the name libSysMemUserForUser.a gives it. */
 s32 sceKernelQueryMemoryInfo(void *addr, SceUID *partition, s32 *block);
 s32 sceKernelTerminateThread(SceUID thid);
@@ -71,7 +71,7 @@ s32 sceKernelUtilsSha1BlockUpdate(void *ctx, const void *data, u32 size);
 s32 sceKernelUtilsSha1BlockResult(void *ctx, u8 *digest);
 
 /* sceNetIfhandle_lib, not in a header yet. */
-s32 sceNetIfhandle_lib_0C391E9F(s32 partition, s32 size);
+s32 _sce_pspnet_arch_malloc_init(s32 partition, s32 size);
 
 #define SEMA_NAME_THREAD    "SceNetThreadInfo"
 

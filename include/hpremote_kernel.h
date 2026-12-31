@@ -45,8 +45,8 @@ s32 sceHprmGetHpDetect(void);
 s32 sceHprmIsHeadphoneExist(void);
 s32 sceHprmIsRemoteExist(void);
 s32 sceHprmIsMicrophoneExist(void);
-s32 sceHprm_3953DE6B(void);
-s32 sceHprm_396FD885(void);
+s32 sceHprmPeekSircsBuffer(void);
+s32 sceHprmReadSircsBuffer(void);
 
 /** The internal state of the driver. */
 typedef struct SceHprm SceHprm;

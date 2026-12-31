@@ -392,7 +392,7 @@ s32 sceDbmanSelectByPolling(u8 *psp, u32 pspSize, u32 *pNewSize); // sceDbman_dr
  * @param pNewSize Required pointer to receive the plain module size.
  * @return 0 success; < 0 SCE driver error
  */
-s32 sceNwman_driver_9555D68D(u8 *psp, u32 pspSize, u32 *pNewSize); // sceNwman_driver_9555D68D
+s32 sceUpdaterCheckChunkHeader(u8 *psp, u32 pspSize, u32 *pNewSize); // sceNwman_driver_9555D68D
 
 /**
  * Install a (tag, key) pair for the next call of sceUtilsGetLoadModuleILength() and YLength() only.
@@ -405,6 +405,7 @@ s32 sceResmgr_driver_8E6C62C8(void *data); // sceResmgr_driver_8E6C62C8
 
 /**
  * Decrypt a module.
+ * The user mode export (sceResmgr_9DC14891) is imported by vsh/module/vshmain.prx.
  * Supported tags (02g):
  * - 0x0B2B91F0 (type 9, key index 0x5c)
  * @param psp ~PSP encrypted module buffer (MUST be aligned on a 64-bytes boundary).
@@ -412,14 +413,10 @@ s32 sceResmgr_driver_8E6C62C8(void *data); // sceResmgr_driver_8E6C62C8
  * @param pNewSize Required pointer to receive the plain module size.
  * @return 0 success; < 0 SCE driver error
  */
-s32 sceResmgr_driver_9DC14891(u8 *psp, u32 pspSize, u32 *pNewSize); // sceResmgr_driver_9DC14891
+s32 sceVshGetResourceSize(u8 *psp, u32 pspSize, u32 *pNewSize); // sceResmgr_driver_9DC14891
 
 /* Same as sceResmgr_driver_8E6C62C8() for user mode. */
 s32 sceResmgr_8E6C62C8(void *data); // sceResmgr_8E6C62C8
-
-/* Same as sceResmgr_driver_9DC14891() for user mode.
- * Imported by vsh/module/vshmain.prx module. */
-s32 sceResmgr_9DC14891(u8 *psp, u32 pspSize, u32 *pNewSize); // sceResmgr_9DC14891
 
 /**
  * Decrypt a module.
@@ -433,17 +430,17 @@ s32 sceResmgr_9DC14891(u8 *psp, u32 pspSize, u32 *pNewSize); // sceResmgr_9DC148
  * @param pNewSize Required pointer to receive the plain module size.
  * @return 0 success; < 0 SCE driver error
  */
-s32 sceMesgd_driver_102DC8AF(u8 *psp, u32 pspSize, u32 *pNewSize); // sceMesgd_driver_102DC8AF
+s32 sceMesgdCutMessageBody(u8 *psp, u32 pspSize, u32 *pNewSize); // sceMesgd_driver_102DC8AF
 
 /**
- * Same as sceMesgd_driver_102DC8AF() but by polling.
+ * Same as sceMesgdCutMessageBody() but by polling.
  * It seems there is no known module that imports this function, at least in OFW 6.61 (and Go).
  * @param psp ~PSP encrypted module buffer (MUST be aligned on a 64-bytes boundary).
  * @param pspSize Size of the encrypted PRX module (MUST be >= 0x160 bytes).
  * @param pNewSize Required pointer to receive the plain module size.
  * @return 0 success; < 0 SCE driver error
  */
-s32 sceMesgd_driver_ADD0CB66(u8 *psp, u32 pspSize, u32 *pNewSize); // sceMesgd_driver_ADD0CB66
+s32 sceMesgdCutMessageBodyByPolling(u8 *psp, u32 pspSize, u32 *pNewSize); // sceMesgd_driver_ADD0CB66
 
 /**
  * Decrypt a module.
@@ -546,7 +543,7 @@ s32 sceUtilsPrepareGetLoadModuleSLength(u8 *psp, u32 pspSize, const char *secure
  * @param secureId Secure install ID (16-bytes).
  * @return 0 success; < 0 SCE driver error
  */
-s32 scePauth_driver_98B83B5D(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId); // scePauth_driver_98B83B5D
+s32 scePauthDataXXDecrypt(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId); // scePauth_driver_98B83B5D
 
 /**
  * Decrypt a module.
@@ -560,10 +557,6 @@ s32 scePauth_driver_98B83B5D(u8 *psp, u32 pspSize, u32 *pNewSize, const char *se
  * @param secureId Secure install ID (16-bytes).
  * @return 0 success; < 0 SCE driver error
  */
-s32 scePauth_driver_F7AA47F6(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId); // scePauth_driver_F7AA47F6
-
-/* Same as scePauth_driver_98B83B5D() / scePauth_driver_F7AA47F6() for user mode. */
-s32 scePauth_98B83B5D(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId); // scePauth_98B83B5D
-s32 scePauth_F7AA47F6(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId); // scePauth_F7AA47F6
+s32 scePauthDataXDecrypt(u8 *psp, u32 pspSize, u32 *pNewSize, const char *secureId); // scePauth_driver_F7AA47F6
 
 #endif /* MESGLED_H */

@@ -478,8 +478,8 @@ s32 sceMpegBaseCscChangePixelFormat(s32 mode)
     return SCE_ERROR_OK;
 }
 
-/* Subroutine sceMpegbase_AC9E717E - Address 0x00003AF0 */
-s32 sceMpegbase_AC9E717E(s32 frameWidth, const SceMpegBaseCscMatrix *matrix)
+/* Subroutine sceMpegBaseCscInitWithCoefficient - Address 0x00003AF0 */
+s32 sceMpegBaseCscInitWithCoefficient(s32 frameWidth, const SceMpegBaseCscMatrix *matrix)
 {
     s32 oldK1;
 
@@ -498,7 +498,7 @@ s32 sceMpegbase_AC9E717E(s32 frameWidth, const SceMpegBaseCscMatrix *matrix)
 /* Subroutine sceMpegBaseCscInit - Address 0x00003BF8 */
 s32 sceMpegBaseCscInit(s32 frameWidth)
 {
-    return sceMpegbase_AC9E717E(frameWidth, &g_mpegBaseMatrixVideoRange);
+    return sceMpegBaseCscInitWithCoefficient(frameWidth, &g_mpegBaseMatrixVideoRange);
 }
 
 /*

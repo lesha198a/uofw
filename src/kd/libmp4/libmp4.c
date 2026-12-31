@@ -1459,7 +1459,7 @@ s32 sceMp4Init(s32 mode, s32 version)
         Mp4MsvConfig config = g_mp4MsvConfig;
 
         mp4msv_9CA13D1A(1, functions.func);
-        mp4msv_3C2183C7(1, config.mode[mode - 1]);
+        mp4msvSetConfigParam(1, config.mode[mode - 1]);
     }
 
     return ret;

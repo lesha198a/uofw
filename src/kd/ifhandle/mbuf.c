@@ -513,8 +513,8 @@ out:
 }
 
 /* Resets the header size limits. */
-/* Subroutine sceNetIfhandle_lib_0FB8AE0D - Address 0x000025A0 */
-void sceNetIfhandle_lib_0FB8AE0D(void)
+/* Subroutine _sce_pspnet_mbinit - Address 0x000025A0 */
+void _sce_pspnet_mbinit(void)
 {
     s32 oldK1 = pspShiftK1();
 
@@ -560,15 +560,15 @@ struct mbuf *sceNetMCopym(struct mbuf *m, s32 off0, s32 len, s32 wait)
 }
 
 /* Not in NetBSD: like sceNetMCopym(), but the packet header is copied even if off0 is not 0. */
-/* Subroutine sceNetIfhandle_lib_E9BF5332 - Address 0x000026A8 */
-struct mbuf *sceNetIfhandle_lib_E9BF5332(struct mbuf *m, s32 off0, s32 len, s32 wait)
+/* Subroutine sceNetMCopymWithHdr - Address 0x000026A8 */
+struct mbuf *sceNetMCopymWithHdr(struct mbuf *m, s32 off0, s32 len, s32 wait)
 {
     return m_copym0(m, off0, len, wait, 0, 1);
 }
 
 /* Gets the header size limits. */
-/* Subroutine sceNetIfhandle_lib_5FB31C72 - Address 0x000026C8 */
-s32 sceNetIfhandle_lib_5FB31C72(s32 *linkhdr, s32 *protohdr, s32 *hdr, s32 *datalen)
+/* Subroutine _sce_pspnet_get_mbuf_variables - Address 0x000026C8 */
+s32 _sce_pspnet_get_mbuf_variables(s32 *linkhdr, s32 *protohdr, s32 *hdr, s32 *datalen)
 {
     s32 oldK1 = pspShiftK1();
 
@@ -592,8 +592,8 @@ s32 sceNetIfhandle_lib_5FB31C72(s32 *linkhdr, s32 *protohdr, s32 *hdr, s32 *data
 }
 
 /* Sets the header size limits. */
-/* Subroutine sceNetIfhandle_lib_62B20015 - Address 0x00002770 */
-s32 sceNetIfhandle_lib_62B20015(s32 linkhdr, s32 protohdr, s32 hdr, s32 datalen)
+/* Subroutine _sce_pspnet_set_mbuf_variables - Address 0x00002770 */
+s32 _sce_pspnet_set_mbuf_variables(s32 linkhdr, s32 protohdr, s32 hdr, s32 datalen)
 {
     s32 oldK1 = pspShiftK1();
 

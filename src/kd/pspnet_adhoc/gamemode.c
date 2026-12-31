@@ -153,7 +153,7 @@ s32 sceNetAdhocGameModeUpdateMaster(void)
         goto end;
     }
     sceKernelMemcpy(buf->buf, buf->data, buf->size);
-    ret = sceNetAdhocAuth_lib_AAB06250(buf->buf, buf->bufSize);
+    ret = _sce_pspnet_adhoc_gmcrypt_encrypt(buf->buf, buf->bufSize);
     if (ret < 0)
         goto end;
     ret = sceWlanGPSend(GAMEMODE_MASTER_SEND_ID, buf->buf, buf->bufSize);
@@ -322,7 +322,7 @@ static s32 gameModeUpdateBuffer(s32 id, SceNetAdhocGameModeOptData *opt, s32 int
     if (ret < 0)
         goto end;
     if (info.flag & 1) {
-        ret = sceNetAdhocAuth_lib_015A8A64(buf->buf, buf->bufSize);
+        ret = _sce_pspnet_adhoc_gmcrypt_decrypt(buf->buf, buf->bufSize);
         if (ret < 0)
             goto end;
         sceKernelMemcpy(buf->data, buf->buf, buf->size);

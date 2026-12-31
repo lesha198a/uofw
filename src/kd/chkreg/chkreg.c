@@ -281,8 +281,8 @@ out:
     return status;
 }
 
-// Subroutine sceChkreg_driver_9C6E1D34 - Address 0x0000051C
-s32 sceChkreg_driver_9C6E1D34(const u8 *arg0, u8 *pHash)
+// Subroutine sceChkregGetGmshrHash - Address 0x0000051C
+s32 sceChkregGetGmshrHash(const u8 *arg0, u8 *pHash)
 {
     s32 status = SCE_ERROR_SEMAPHORE;
     u8 *pHashData;

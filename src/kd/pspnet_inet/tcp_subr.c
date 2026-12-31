@@ -210,10 +210,10 @@ void tcp_init(void)
     in_pcbinit(&tcbtable, tcbhashsize, tcbhashsize);
     LIST_INIT(&tcp_delacks);
 
-    sceNetIfhandle_lib_5FB31C72(&linkhdr, &protohdr, NULL, NULL);
+    _sce_pspnet_get_mbuf_variables(&linkhdr, &protohdr, NULL, NULL);
     if (protohdr < (s32)(sizeof(struct ip) + sizeof(struct tcphdr)))
         protohdr = sizeof(struct ip) + sizeof(struct tcphdr);
-    sceNetIfhandle_lib_62B20015(linkhdr, protohdr, 0, 0);
+    _sce_pspnet_set_mbuf_variables(linkhdr, protohdr, 0, 0);
 
     icmp_mtudisc_callback_register(tcp_mtudisc_callback);
 
@@ -320,7 +320,7 @@ s32 tcp_respond(
     s32 family; /* family on packet, not inpcb/in6pcb! */
     struct tcphdr *th;
 
-    sceNetIfhandle_lib_5FB31C72(&linkhdr, NULL, NULL, NULL);
+    _sce_pspnet_get_mbuf_variables(&linkhdr, NULL, NULL, NULL);
     if (tp != NULL && (flags & TH_RST) == 0) {
         if (tp->t_inpcb)
             win = sbspace(&tp->t_inpcb->inp_socket->so_rcv);

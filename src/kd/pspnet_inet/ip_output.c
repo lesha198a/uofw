@@ -397,7 +397,7 @@ sendit:
             }
             *mnext = m;
             mnext = &m->m_nextpkt;
-            sceNetIfhandle_lib_5FB31C72(&linkhdr, NULL, NULL, NULL);
+            _sce_pspnet_get_mbuf_variables(&linkhdr, NULL, NULL, NULL);
             m->m_data += linkhdr;
             mhip = mtod(m, struct ip *);
             *mhip = *ip;
@@ -521,7 +521,7 @@ static struct mbuf *ip_insertoptions(struct mbuf *m, struct mbuf *opt, s32 *phle
         n->m_next = m;
         m = n;
         m->m_len = optlen + sizeof(struct ip);
-        sceNetIfhandle_lib_5FB31C72(&linkhdr, NULL, NULL, NULL);
+        _sce_pspnet_get_mbuf_variables(&linkhdr, NULL, NULL, NULL);
         m->m_data += linkhdr;
         sceNetBcopy(ip, mtod(m, char *), sizeof(struct ip));
     } else {

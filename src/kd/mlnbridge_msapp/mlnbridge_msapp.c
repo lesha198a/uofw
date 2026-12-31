@@ -5,8 +5,8 @@
 #include <sysmem_sysclib.h>
 
 SCE_MODULE_INFO("sceMlnBridge_MSApp_Driver", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_EXCLUSIVE_START | SCE_MODULE_ATTR_EXCLUSIVE_LOAD, 1, 1);
-SCE_MODULE_BOOTSTART("sceMlnBridge_msapp_driver_0ED6A564");
-SCE_MODULE_STOP("sceMlnBridge_msapp_driver_C41F1B67");
+SCE_MODULE_BOOTSTART("_mlnMlnBridgeMSAppStart");
+SCE_MODULE_STOP("_mlnMlnBridgeMSAppStop");
 SCE_SDK_VERSION(SDK_VERSION);
 
 // Headers
@@ -90,10 +90,10 @@ u32 sub_000003E0(const char *dirName, const char *keyName, void *data, SceSize l
 }
 
 /*
-  Subroutine sceMlnBridge_msapp_D527DEB0 - Address 0x00000000 
+  Subroutine mlnConfirmParentalPassword - Address 0x00000000 
   Exported in sceMlnBridge_msapp
  */
-s32 sceMlnBridge_msapp_D527DEB0(const char *ptr, s32 size) {
+s32 mlnConfirmParentalPassword(const char *ptr, s32 size) {
     char data[5] = { 0 };
     s32 res = SCE_ERROR_PRIV_REQUIRED;
     s32 oldK1 = pspShiftK1();
@@ -117,28 +117,28 @@ s32 sceMlnBridge_msapp_D527DEB0(const char *ptr, s32 size) {
 }
 
 /*
- Subroutine module_start - Address 0x000000F0 - Aliases: sceMlnBridge_msapp_driver_0ED6A564
+ Subroutine module_start - Address 0x000000F0 - Aliases: _mlnMlnBridgeMSAppStart
  Exported in syslib
  Exported in sceMlnBridge_msapp_driver
  */
-s32 sceMlnBridge_msapp_driver_0ED6A564(SceSize args __attribute__((unused)), const void *argp __attribute__((unused))) {
+s32 _mlnMlnBridgeMSAppStart(SceSize args __attribute__((unused)), const void *argp __attribute__((unused))) {
     return SCE_ERROR_OK;
 }
 
 /*
- Subroutine module_stop - Address 0x000000F8 - Aliases: sceMlnBridge_msapp_driver_C41F1B67
+ Subroutine module_stop - Address 0x000000F8 - Aliases: _mlnMlnBridgeMSAppStop
  Exported in syslib
  Exported in sceMlnBridge_msapp_driver
  */
-s32 sceMlnBridge_msapp_driver_C41F1B67(SceSize args __attribute__((unused)), const void *argp __attribute__((unused))) {
+s32 _mlnMlnBridgeMSAppStop(SceSize args __attribute__((unused)), const void *argp __attribute__((unused))) {
     return SCE_ERROR_OK;
 }
 
 /*
- Subroutine sceMlnBridge_msapp_3811BA77 - Address 0x00000100
+ Subroutine mlnRtcGetCurrentSecureTick - Address 0x00000100
  Exported in sceMlnBridge_msapp
  */
-s32 sceMlnBridge_msapp_3811BA77(u64 *tick) {
+s32 mlnRtcGetCurrentSecureTick(u64 *tick) {
     s32 res = SCE_ERROR_PRIV_REQUIRED;
     s32 oldK1 = pspShiftK1();
     
@@ -153,12 +153,12 @@ s32 sceMlnBridge_msapp_3811BA77(u64 *tick) {
 }
 
 /*
- Subroutine sceMlnBridge_msapp_F02B9478 - Address 0x0000014C 
+ Subroutine mlnLoadModule - Address 0x0000014C 
  Exported in sceMlnBridge_msapp
  0x00000814: "flash0:/vsh/module/mlncmn.prx"
  0x00000834: "flash0:/vsh/module/mcore.prx"
  */
-s32 sceMlnBridge_msapp_F02B9478(u32 arg0) {
+s32 mlnLoadModule(u32 arg0) {
     s32 res = -1;
     ModuleInfo modules[4] = {
         { "flash0:/vsh/module/mlncmn.prx", NULL },
@@ -182,11 +182,11 @@ s32 sceMlnBridge_msapp_F02B9478(u32 arg0) {
 
 /*
  ok
- Subroutine sceMlnBridge_msapp_CC6037D7 - Address 0x000001D8 
+ Subroutine mlnLoadNpCommerce2StoreModule - Address 0x000001D8 
  Exported in sceMlnBridge_msapp
  "flash0:/kd/np_commerce2_store.prx" ref
  */
-s32 sceMlnBridge_msapp_CC6037D7(void) {
+s32 mlnLoadNpCommerce2StoreModule(void) {
     s32 res = 0;
     ModuleInfo module = {
         "flash0:/kd/np_commerce2_store.prx",
@@ -200,10 +200,10 @@ s32 sceMlnBridge_msapp_CC6037D7(void) {
 }
 
 /*
- Subroutine sceMlnBridge_msapp_494B3B0B - Address 0x00000220 
+ Subroutine mlnSetCGMSACopyNever - Address 0x00000220 
  Exported in sceMlnBridge_msapp
  */
-s32 sceMlnBridge_msapp_494B3B0B(void) {
+s32 mlnSetCGMSACopyNever(void) {
     s32 oldK1 = pspShiftK1();
     s32 model = sceKernelGetModel();
     s32 res = 0;
@@ -217,10 +217,10 @@ s32 sceMlnBridge_msapp_494B3B0B(void) {
 }
  
 /*
- Subroutine sceMlnBridge_msapp_0398DEFF - Address 0x00000284  
+ Subroutine mlnCapabilityHasSbrSupport - Address 0x00000284  
  Exported in sceMlnBridge_msapp
 */
-s32 sceMlnBridge_msapp_0398DEFF(void) {
+s32 mlnCapabilityHasSbrSupport(void) {
     s32 oldK1 = pspShiftK1();
     s32 res = sceKernelGetModel();
     pspSetK1(oldK1);
@@ -228,10 +228,10 @@ s32 sceMlnBridge_msapp_0398DEFF(void) {
 }
 
 /*
- Subroutine sceMlnBridge_msapp_7AD66017 - Address 0x000002B4 
+ Subroutine mlnCapabilityHasBluetooth - Address 0x000002B4 
  Exported in sceMlnBridge_msapp
 */
-s32 sceMlnBridge_msapp_7AD66017(void) {
+s32 mlnCapabilityHasBluetooth(void) {
     s32 oldK1 = pspShiftK1();
     u32 model = sceKernelGetModel();
     pspSetK1(oldK1);

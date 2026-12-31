@@ -271,8 +271,8 @@ s32 sceVideocodecGetFrameCrop(SceVideocodecCodec *info, u32 type)
     return ret;
 }
 
-/* Subroutine sceVideocodec_893B32B1 - Address 0x00001308 */
-s32 sceVideocodec_893B32B1(SceVideocodecCodec *info, u32 type)
+/* Subroutine sceVideocodecSetMultiSeiMode - Address 0x00001308 */
+s32 sceVideocodecSetMultiSeiMode(SceVideocodecCodec *info, u32 type)
 {
     s32 oldK1;
     s32 ret;

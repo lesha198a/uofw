@@ -262,8 +262,8 @@ s32 sceUsbstorRecvData(void *buf, SceSize size, u32 timeout)
     return usbstorBulkRecv(timeout);
 }
 
-/* Subroutine sceUsbstor_internal_489E6BF1 - Address 0x0000041C */
-s32 sceUsbstor_internal_489E6BF1(SceUsbstorHandler *handler)
+/* Subroutine sceUsbstorRegisterHdlr - Address 0x0000041C */
+s32 sceUsbstorRegisterHdlr(SceUsbstorHandler *handler)
 {
     s32 i;
     s32 j;
@@ -312,8 +312,8 @@ s32 sceUsbstor_internal_489E6BF1(SceUsbstorHandler *handler)
     return 0;
 }
 
-/* Subroutine sceUsbstor_internal_2CAFEFF1 - Address 0x000005B0 */
-s32 sceUsbstor_internal_2CAFEFF1(SceUsbstorHandler *handler)
+/* Subroutine sceUsbstorUnregisterHdlr - Address 0x000005B0 */
+s32 sceUsbstorUnregisterHdlr(SceUsbstorHandler *handler)
 {
     s32 i;
     u32 lun;

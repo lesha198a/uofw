@@ -100,12 +100,12 @@ s32 domaininit(void)
                 (*pr->pr_init)();
     }
 
-    sceNetIfhandle_lib_5FB31C72(&linkhdr, &protohdr, &hdr, &datalen);
+    _sce_pspnet_get_mbuf_variables(&linkhdr, &protohdr, &hdr, &datalen);
     if (linkhdr < 16) /* XXX */
         linkhdr = 16;
     hdr = linkhdr + protohdr;
     datalen = MHLEN - hdr;
-    sceNetIfhandle_lib_62B20015(linkhdr, protohdr, hdr, datalen);
+    _sce_pspnet_set_mbuf_variables(linkhdr, protohdr, hdr, datalen);
 
     _sce_pspnet_callout_init(&pffasttimo_ch);
     _sce_pspnet_callout_init(&pfslowtimo_ch);

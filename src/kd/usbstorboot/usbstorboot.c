@@ -398,7 +398,7 @@ s32 pcStart(void)
 /* Subroutine sub_000005CC - Address 0x000005CC */
 static s32 ps3Register(void)
 {
-    if (sceUsbstor_internal_489E6BF1(&g_ps3Handler) < 0)
+    if (sceUsbstorRegisterHdlr(&g_ps3Handler) < 0)
         return 1;
     return 0;
 }
@@ -406,7 +406,7 @@ static s32 ps3Register(void)
 /* Subroutine sub_000005F0 - Address 0x000005F0 */
 static s32 ps3Unregister(void)
 {
-    if (sceUsbstor_internal_2CAFEFF1(&g_ps3Handler) < 0)
+    if (sceUsbstorUnregisterHdlr(&g_ps3Handler) < 0)
         return 1;
     return 0;
 }
@@ -743,7 +743,7 @@ static s32 pcRemoveAct(s8 *sense)
 static s32 pcRegister(void)
 {
     g_pc.lockTick = 0;
-    if (sceUsbstor_internal_489E6BF1(&g_pcHandler) < 0)
+    if (sceUsbstorRegisterHdlr(&g_pcHandler) < 0)
         return 1;
     return 0;
 }
@@ -751,7 +751,7 @@ static s32 pcRegister(void)
 /* Subroutine sub_00000FF8 - Address 0x00000FF8 */
 static s32 pcUnregister(void)
 {
-    if (sceUsbstor_internal_2CAFEFF1(&g_pcHandler) < 0)
+    if (sceUsbstorUnregisterHdlr(&g_pcHandler) < 0)
         return 1;
     return 0;
 }

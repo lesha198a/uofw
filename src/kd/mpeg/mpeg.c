@@ -3681,7 +3681,7 @@ static s32 mpegVideocodecSetOption(SceVideocodecCodec *codec, s32 option)
 
     mpegLockLwMutex(&g_avcMutex);
     codec->unk88 = option;
-    ret = sceVideocodec_893B32B1(codec, 0);
+    ret = sceVideocodecSetMultiSeiMode(codec, 0);
     mpegUnlockLwMutex(&g_avcMutex);
     return ret;
 }

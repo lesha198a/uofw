@@ -335,8 +335,8 @@ s32 vshLoadModule(u32 index)
 }
 
 /* Read a theme/sound setting of the registry: 0 color_mode, 1 system_color, 2 wallpaper_mode, 3 operation_sound_mode. */
-/* Subroutine sceVshBridge_msapp_A3193F14 - Address 0x0000028C */
-s32 sceVshBridge_msapp_A3193F14(u32 index)
+/* Subroutine vshGetSystemParameter - Address 0x0000028C */
+s32 vshGetSystemParameter(u32 index)
 {
     s32 oldK1;
     s32 value;
@@ -366,8 +366,8 @@ s32 sceVshBridge_msapp_A3193F14(u32 index)
 }
 
 /* Read wallpaper number index (0-26) into buf. */
-/* Subroutine sceVshBridge_msapp_D0F7E7BF - Address 0x000003C4 */
-s32 sceVshBridge_msapp_D0F7E7BF(s32 index, void *buf, SceSize size)
+/* Subroutine vshGetSystemBGTexture - Address 0x000003C4 */
+s32 vshGetSystemBGTexture(s32 index, void *buf, SceSize size)
 {
     s32 oldK1;
     SceUID fd;
@@ -626,8 +626,8 @@ s32 vshImposeChanges(void)
 }
 
 /* Whether the PSP is a PSP Go: model 4 (PSP_GO, 05g), or 5, 7 or 9 (06g, 08g and 10g, never released). */
-/* Subroutine sceVshBridge_msapp_0212DA4A - Address 0x00000F04 */
-s32 sceVshBridge_msapp_0212DA4A(void)
+/* Subroutine vshCapabilityHasEFlash - Address 0x00000F04 */
+s32 vshCapabilityHasEFlash(void)
 {
     s32 oldK1;
     u32 model;
@@ -648,9 +648,9 @@ s32 sceVshBridge_msapp_0212DA4A(void)
     return ret;
 }
 
-/* The same as sceVshBridge_msapp_0212DA4A(). */
-/* Subroutine sceVshBridge_msapp_1463101C - Address 0x00000F88 */
-s32 sceVshBridge_msapp_1463101C(void)
+/* The same as vshCapabilityHasEFlash(). */
+/* Subroutine vshCapabilityHasBluetooth - Address 0x00000F88 */
+s32 vshCapabilityHasBluetooth(void)
 {
     s32 oldK1;
     u32 model;

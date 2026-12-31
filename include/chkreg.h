@@ -78,7 +78,7 @@ s32 sceChkregCheckRegion(u32 umdMediaType, u32 regionId);
  * API has been found yet. And the wrapping API also does not appear to be called anywhere. The wrapping
  * API has been added in FW 2.00.
  */
-s32 sceChkreg_driver_9C6E1D34(const u8 *arg0, u8 *pHash);
+s32 sceChkregGetGmshrHash(const u8 *arg0, u8 *pHash);
 
 /* QA flag. If this bit is set in the PS flags then "Debug settings" are available in the XMB menu. */
 #define SCE_CHKREG_PS_FLAGS_QAF      0x00000001

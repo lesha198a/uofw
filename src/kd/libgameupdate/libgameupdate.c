@@ -446,7 +446,7 @@ static s32 gameUpdateHttpOpenRequest(void)
 
     sceKernelMemset(url, 0, 256);
     sceKernelMemset(env, 0, 9);
-    ret = SysMemUserForUser_945E45DA(env);
+    ret = sceKernelGetNpEnv(env);
     if (ret >= 0) {
         sceNetStrncpy(url + sceNetStrlen(url), "https://a0.ww.", 15);
         sceNetStrncpy(url + sceNetStrlen(url), env, 9);

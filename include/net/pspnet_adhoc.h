@@ -167,9 +167,9 @@ s32 sceNetAdhocGameModeDeleteReplica(s32 id);
 /* The same, but keeps all 32 bits of the flag. */
 s32 sceNetAdhocGameModeUpdateReplicaInternal(s32 id, SceNetAdhocGameModeOptData *opt);
 /* Clear/read the PDP and PTP statistics (24 and 124 bytes of counters). */
-void sceNetAdhoc_lib_F9240FBA(void);
-s32 sceNetAdhoc_lib_1059683E(void *stat);
-void sceNetAdhoc_lib_62B875A8(void);
-s32 sceNetAdhoc_lib_2CA12790(void *stat);
+void sceNetAdhocPdpResetPerformanceCounter(void);
+s32 sceNetAdhocPdpGetPerformanceCounter(void *stat);
+void sceNetAdhocPtpResetPerformanceCounter(void);
+s32 sceNetAdhocPtpGetPerformanceCounter(void *stat);
 
 #endif /* PSPNET_ADHOC_H */

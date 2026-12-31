@@ -30,7 +30,7 @@ void sub_A1E8(void)
     g_140C8[8] = '\0';
 }
 
-s32 SysMemUserForUser_945E45DA(char *arg)
+s32 sceKernelGetNpEnv(char *arg)
 {
     s32 oldK1 = pspShiftK1();
     if (arg == NULL || !pspK1PtrOk(arg)) {

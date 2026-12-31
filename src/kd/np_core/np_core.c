@@ -18,7 +18,7 @@
 SCE_MODULE_INFO("sceNpCore", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_EXCLUSIVE_LOAD | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 1);
 SCE_SDK_VERSION(SDK_VERSION);
 
-/* Imports without a prototype in include/. The first one is SysMemUserForUser_945E45DA(). */
+/* Imports without a prototype in include/. The first one is sceKernelGetNpEnv(). */
 s32 SysMemForKernel_7FF2F35A(char *env);
 s32 sceOpenPSIDGetPSID(SceConsoleId *consoleId, s32 mode);
 

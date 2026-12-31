@@ -94,7 +94,7 @@ s32 sceNetAdhocPdpCreate(const u8 *mac, u16 port, u32 bufSize, s32 flags)
     if (mac == NULL || flags != 0)
         return SCE_NET_ADHOC_ERROR_INVALID_ARG;
 
-    delay = sceNetIfhandle_lib_07505747(3);
+    delay = sceNetConsistentGetValue(3);
     if (delay != 0)
         sceKernelDelayThread(delay);
 
@@ -534,14 +534,14 @@ s32 sceNetAdhocPdpRecvWithRfInfo(s32 id, u8 *srcAddr, u16 *sport, void *buf, s32
     return pdpRecvById(id, srcAddr, sport, buf, len, timeout, flags, extra);
 }
 
-/* Subroutine sceNetAdhoc_lib_F9240FBA - Address 0x00002060 */
-void sceNetAdhoc_lib_F9240FBA(void)
+/* Subroutine sceNetAdhocPdpResetPerformanceCounter - Address 0x00002060 */
+void sceNetAdhocPdpResetPerformanceCounter(void)
 {
     sceKernelMemset(&g_pdpStats, 0, sizeof(g_pdpStats));
 }
 
-/* Subroutine sceNetAdhoc_lib_1059683E - Address 0x00002088 */
-s32 sceNetAdhoc_lib_1059683E(void *stat)
+/* Subroutine sceNetAdhocPdpGetPerformanceCounter - Address 0x00002088 */
+s32 sceNetAdhocPdpGetPerformanceCounter(void *stat)
 {
     if (stat == NULL)
         return SCE_NET_ADHOC_ERROR_INVALID_ARG;

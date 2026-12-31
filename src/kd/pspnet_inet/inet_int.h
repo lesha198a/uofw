@@ -290,7 +290,7 @@ void _sce_pspnet_microtime(struct timeval *tv);
 
 struct ifnet;
 /* The ioctl of an interface; < 0 on failure. */
-s32 sceNet_lib_E9D457B6(struct ifnet *ifp, u32 cmd, char *data);
+s32 _sce_pspnet_ifp_ifioctl_wait(struct ifnet *ifp, u32 cmd, char *data);
 
 struct uio;
 s32 _sce_pspnet_uiomove(void *cp, s32 n, struct uio *uio);

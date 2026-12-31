@@ -137,7 +137,7 @@ s32 smf_ApPs_GetMetaDataHndlByIndex(SmfMovie movie, SmfTrackHandle track, u32 in
     u32 *type, u16 *language, u16 *encoding, u16 *size);
 s32 smf_ApPs_GetMetaData(SmfMetaDataHandle handle, u32 offset, u32 size, void *buf);
 /* Set the debug level and the callbacks of mp4msv. */
-void mp4msv_3C2183C7(u32 arg0, const u32 *config);
+void mp4msvSetConfigParam(u32 arg0, const u32 *config);
 void mp4msv_9CA13D1A(u32 arg0, const void *const *functions);
 
 

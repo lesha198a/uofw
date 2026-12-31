@@ -84,7 +84,7 @@ typedef struct {
 /* avcodec.prx only: type must be 0. info->unk84 receives the frame crop (0x10 bytes). */
 s32 sceVideocodecGetFrameCrop(SceVideocodecCodec *info, u32 type);
 /* avcodec.prx only: type must be 0. ME video command 7. */
-s32 sceVideocodec_893B32B1(SceVideocodecCodec *info, u32 type);
+s32 sceVideocodecSetMultiSeiMode(SceVideocodecCodec *info, u32 type);
 s32 sceVideocodec_D95C24D5(SceVideocodecD95C24D5Param *param);
 
 #endif /* AVCODEC_VIDEOCODEC_H */

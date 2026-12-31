@@ -350,7 +350,7 @@ restart:
                             goto nopages;
                         mlen = MCLBYTES;
                         if (atomic && top == NULL) {
-                            sceNetIfhandle_lib_5FB31C72(NULL, NULL, &max_hdr, NULL);
+                            _sce_pspnet_get_mbuf_variables(NULL, NULL, &max_hdr, NULL);
                             len = min(MCLBYTES - max_hdr, resid);
                             m->m_data += max_hdr;
                         } else

@@ -492,8 +492,8 @@ s32 _sce_pspnet_ifioctl_sync(const char *name, s32 *result)
     return 0;
 }
 
-/* Subroutine sceNet_lib_E9D457B6 - Address 0x00006B28 */
-s32 sceNet_lib_E9D457B6(struct ifnet *ifp, u32 cmd, void *data)
+/* Subroutine _sce_pspnet_ifp_ifioctl_wait - Address 0x00006B28 */
+s32 _sce_pspnet_ifp_ifioctl_wait(struct ifnet *ifp, u32 cmd, void *data)
 {
     s32 ret;
 

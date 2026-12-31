@@ -574,7 +574,7 @@ send:
      * the template for sends on this connection.
      */
     if (len) {
-        sceNetIfhandle_lib_5FB31C72(&linkhdr, NULL, NULL, NULL);
+        _sce_pspnet_get_mbuf_variables(&linkhdr, NULL, NULL, NULL);
         if (tp->t_force && len == 1)
             tcpstat.tcps_sndprobe++;
         else if (SEQ_LT(tp->snd_nxt, tp->snd_max)) {
@@ -618,7 +618,7 @@ send:
         if ((u32)(off + len) == so->so_snd.sb_cc)
             flags |= TH_PUSH;
     } else {
-        sceNetIfhandle_lib_5FB31C72(&linkhdr, NULL, NULL, NULL);
+        _sce_pspnet_get_mbuf_variables(&linkhdr, NULL, NULL, NULL);
         if (tp->t_flags & TF_ACKNOW)
             tcpstat.tcps_sndacks++;
         else if (flags & (TH_SYN | TH_FIN | TH_RST))

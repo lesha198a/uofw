@@ -54,7 +54,7 @@ s32 sceNetInit(SceSize poolSize, s32 calloutPriority, SceSize calloutStack, s32 
     if (ret >= 0) {
         ret = net_ifhandle_init(partition, poolSize);
         if (ret >= 0) {
-            sceNetIfhandle_lib_0FB8AE0D();
+            _sce_pspnet_mbinit();
             ret = callout_init(calloutPriority, partition, 4096);
             if (ret >= 0) {
                 ret = spl_init();
@@ -67,7 +67,7 @@ s32 sceNetInit(SceSize poolSize, s32 calloutPriority, SceSize calloutStack, s32 
                             if (ret >= 0) {
                                 ifinit();
                                 bpf_init(8);
-                                sceWlanDrv_lib_8D5F551B(0x20000);
+                                sceWlanSetNetStackVer(0x20000);
                                 return 0;
                             }
                         }
@@ -83,7 +83,7 @@ s32 sceNetInit(SceSize poolSize, s32 calloutPriority, SceSize calloutStack, s32 
     spl_term();
     callout_term();
     net_ifhandle_term();
-    sceWlanDrv_lib_8D5F551B(0x10000);
+    sceWlanSetNetStackVer(0x10000);
     return ret;
 }
 
@@ -98,7 +98,7 @@ s32 sceNetTerm(void)
     spl_term();
     callout_term();
     net_ifhandle_term();
-    sceWlanDrv_lib_8D5F551B(0x10000);
+    sceWlanSetNetStackVer(0x10000);
     return 0;
 }
 

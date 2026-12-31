@@ -31,8 +31,8 @@
 #define SCE_USBSTOR_CMD_NOT_HANDLED             (-3)
 
 /*
- * Command handler, registered with sceUsbstor_internal_489E6BF1(). The driver keeps a pointer to it, so it must stay
- * valid until sceUsbstor_internal_2CAFEFF1() removed it.
+ * Command handler, registered with sceUsbstorRegisterHdlr(). The driver keeps a pointer to it, so it must stay
+ * valid until sceUsbstorUnregisterHdlr() removed it.
  */
 typedef struct SceUsbstorHandler {
     u8 attr;        /* bits 0-2 and 6 only (0x40 in usbstorboot); other bits make the registration fail */
@@ -51,9 +51,9 @@ typedef struct SceUsbstorHandler {
 } SceUsbstorHandler;
 
 /* Registers a command handler. Returns 0 or a SCE_ERROR_USBSTOR_* error. */
-s32 sceUsbstor_internal_489E6BF1(SceUsbstorHandler *handler);
-/* Removes a command handler registered with sceUsbstor_internal_489E6BF1(). */
-s32 sceUsbstor_internal_2CAFEFF1(SceUsbstorHandler *handler);
+s32 sceUsbstorRegisterHdlr(SceUsbstorHandler *handler);
+/* Removes a command handler registered with sceUsbstorRegisterHdlr(). */
+s32 sceUsbstorUnregisterHdlr(SceUsbstorHandler *handler);
 
 /* Sends size bytes of buf to the host as the data of the current command, waiting at most timeout microseconds. */
 s32 sceUsbstorSendData(void *buf, SceSize size, u32 timeout);

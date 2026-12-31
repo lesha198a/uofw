@@ -41,9 +41,9 @@ static inline s32 hex_value(char c)
 /* Subroutine net_ifhandle_init - Address 0x00008680 */
 s32 net_ifhandle_init(SceUID partId, SceSize poolSize)
 {
-    s32 ret = sceNetIfhandle_lib_0C391E9F(partId, poolSize);
+    s32 ret = _sce_pspnet_arch_malloc_init(partId, poolSize);
     if (ret < 0) {
-        sceNetIfhandle_lib_29ED84C5();
+        _sce_pspnet_arch_malloc_term();
         return ret;
     }
     return 0;
@@ -52,7 +52,7 @@ s32 net_ifhandle_init(SceUID partId, SceSize poolSize)
 /* Subroutine net_ifhandle_term - Address 0x000086C0 */
 s32 net_ifhandle_term(void)
 {
-    sceNetIfhandle_lib_29ED84C5();
+    _sce_pspnet_arch_malloc_term();
     return 0;
 }
 

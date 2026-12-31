@@ -197,7 +197,7 @@ void sceNetIfhandleTerm(void)
     for (i = 0; i < SCE_NET_IFHANDLE_MAX; i++)
         g_handles[i] = NULL;
     g_eventFlag = 0;
-    sceNetIfhandle_lib_0B258B5E();
+    sceNetConsistentTerm();
 
     pspSetK1(oldK1);
 }
@@ -222,7 +222,7 @@ void sceNetIfhandleIfStart(SceNetIfnet *ifp, struct mbuf *m)
         return;
     }
 
-    dropCount = sceNetIfhandle_lib_07505747(1);
+    dropCount = sceNetConsistentGetValue(1);
     if (dropCount != 0 && (m->m_flags & M_ADHOC_AUTH) && g_startCount++ % dropCount != 0) {
         sceNetMFreem(m);
         pspSetK1(oldK1);
@@ -372,7 +372,7 @@ s32 sceNetIfhandleInit(SceUID eventFlag)
     g_recvQueue.len = 0;
     g_recvQueue.maxLen = 0;
     g_recvQueue.drops = 0;
-    sceNetIfhandle_lib_35FAB6A2();
+    sceNetConsistentInit();
 
     pspSetK1(oldK1);
     return 0;
@@ -567,9 +567,10 @@ void *sceNetGetIfhandleOpt(SceNetIfHandle *handle)
     return handle->driverData;
 }
 
-/* Subroutine sceNetIfhandle_driver_0542835F - Address 0x00000B8C */
-s32 sceNetIfhandle_driver_0542835F(SceNetAdhocAuthHook received, SceNetAdhocAuthHook sending,
-    SceNetAdhocAuthHook control)
+/* Subroutine _sce_pspnet_ifhandle_start_of_adhoc_auth_module_in_ifhandle - Address 0x00000B8C */
+s32 _sce_pspnet_ifhandle_start_of_adhoc_auth_module_in_ifhandle(SceNetAdhocAuthHook received,
+                                                                SceNetAdhocAuthHook sending,
+                                                                SceNetAdhocAuthHook control)
 {
     s32 intr = sceKernelCpuSuspendIntr();
 
@@ -581,8 +582,8 @@ s32 sceNetIfhandle_driver_0542835F(SceNetAdhocAuthHook received, SceNetAdhocAuth
     return 0;
 }
 
-/* Subroutine sceNetIfhandle_driver_773FC77C - Address 0x00000BF8 */
-s32 sceNetIfhandle_driver_773FC77C(void)
+/* Subroutine _sce_pspnet_ifhandle_stop_of_adhoc_auth_module_in_ifhandle - Address 0x00000BF8 */
+s32 _sce_pspnet_ifhandle_stop_of_adhoc_auth_module_in_ifhandle(void)
 {
     s32 intr = sceKernelCpuSuspendIntr();
 
@@ -594,8 +595,8 @@ s32 sceNetIfhandle_driver_773FC77C(void)
     return 0;
 }
 
-/* Subroutine sceNetIfhandle_driver_9CBA24D4 - Address 0x00000C40 */
-SceNetIfHandle *sceNetIfhandle_driver_9CBA24D4(const char *name)
+/* Subroutine _sce_pspnet_ifhandle_by_name - Address 0x00000C40 */
+SceNetIfHandle *_sce_pspnet_ifhandle_by_name(const char *name)
 {
     s32 i;
 
@@ -606,8 +607,8 @@ SceNetIfHandle *sceNetIfhandle_driver_9CBA24D4(const char *name)
     return NULL;
 }
 
-/* Subroutine sceNetIfhandle_driver_C5623112 - Address 0x00000CC0 */
-s32 sceNetIfhandle_driver_C5623112(SceNetIfHandle *handle, SceNetIfEtherAddr *addr)
+/* Subroutine _sce_pspnet_ifhandle_mac_addr - Address 0x00000CC0 */
+s32 _sce_pspnet_ifhandle_mac_addr(SceNetIfHandle *handle, SceNetIfEtherAddr *addr)
 {
     s32 i;
 
@@ -934,8 +935,8 @@ drop:
     sceNetMFreem(m);
 }
 
-/* Subroutine sceNetIfhandle_lib_0C391E9F - Address 0x000016C8 */
-s32 sceNetIfhandle_lib_0C391E9F(s32 partition, s32 size)
+/* Subroutine _sce_pspnet_arch_malloc_init - Address 0x000016C8 */
+s32 _sce_pspnet_arch_malloc_init(s32 partition, s32 size)
 {
     s32 oldK1 = pspShiftK1();
     SceKernelModuleInfo info;
@@ -971,8 +972,8 @@ s32 sceNetIfhandle_lib_0C391E9F(s32 partition, s32 size)
     return ret;
 }
 
-/* Subroutine sceNetIfhandle_lib_29ED84C5 - Address 0x000017C0 */
-s32 sceNetIfhandle_lib_29ED84C5(void)
+/* Subroutine _sce_pspnet_arch_malloc_term - Address 0x000017C0 */
+s32 _sce_pspnet_arch_malloc_term(void)
 {
     s32 oldK1 = pspShiftK1();
 
@@ -1046,8 +1047,8 @@ void sceNetFreeInternal(void *ptr)
     pspSetK1(oldK1);
 }
 
-/* Subroutine sceNetIfhandle_lib_35FAB6A2 - Address 0x000030AC */
-void sceNetIfhandle_lib_35FAB6A2(void)
+/* Subroutine sceNetConsistentInit - Address 0x000030AC */
+void sceNetConsistentInit(void)
 {
     s32 oldK1 = pspShiftK1();
     SceGameInfo *gameInfo;
@@ -1068,8 +1069,8 @@ void sceNetIfhandle_lib_35FAB6A2(void)
     pspSetK1(oldK1);
 }
 
-/* Subroutine sceNetIfhandle_lib_0B258B5E - Address 0x00003178 */
-void sceNetIfhandle_lib_0B258B5E(void)
+/* Subroutine sceNetConsistentTerm - Address 0x00003178 */
+void sceNetConsistentTerm(void)
 {
     s32 oldK1 = pspShiftK1();
 
@@ -1077,8 +1078,8 @@ void sceNetIfhandle_lib_0B258B5E(void)
     pspSetK1(oldK1);
 }
 
-/* Subroutine sceNetIfhandle_lib_07505747 - Address 0x00003190 */
-s32 sceNetIfhandle_lib_07505747(s32 index)
+/* Subroutine sceNetConsistentGetValue - Address 0x00003190 */
+s32 sceNetConsistentGetValue(s32 index)
 {
     if (g_curGameParams != NULL && index >= 0 && index < 4)
         return g_curGameParams->params[index];

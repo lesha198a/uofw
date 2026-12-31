@@ -2147,8 +2147,8 @@ fatal:
  *
  * @return 0xDEADBEEF (the caller receives the result of the function instead), < 0 on error.
  */
-// Subroutine ThreadManForUser_28BFD974 - Address 0x0001502C
-s32 ThreadManForUser_28BFD974(SceUID blockId, s32 (*func)(void *), void *argp)
+// Subroutine sceKernelChangeThreadStackToBlock - Address 0x0001502C
+s32 sceKernelChangeThreadStackToBlock(SceUID blockId, s32 (*func)(void *), void *argp)
 {
     s32 oldK1;
     s32 ret;
@@ -3271,8 +3271,8 @@ SceUID sceKernelGetThreadmanIdOwner(SceUID blockId, SceKernelIdListType *type)
  *
  * @return 0.
  */
-// Subroutine ThreadManForKernel_D366D35A - Address 0x00016B1C
-s32 ThreadManForKernel_D366D35A(s32 disable)
+// Subroutine sceKernelThreadmanPatch - Address 0x00016B1C
+s32 sceKernelThreadmanPatch(s32 disable)
 {
     if (disable) {
         u32 *code = (u32 *)sub_00017844;
@@ -3931,7 +3931,7 @@ void sub_000177C4(SceThreadmanThread *thread, s32 kernelStack, u32 sp)
 
 /**
  * Report a corruption of the $k0 register of a thread and delete it. For modules compiled with an SDK
- * older than 6.00, the check is disabled instead (see ThreadManForKernel_D366D35A()).
+ * older than 6.00, the check is disabled instead (see sceKernelThreadmanPatch()).
  *
  * @param thread The thread.
  */
@@ -3939,7 +3939,7 @@ void sub_000177C4(SceThreadmanThread *thread, s32 kernelStack, u32 sp)
 void sub_00017844(SceThreadmanThread *thread)
 {
     if (!threadmanSdkVersionAbove(0x05FFFFFF)) {
-        ThreadManForKernel_D366D35A(1);
+        sceKernelThreadmanPatch(1);
         return;
     }
     if (thread->status == SCE_THREADMAN_STATUS_DEAD)

@@ -485,7 +485,7 @@ void igmp_sendpkt(struct in_multi *inm, s32 type)
      * Assume max_linkhdr + sizeof(struct ip) + IGMP_MINLEN
      * is smaller than mbuf size returned by MGETHDR.
      */
-    sceNetIfhandle_lib_5FB31C72(&linkhdr, NULL, NULL, NULL);
+    _sce_pspnet_get_mbuf_variables(&linkhdr, NULL, NULL, NULL);
     m->m_data += linkhdr;
     m->m_len = sizeof(struct ip) + IGMP_MINLEN;
     m->m_pkthdr.len = sizeof(struct ip) + IGMP_MINLEN;

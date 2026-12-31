@@ -2644,7 +2644,7 @@ s32 syn_cache_respond(struct syn_cache *sc, struct mbuf *m)
         return ENOBUFS;
 
     /* Fixup the mbuf. */
-    sceNetIfhandle_lib_5FB31C72(&max_linkhdr, NULL, NULL, NULL);
+    _sce_pspnet_get_mbuf_variables(&max_linkhdr, NULL, NULL, NULL);
     m->m_data += max_linkhdr;
     m->m_len = m->m_pkthdr.len = tlen;
     tp = sc->sc_tp;

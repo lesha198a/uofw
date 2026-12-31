@@ -73,7 +73,7 @@ struct wlan_link_stat {
     u8 unk23; /* 23 */
 }; /* size: 24 */
 
-/* The last scan, and the BSS joined by sceNet_lib_43EE76EC(). */
+/* The last scan, and the BSS joined by sceNetConfig80211ScanJoinRequestWithBssType(). */
 static u8 g_wlanScanBuf[1536];
 static struct wlan_scan_entry *g_wlanCurBss;
 
@@ -91,9 +91,9 @@ static inline s32 bssid_less(const u8 *lhs, const u8 *rhs)
     return l < r;
 }
 
-/* Subroutine sceNet_lib_43EE76EC - Address 0x00000B20 */
-s32 sceNet_lib_43EE76EC(const char *ifname, const void *ssid, u32 ssid_len,
-                        void *wep_cfg, void *auth_cfg, u32 bss_type)
+/* Subroutine sceNetConfig80211ScanJoinRequestWithBssType - Address 0x00000B20 */
+s32 sceNetConfig80211ScanJoinRequestWithBssType(const char *ifname, const void *ssid, u32 ssid_len,
+                                                void *wep_cfg, void *auth_cfg, u32 bss_type)
 {
     struct wlan_scan_req scan_req;
     struct wlan_join_req join_req;
@@ -216,7 +216,7 @@ s32 sceNetConfig80211ScanJoinRequest(const char *ifname, const void *ssid, u32 s
         wep.mode = 0;
         wep.txKey = 0;
     }
-    return sceNet_lib_43EE76EC(ifname, ssid, ssid_len, &wep, auth_cfg, 1);
+    return sceNetConfig80211ScanJoinRequestWithBssType(ifname, ssid, ssid_len, &wep, auth_cfg, 1);
 }
 
 /* Subroutine sceNetConfig80211ScanCreateRequest - Address 0x00000F3C */
@@ -524,11 +524,11 @@ end:
 /* Subroutine sceNetConfig80211InfraScanJoinRequest - Address 0x00001B04 */
 s32 sceNetConfig80211InfraScanJoinRequest(const char *ifname, const void *ssid, u32 ssid_len, void *wep_cfg, void *auth_cfg)
 {
-    return sceNet_lib_43EE76EC(ifname, ssid, ssid_len, wep_cfg, auth_cfg, 1);
+    return sceNetConfig80211ScanJoinRequestWithBssType(ifname, ssid, ssid_len, wep_cfg, auth_cfg, 1);
 }
 
-/* Subroutine sceNet_lib_EB38431E - Address 0x00001B20 */
-s32 sceNet_lib_EB38431E(const char *ifname, void *out)
+/* Subroutine sceNetConfig80211GetScanJoiningBSS - Address 0x00001B20 */
+s32 sceNetConfig80211GetScanJoiningBSS(const char *ifname, void *out)
 {
     (void)ifname;
     if (g_wlanCurBss == NULL)
@@ -597,8 +597,8 @@ end:
     return ret;
 }
 
-/* Subroutine sceNet_lib_AB375964 - Address 0x00001DA0 */
-s32 sceNet_lib_AB375964(const char *ifname, const void *arg)
+/* Subroutine sceNetConfig80211SetPwkKey - Address 0x00001DA0 */
+s32 sceNetConfig80211SetPwkKey(const char *ifname, const void *arg)
 {
     struct { char name[16]; u8 key_material[32]; } req;
     sceKernelMemset(&req, 0, 48);
@@ -607,8 +607,8 @@ s32 sceNet_lib_AB375964(const char *ifname, const void *arg)
     return _sce_pspnet_ifioctl(NULL, 0x803069E2u, &req, 1);
 }
 
-/* Subroutine sceNet_lib_8DA79EB0 - Address 0x00001E14 */
-s32 sceNet_lib_8DA79EB0(const char *ifname, const void *arg)
+/* Subroutine sceNetConfig80211SetGrpKey - Address 0x00001E14 */
+s32 sceNetConfig80211SetGrpKey(const char *ifname, const void *arg)
 {
     struct { char name[16]; u8 key_material[32]; } req;
     sceKernelMemset(&req, 0, 48);

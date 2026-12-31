@@ -145,7 +145,7 @@ s32 sceNetAdhocPtpOpen(u8 *addr, u16 port, u8 *peerAddr, u16 peerPort, u32 bufSi
 
     ret = SCE_NET_ADHOC_ERROR_NOT_INITIALIZED;
     if (g_initialized != 0) {
-        u32 delay = sceNetIfhandle_lib_07505747(0);
+        u32 delay = sceNetConsistentGetValue(0);
         if (delay != 0)
             sceKernelDelayThread(delay);
 
@@ -270,7 +270,7 @@ s32 sceNetAdhocPtpAccept(s32 id, u8 *peerAddr, u16 *peerPort, u32 timeout, s32 f
         if (sock == NULL) {
             err = SCE_NET_ADHOC_ERROR_INVALID_SOCKET_ID;
         } else {
-            u32 delay = sceNetIfhandle_lib_07505747(2);
+            u32 delay = sceNetConsistentGetValue(2);
             if (delay != 0)
                 sceKernelDelayThread(delay);
             thread->next = sock->threads;
@@ -928,14 +928,14 @@ static s32 ptpFlushInternal(AdhocSocket *sock, u32 timeout, s32 flags)
     return 0;
 }
 
-/* Subroutine sceNetAdhoc_lib_62B875A8 - Address 0x00004970 */
-void sceNetAdhoc_lib_62B875A8(void)
+/* Subroutine sceNetAdhocPtpResetPerformanceCounter - Address 0x00004970 */
+void sceNetAdhocPtpResetPerformanceCounter(void)
 {
     sceKernelMemset(&g_ptpStats, 0, sizeof(g_ptpStats));
 }
 
-/* Subroutine sceNetAdhoc_lib_2CA12790 - Address 0x00004998 */
-s32 sceNetAdhoc_lib_2CA12790(void *stat)
+/* Subroutine sceNetAdhocPtpGetPerformanceCounter - Address 0x00004998 */
+s32 sceNetAdhocPtpGetPerformanceCounter(void *stat)
 {
     if (stat == NULL)
         return SCE_NET_ADHOC_ERROR_INVALID_ARG;
