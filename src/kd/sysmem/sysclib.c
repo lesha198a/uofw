@@ -190,18 +190,14 @@ int look_ctype_table(int c)
 /* Subroutine index - Address 0x0000D228 */
 char *index(char *s, int c)
 {
-    char match = (char)c;
-    if (match == '\0')
+    if (s == NULL)
         return NULL;
-    char cur;
-    do
-    {
-        cur = *s;
-        if (cur == match)
-            return s;
+    while (*s != (char)c) {
+        if (*s == '\0')
+            return NULL;
         s++;
-    } while (cur != '\0');
-    return NULL;
+    }
+    return s;
 }
 
 /* Subroutine __udivmoddi4 - Address 0x0000D258 */
@@ -250,7 +246,7 @@ u64 __udivmoddi4(u64 arg01, u64 arg23, u64 *v)
         *v = arg01;
         return b12;
     }
-    int div1, div2;
+    u32 div1, div2;
     div2 = arg23 >> shift;
     div1 = arg01 >> shift;
     // D318
@@ -284,7 +280,7 @@ u64 __udivdi3(u64 arg01, u64 arg23)
     num = arg01;
     if ((s64)arg01 < 0) {
         // D660
-        num = -1;
+        num = (u64)1 << 63;
     }
     // D554
     // (D55C)
@@ -328,7 +324,7 @@ void *memchr(const void *s, int c, int n)
         // D6A8
         while ((n--) > 0)
         {
-            if (*(char*)s == (c & 0xFF))
+            if (*(char*)s == (char)c)
                 return (void *)s;
             s++;
         }
@@ -355,118 +351,65 @@ int memcmp(const void *s1, const void *s2, int n)
     return 0;
 }
 
+/* A word at any address: read with lwl/lwr. */
+typedef struct {
+    u32 word;
+} __attribute__((packed)) UnalignedWord;
+
+#define LOAD_UNALIGNED(ptr, i) (((const UnalignedWord *)(ptr))[i].word)
+
 /* Subroutine sceKernelMemcpy - Address 0x0000D714 */
 void *sceKernelMemcpy(void *dst, const void *src, u32 n)
 {
-    const char *curSrc = (const char*)src;
-    char *curDst = (char*)dst;
-    char *end = (char*)dst + n;
-
-    asm(".set noat");
+    const u8 *curSrc = src;
+    u8 *curDst = dst;
+    u8 *end = curDst + n;
 
     if (dst == src)
         return dst;
-    if (n >= 8)
-    {
+    if (n >= 8) {
         // D754
-        if (((int)dst & 3) != 0)
-        {
+        if (((u32)dst & 3) != 0) {
             // D96C
-            int align = 4 - ((int)dst & 3);
-            asm("lwl $at, 3(%0)\n \
-                 lwr $at, 0(%0)\n \
-                 swr $at, 0(%1)" : : "r" (src), "r" (dst) : "at");
-            curSrc = src + align;
-            curDst = dst + align;
+            u32 align = 4 - ((u32)dst & 3);
+            asm volatile("swr %0, 0(%1)" : : "r" (LOAD_UNALIGNED(src, 0)), "r" (dst) : "memory");
+            curSrc += align;
+            curDst += align;
         }
         // D75C
-        if ((((int)curDst >> 29) & 3) == 0 && n >= 128)
-        {
-            if (((int)curSrc & 3) != 0)
-            {
-                // D86C
-                // D874
-                while ((u32)curDst != UPALIGN64((int)curDst))
-                {
-                    asm("lwl $at, 3(%0)\n \
-                         lwr $at, 0(%0)\n \
-                         addiu %0, %0, 4\n \
-                         addiu %1, %1, 4\n \
-                         sw $at, -4(%1)" : : "r" (curSrc), "r" (curDst) : "at");
-                }
-                // D890
-                // D894
-                do
-                {
-                    pspCache(0x18, curDst);
-                    int i;
-                    for (i = 0; i < 4; i++)
-                    {
-                        asm("lwl $at, 3(%0)\n \
-                             lwr $at, 0(%0)\n \
-                             lwr $a3, 7(%0)\n \
-                             lwr $a3, 4(%0)\n \
-                             lwr $t0, 11(%0)\n \
-                             lwr $t0, 8(%0)\n \
-                             lwr $t1, 15(%0)\n \
-                             lwr $t1, 12(%0)\n \
-                             sw  $at, 0(%1)\n \
-                             sw  $a3, 4(%1)\n \
-                             sw  $t0, 8(%1)\n \
-                             sw  $t1, 12(%1)" : : "r" (curSrc + i * 16), "r" (curDst + i * 16) : "at", "a3", "t0", "t1");
-                        curSrc += 64;
-                        curDst += 64;
-                    }
-                } while (curDst != (void*)((int)end & 0xFFFFFFC0));
+        if ((((u32)curDst >> 29) & 3) == 0 && n >= 128) {
+            // D784, D874 (the original has the same loops twice, for an aligned and an unaligned source)
+            while ((u32)curDst != UPALIGN64((u32)curDst)) {
+                *(u32 *)curDst = LOAD_UNALIGNED(curSrc, 0);
+                curSrc += 4;
+                curDst += 4;
             }
-            else
-            {
-                // D784
-                while ((u32)curDst != UPALIGN64((int)curDst))
-                {
-                    asm("lw $at, 0(%0)\n \
-                         addiu %0, %0, 4\n \
-                         sw $at, 0(%1)\n \
-                         addiu %1, %1, 4" : : "r" (curSrc), "r" (curDst) : "at");
+            // D7A0, D894
+            do {
+                u32 i;
+                pspCache(0x18, curDst);
+                for (i = 0; i < 4; i++) {
+                    u32 a = LOAD_UNALIGNED(curSrc, 0);
+                    u32 b = LOAD_UNALIGNED(curSrc, 1);
+                    u32 c = LOAD_UNALIGNED(curSrc, 2);
+                    u32 d = LOAD_UNALIGNED(curSrc, 3);
+                    ((u32 *)curDst)[0] = a;
+                    ((u32 *)curDst)[1] = b;
+                    ((u32 *)curDst)[2] = c;
+                    ((u32 *)curDst)[3] = d;
+                    curSrc += 16;
+                    curDst += 16;
                 }
-                // D79C
-                // D7A0
-                do
-                {
-                    pspCache(0x18, curDst);
-                    int i;
-                    for (i = 0; i < 4; i++)
-                    {
-                        asm("lw $at, 0(%0)\n \
-                             lw $a3, 4(%0)\n \
-                             lw $t0, 8(%0)\n \
-                             lw $t1, 12(%0)\n \
-                             sw $at, 0(%1)\n \
-                             sw $a3, 4(%1)\n \
-                             sw $t0, 8(%1)\n \
-                             sw $t1, 12(%1)" : : "r" (curSrc + i * 16), "r" (curDst + i * 16) : "at", "a3", "t0", "t1");
-                        curSrc += 64;
-                        curDst += 64;
-                    }
-                } while (curDst != (void*)((int)end & 0xFFFFFFC0));
-            }
+            } while ((u32)curDst != ((u32)end & 0xFFFFFFC0));
             // D830
-            if ((void*)((int)end & 0xFFFFFFC0) == end)
-                return dst;
-            curDst = (void*)((int)end & 0xFFFFFFC0);
         }
-        // D83C
         // D84C
-        while (curDst != (void*)((int)end & 0xFFFFFFFC))
-        {
-            asm("lwl %0, 3(%1)\n \
-                 lwr %0, 0(%1)" : "=r" (curDst) : "r" (curSrc));
-            curDst += 4;
+        while ((u32)curDst != ((u32)end & 0xFFFFFFFC)) {
+            *(u32 *)curDst = LOAD_UNALIGNED(curSrc, 0);
             curSrc += 4;
+            curDst += 4;
         }
-        // D864
     }
-    // D730
     // D738
     while (curDst != end)
         *(curDst++) = *(curSrc++);
@@ -512,6 +455,7 @@ int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
     cb(ctx, 512);
     char *ciphers = "0123456789abcdef";
     int count = 0;
+    u32 number = 0; // the original doesn't load it for %llo, %llu and %llx, so they print the previous number
     char string[21];
 
     // DA74
@@ -532,12 +476,11 @@ int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
             int numAlign = 0; // with %* or %0123456789
             int sign = '\0';
             int base;
-            int number;
             int stringLen;
             char *s;
             int len;
             // DABC
-            do
+            for (;;)
             {
                 fmt++;
                 // DAC0
@@ -640,7 +583,7 @@ int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
                     {
                         // DF00
                         number = va_arg(args, int);
-                        if (number < 0)
+                        if ((s32)number < 0)
                         {
                             // DFBC
                             number = -number;
@@ -660,13 +603,13 @@ int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
                         flag &= 0xFFFFFFDF;
                     s = &string[21];
                     usedPrecision = precision;
-                    if (precision != 0)
+                    if (num != 0 || precision != 0)
                     {
                         // DCCC
-                        while (num != 0) {
+                        do {
                             *(--s) = ciphers[__umoddi3(num, 10)];
                             num = __udivdi3(num, 10);
-                        }
+                        } while (num != 0);
                         ciphers = "0123456789abcdef";
                     }
                     // DD30
@@ -822,7 +765,7 @@ int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
                 // DF18
                 usedPrecision = precision;
                 s = &string[21];
-                if (flag >= 0)
+                if (precision >= 0)
                     flag &= 0xFFFFFFDF;
                 if (number != 0 || precision != 0)
                 {
@@ -896,7 +839,8 @@ int prnt(prnt_callback cb, void *ctx, const char *fmt, va_list args)
                 // DE68
                 // DE6C
                 count += pspMax(maxSize, numAlign);
-            } while (0);
+                break;
+            }
         }
         else
         {
@@ -992,13 +936,12 @@ char *strchr(const char *s, char c)
     if (s == NULL)
         return NULL;
     // E3F4
-    do
-    {
-        if (*s == c)
-            return (char *)s;
+    while (*s != c) {
+        if (*s == '\0')
+            return NULL;
         s++;
-    } while (*s != '\0');
-    return NULL;
+    }
+    return (char *)s;
 }
 
 /* Subroutine strcmp - Address 0x0000E414 */
@@ -1080,7 +1023,7 @@ int strtol(const char *nptr, char **endptr, int base)
     }
     else
     {
-        if (toupper(*nptr) == '0')
+        if (toupper(*nptr) == 'O')
         {
             nptr++;
             // E610
@@ -1094,7 +1037,6 @@ int strtol(const char *nptr, char **endptr, int base)
     for (;;)
     {
         int cipher = *nptr - '0';
-        nptr++;
         if ((look_ctype_table(*nptr) & CTYPE_CIPHER) == 0)
         {
             // E5E4
@@ -1107,12 +1049,13 @@ int strtol(const char *nptr, char **endptr, int base)
         {
             // E5AC
             if (endptr != NULL)
-                *endptr = (char*)nptr - 1;
+                *endptr = (char*)nptr;
             // E5B8
             return num * sign;
         }
         // E59C
         num = num * base + cipher;
+        nptr++;
     }
 }
 
@@ -1123,7 +1066,7 @@ u32 strtoul(char *nptr, char **endptr, int base)
     if (nptr == NULL)
         return 0;
     // E71C
-    while ((look_ctype_table(*nptr) & CTYPE_TRANSPARENT) == 0)
+    while ((look_ctype_table(*nptr) & CTYPE_TRANSPARENT) != 0)
         nptr++;
     // E738
     if (base < 2 || base > 36)
@@ -1158,7 +1101,6 @@ u32 strtoul(char *nptr, char **endptr, int base)
     {
         // E770
         int cipher = *nptr - '0';
-        nptr++;
         if ((look_ctype_table(*nptr) & CTYPE_CIPHER) == 0)
         {
             // E7D8
@@ -1171,11 +1113,12 @@ u32 strtoul(char *nptr, char **endptr, int base)
         {
             // E7A8
             if (endptr != NULL)
-                *endptr = nptr - 1;
+                *endptr = nptr;
             // E7B4
             return num;
         }
         num = num * base + cipher;
+        nptr++;
     }
 }
 
@@ -1189,7 +1132,7 @@ int strncmp(const char *s1, const char *s2, int n)
             return 0;
         // E8D0, E8D4
         while (*(s1++) == *(s2++))
-            if (*s1 == '\0' || (--n) < 0)
+            if ((--n) < 0 || *(s1 - 1) == '\0')
                 return 0;
         // E8B4
         if (n < 0)
@@ -1283,7 +1226,7 @@ char *strrchr(char *s, int c)
 char *strpbrk(char *s, const char *accept)
 {
     // EA58
-    while (*(s++) != '\0')
+    while (*s != '\0')
     {
         const char *cur = accept;
         // EA68
@@ -1291,6 +1234,7 @@ char *strpbrk(char *s, const char *accept)
             if (*(cur++) == *s)
                 return s;
         // EA80
+        s++;
     }
     return NULL;
 }
@@ -1318,7 +1262,7 @@ char *strstr(char *haystack, const char *needle)
             if (h == '\0')
                 return NULL;
         } while (n == h);
-    } while (*(haystack++) != '\0');
+    } while (*(++haystack) != '\0');
     return NULL;
 }
 

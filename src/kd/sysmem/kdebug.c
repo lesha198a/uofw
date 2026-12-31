@@ -216,15 +216,16 @@ void SetIsDvdMode(void)
     }
 }
 
+/* Subroutine kprnt - Address 0x0000FE64 */
 int kprnt(short *arg0, const char *fmt, va_list ap, int userMode)
 {
-    char str[20];
+    char str[32]; // numbers are written backwards from str[21]
     void (*func)(short*, int) = kprintf_putchar_handler;
-    *(short*)(arg0 + 0) = 1;
+    arg0[0] = 1;
     int base = 10;
-    *(short*)(arg0 + 2) = 0;
-    int curArg = 0;
-    s64 longVar;
+    arg0[1] = 0;
+    u32 curArg = 0;
+    s64 longVar = 0;
     if (kprintf_putchar_handler == NULL || fmt == NULL)
         return 0;
     func(arg0, 512);
@@ -250,7 +251,7 @@ int kprnt(short *arg0, const char *fmt, va_list ap, int userMode)
             char sign = '\0';
             char *curStr;
             // FF48
-            do
+            for (;;)
             {
                 fmt++;
                 // FF4C
@@ -346,7 +347,7 @@ int kprnt(short *arg0, const char *fmt, va_list ap, int userMode)
                     {
                         // 103F4
                         curArg = va_arg(ap, int);
-                        if (curArg < 0)
+                        if ((s32)curArg < 0)
                         {
                             // 104A0
                             curArg = -curArg;
@@ -587,12 +588,11 @@ int kprnt(short *arg0, const char *fmt, va_list ap, int userMode)
                     // 1043C
                     do
                     {
-                        curStr--;
                         // 1044C
+                        lastC = hexNumChars[curArg % base];
                         curArg /= base;
-                        *curStr = hexNumChars[curArg % base];
-                        lastC = *curStr;
-                    } while (strSize != 0);
+                        *(--curStr) = lastC;
+                    } while (curArg != 0);
                     hexNumChars = "0123456789abcdef";
                     if (((attr >> 3) & 1) != 0 && base == 8 && lastC != '0') // 101D4 dup
                         *(--curStr) = '0';
@@ -650,7 +650,8 @@ int kprnt(short *arg0, const char *fmt, va_list ap, int userMode)
                 // (10338)
                 // 1033C
                 numChars += pspMax(maxSize, argWidth);
-            } while (0);
+                break;
+            }
         }
         else
         {
@@ -703,6 +704,7 @@ int Kprintf(const char *fmt, ...)
     return ret;
 }
 
+/* Subroutine sceKernelGetDebugPutchar - Address 0x0001092C */
 void (*sceKernelGetDebugPutchar(void))(short*, int)
 {
     if (kprintf_putchar_initial != 0)
