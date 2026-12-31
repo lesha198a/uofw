@@ -374,7 +374,7 @@ int sceKernelUtilsMt19937Init(SceKernelUtilsMt19937Context *ctx, u32 seed)
     // F640
     int i;
     for (i = 1; i < 624; i++)
-        ctx->state[i] = (ctx->state[i - 1] ^ (ctx->state[i - 1] >> 30)) * 0x6C078965 + 1;
+        ctx->state[i] = (ctx->state[i - 1] ^ (ctx->state[i - 1] >> 30)) * 0x6C078965 + i;
     ctx->count = 0;
     // F678
     for (i = 0; i < 624; i++)
