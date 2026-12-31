@@ -120,7 +120,7 @@ typedef struct  {
      * 
      * Note: "0" is its minimum (we do not "ignore" [forbid battery charge] requests).
      */
-    u32 batteryForbidChargingNetCounter; // 20
+    s32 batteryForbidChargingNetCounter; // 20
     /* Indicates whether or not battery charging over USB is supported. */
     u32 isUsbChargingSupported; // 24
     /* Indicates whether or not battery charging over USB is currently enabled. */
@@ -454,7 +454,7 @@ s32 _scePowerBatteryUpdatePhase0(ScePowerResumeInfo *pResumeInfo, u32 *pPowerSta
 #define BATTERY_EVENT_POLL_NO_WAIT      0
 #define BATTERY_EVENT_INDEFINITE_WAIT   (-1)
 
-// Subroutine sub_0x000046FC - Address 0x000046FC
+// Subroutine sub_000046FC - Address 0x000046FC
 /* Polls the battery for a fresh set of data and controls battery charging. */
 static s32 _scePowerBatteryThread(SceSize args, void* argp)
 {
@@ -480,7 +480,7 @@ static s32 _scePowerBatteryThread(SceSize args, void* argp)
     isUsbChargingEnabled = scePowerGetUsbChargingCapability(); // 0x00004738
     if (isUsbChargingEnabled) // 0x00004740
     {
-        u8 version = _sceSysconGetBaryonVersion(); // 0x000050CC
+        s32 version = _sceSysconGetBaryonVersion(); // 0x000050CC
         if (PSP_SYSCON_BARYON_GET_VERSION_MAJOR(version) == 0x2 &&
             PSP_SYSCON_BARYON_GET_VERSION_MINOR(version) >= 0x2 && PSP_SYSCON_BARYON_GET_VERSION_MINOR(version) < 0x6) // 0x000050D0 - 0x00005118
         {
@@ -655,35 +655,39 @@ static s32 _scePowerBatteryThread(SceSize args, void* argp)
             // loc_00004F68
             _scePowerBatterySetTTC(1);
         }
-        else if (g_Battery.isUsbChargingEnabled && g_Battery.isAcSupplied != isAcSupplied) // 0x00004EF8 & 0x00004F04
+        else
         {
-            /* 
-            * Charging the PSP via an AC adapter (power plug) takes precedence over USB charging. As such, we
-            * check if the AC connection status has changed while USB charging is enabled:
-            * 
-            * PSP power now supplied by an AC adapter: Stop USB charging.
-            * PSP power no longer supplied by an AC adapter: Start USB charging.
-            */
-
-            if (!isAcSupplied) // 0x00004F0C
+            if (g_Battery.isUsbChargingEnabled && g_Battery.isAcSupplied != isAcSupplied) // 0x00004EF8 & 0x00004F04
             {
-                /* Start USB charging. */
-                sceSysconSetUSBStatus(SCE_SYSCON_USB_STATUS_CHARGING_ENABLED); // 0x00004F48
+                /*
+                 * Charging the PSP via an AC adapter (power plug) takes precedence over USB charging. As such, we
+                 * check if the AC connection status has changed while USB charging is enabled:
+                 *
+                 * PSP power now supplied by an AC adapter: Stop USB charging.
+                 * PSP power no longer supplied by an AC adapter: Start USB charging.
+                 */
 
-                // TODO: Define constant for 1251 (or 1250) battery full capacity
-                _scePowerBatterySetTTC((g_Battery.batteryFullCapacity < 1251) ? 1 : 0); // 0x00004F50 - 0x00004F64 & 0x00004F20
+                if (!isAcSupplied) // 0x00004F0C
+                {
+                    /* Start USB charging. */
+                    sceSysconSetUSBStatus(SCE_SYSCON_USB_STATUS_CHARGING_ENABLED); // 0x00004F48
+
+                    // TODO: Define constant for 1251 (or 1250) battery full capacity
+                    _scePowerBatterySetTTC((g_Battery.batteryFullCapacity < 1251) ? 1 : 0); // 0x00004F50 - 0x00004F64 & 0x00004F20
+                }
+                else
+                {
+                    /* Stop USB charging. */
+                    sceSysconSetUSBStatus(SCE_SYSCON_USB_STATUS_CHARGING_DISABLED); // 0x00004F1C
+
+                    _scePowerBatterySetTTC(1); // 0x00004F20
+                }
             }
-            else
+
+            if (isAcSupplied && g_Battery.unk32 != 0) // 0x00004F28 & 0x00004F38
             {
-                /* Stop USB charging. */
-                sceSysconSetUSBStatus(SCE_SYSCON_USB_STATUS_CHARGING_DISABLED); // 0x00004F1C
-
-                _scePowerBatterySetTTC(1); // 0x00004F20
+                g_Battery.unk32 = 0; // 0x00004F3C
             }
-        }
-        else if (isAcSupplied && g_Battery.unk32 != 0) // 0x00004F28 & 0x00004F38
-        {
-            g_Battery.unk32 = 0; // 0x00004F3C
         }
 
         timeout = 5000000; // 0x00004850
@@ -902,8 +906,8 @@ static s32 _scePowerBatteryThread(SceSize args, void* argp)
                 s16 polestarR2Val; // $sp + 20
 
                 // 0x00004AA0 - 0x00004AD4
-                if (sceSysconGetPowerSupplyStatus(&powerSupplyStatus) == SCE_ERROR_OK
-                    && sceSysconReadPolestarReg(2, &polestarR2Val) == SCE_ERROR_OK
+                if (sceSysconGetPowerSupplyStatus(&powerSupplyStatus) >= SCE_ERROR_OK
+                    && sceSysconReadPolestarReg(2, &polestarR2Val) >= SCE_ERROR_OK
                     && !(polestarR2Val & 0x8000)
                     && !(powerSupplyStatus & 0x40))
                 {
@@ -970,7 +974,7 @@ static s32 _scePowerBatteryThread(SceSize args, void* argp)
                             g_Battery.minimumFullCapacity = remainCap; // 0x00004B4C
                             if (g_Battery.powerSupplyStatus & SCE_SYSCON_POWER_SUPPLY_STATUS_BATTERY_CHARGING)
                             {
-                                g_Battery.batteryRemainingCapacity = remainCap--; // 0x00004B54
+                                g_Battery.batteryRemainingCapacity = remainCap - 1; // 0x00004B54
                             }
                         }
 
@@ -1413,12 +1417,7 @@ static s32 _scePowerBatteryCalcRivisedRcap(void)
           ///* Make sure return value is in [0, 100] since we return the relatively remaining capacity in percent. */
           //return pspMax(0, pspMin(actUsableRCapFullCapRatio * 100, 100));
 
-        if ((lCap - fsCap) == 0) // 0x000051C8
-        {
-            pspBreak(SCE_BREAKCODE_DIVZERO); // 0x000051CC
-        }
-
-        u32 relRCap = ((rCap - fsCap) * lCap) / (lCap - fsCap); // 0x000051B8 & 0x000051BC & 0x000051C0 & 0x000051D4
+        s32 relRCap = (u32)((rCap - fsCap) * lCap) / (lCap - fsCap); // 0x000051B8 & 0x000051BC & 0x000051C0 & 0x000051D4
         relRCap = (relRCap * 100) / fCap; // 0x000051DC & 0x000051E4
 
         return pspMax(0, pspMin(relRCap, 100));
@@ -1431,21 +1430,12 @@ static s32 _scePowerBatteryCalcRivisedRcap(void)
          */
 
          // TODO: Not exactly sure yet what fCapLimit is about...
-        if (fCapLimit == 0) // 0x0000520C
-        {
-            pspBreak(SCE_BREAKCODE_DIVZERO); // 0x00005210
-        }
-
-        u32 relRCap = (rCap * 100) / fCapLimit; // 0x00005208 & 0x00005214 & 0x00005220
-        u32 lowerBound = (lCap * 100) / fCap; // 0x00005218 & 0x0000521C & 0x00005228 & 0x0000522C
+        s32 relRCap = (rCap * 100) / fCapLimit; // 0x00005208 & 0x00005214 & 0x00005220
+        s32 lowerBound = (u32)(lCap * 100) / fCap; // 0x00005218 & 0x0000521C & 0x00005228 & 0x0000522C
 
         // effectively val2 = pspMax(val2, lowerBound);
         if (relRCap < lowerBound) // 0x00005234
         {
-            if (fCap == 0) // 0x51000001
-            {
-                pspBreak(SCE_BREAKCODE_DIVZERO); // 0x00005240
-            }
             relRCap = lowerBound; // 0x00005244 & 0x000051E8
         }
 
@@ -1571,7 +1561,7 @@ s32 scePowerBatteryForbidCharging(void)
         if (g_Battery.permitChargingDelayAlarmId > 0) // 0x00005304
         {
             sceKernelCancelAlarm(g_Battery.permitChargingDelayAlarmId); // 0x0000530C
-            g_Battery.permitChargingDelayAlarmId = 0; // 0x00005318
+            g_Battery.permitChargingDelayAlarmId = -1; // 0x00005318
         }
 
         /* Remove a lined up [permit battery charge] in the battery worker thread if once exists. */
@@ -1820,7 +1810,9 @@ s32 scePowerGetBatteryChargingStatus(void)
         else
         {
             /* Battery charging is not forbidden. Obtain the battery charging status. */
-            batteryChargingStatus = g_Battery.powerSupplyStatus & SCE_SYSCON_POWER_SUPPLY_STATUS_BATTERY_CHARGING; // 0x000057D0 & 0x000057D4
+            batteryChargingStatus = (g_Battery.powerSupplyStatus & SCE_SYSCON_POWER_SUPPLY_STATUS_BATTERY_CHARGING)
+                ? SCE_POWER_BATTERY_CHARGING_STATUS_CHARGING
+                : SCE_POWER_BATTERY_CHARGING_STATUS_NOT_CHARGING; // 0x000057D0 & 0x000057D4
         }
     }
     else
@@ -1880,7 +1872,7 @@ s32 scePowerIsSuspendRequired(void)
          * capacity and use that to derive whether or not PSP system suspension is required.
          */
         s32 remainingCapacity = scePowerGetBatteryRemainCapacity(); // 0x000058B8
-        if (remainingCapacity <= 0) // 0x000058C0
+        if (remainingCapacity < 0) // 0x000058C0
         {
             /* If the remaining battery capacity could not be estimated, no suspension is required. */
             isSuspendRequired = SCE_FALSE; // 0x000058C4
@@ -1975,6 +1967,12 @@ s32 scePowerGetBatteryLifeTime(void)
         return remainingCapacity; // 0x00005954
     }
 
+    /* The PSP system is about to be suspended, there is no battery lifetime left. */
+    if (remainingCapacity < g_Battery.forceSuspendCapacity) // 0x00005960
+    {
+        return 0; // 0x00005964
+    }
+
     if (!g_Battery.isUsbChargingEnabled && g_Battery.batteryElec >= 0) // 0x0000596C & 0x000059EC
     {
         intrState = sceKernelCpuSuspendIntr(); // 0x000059F4
@@ -1991,16 +1989,11 @@ s32 scePowerGetBatteryLifeTime(void)
         /* Get the remaining battery capacity actually available to the user. */
         s32 remainingCapacityForRunning = (remainingCapacity - g_Battery.forceSuspendCapacity); // 0x000059A8 & 0x000059AC
 
-        if (g_Battery.batteryElec == -1) // 0x000059C0
-        {
-            pspBreak(SCE_BREAKCODE_DIVZERO); // 0x000059C4
-        }
-
         /* 
          * Convert remaining capacity in mAh into minutes. Rough formula to use here:
          * (mAh)/(Amps*1000)*60 = (minutes).
          */
-        s32 cvtRemainingTime = (remainingCapacityForRunning * 60) / ~g_Battery.batteryElec; // 0x000059B0 & 0x000059B4 & 0x000059B4
+        s32 cvtRemainingTime = (u32)(remainingCapacityForRunning * 60) / -g_Battery.batteryElec; // 0x000059B0 & 0x000059B4 & 0x000059B4
 
         /* Consider the explicitely set limit time. */
         if (g_Battery.limitTime >= 0) // 0x000059CC & 0x000059D
@@ -2044,22 +2037,26 @@ s32 scePowerGetBatteryElec(u32 *pBatteryElec)
 
     if (g_Battery.batteryType != SCE_POWER_BATTERY_TYPE_BATTERY_STATE_MONITORING_SUPPORTED) // 0x00005A90
     {
+        pspSetK1(oldK1);
         return SCE_ERROR_NOT_SUPPORTED;
     }
 
     /* Verify that a valid memory address was specified. */
     if (!pspK1PtrOk(pBatteryElec)) // 0x00005A98
     {
+        pspSetK1(oldK1);
         return SCE_ERROR_PRIV_REQUIRED;
     }
 
     if (g_Battery.batteryAvailabilityStatus == BATTERY_AVAILABILITY_STATUS_BATTERY_NOT_INSTALLED) // 0x00005AA8
     {
+        pspSetK1(oldK1);
         return SCE_POWER_ERROR_NO_BATTERY;
     }
 
     if (g_Battery.batteryAvailabilityStatus == BATTERY_AVAILABILITY_STATUS_BATTERY_IS_BEING_DETECTED) // 0x00005AB8
     {
+        pspSetK1(oldK1);
         return SCE_POWER_ERROR_DETECTING;
     }
 
@@ -2249,8 +2246,8 @@ static s32 _scePowerBatterySetTTC(s32 arg0)
     }
 
     /* Only proceed if we are running on a PSP with a supported Baryon version (PSP-2000 series). */
-    u8 version = _sceSysconGetBaryonVersion();
-    u8 baryonMinVersion = PSP_SYSCON_BARYON_GET_VERSION_MINOR(version);
+    s32 version = _sceSysconGetBaryonVersion();
+    s32 baryonMinVersion = PSP_SYSCON_BARYON_GET_VERSION_MINOR(version);
     if (PSP_SYSCON_BARYON_GET_VERSION_MAJOR(version) != 0x2 ||
         baryonMinVersion < 0x2 || baryonMinVersion >= 0x6) // 0x000056D4 - 0x0000571C
     {
@@ -2274,7 +2271,7 @@ static s32 _scePowerBatterySetTTC(s32 arg0)
     return status;
 }
 
-// Subroutine sub_0x00005EA4 - Address 0x00005EA4
+// Subroutine sub_00005EA4 - Address 0x00005EA4
 static SceUInt _scePowerBatteryDelayedPermitCharging(void *common)
 {
     (void)common;
@@ -2285,7 +2282,7 @@ static SceUInt _scePowerBatteryDelayedPermitCharging(void *common)
     return 0; /* Delete this alarm handler. */
 }
 
-// Subroutine sub_0x00005ED8 - Address 0x00005ED8
+// Subroutine sub_00005ED8 - Address 0x00005ED8
 static s32 _scePowerBatterySysconCmdIntr(SceSysconPacket *pSysconPacket, void *param)
 {
     (void)pSysconPacket;

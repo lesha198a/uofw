@@ -368,7 +368,7 @@ s32 scePowerSetPllUseMask(s32 useMask);
  * PLL clock frequency by calling the ::scePowerSetClockFrequency() API (and its related ones).
  * Changing the PLL clock frequency via other means will ignore these limits.
  */
-s32 scePowerLimitPllClock(s16 lowerLimit, s16 upperLimit);
+s32 scePowerLimitPllClock(s32 lowerLimit, s32 upperLimit);
 
 /**
  * Sets a power service specific CPU clock frequency limit.
@@ -383,7 +383,7 @@ s32 scePowerLimitPllClock(s16 lowerLimit, s16 upperLimit);
  * or the ::scePowerSetClockFrequency() API (and its related ones). 
  * Changing the CPU clock frequency via other means will ignore these limits.
  */
-s32 scePowerLimitScCpuClock(s16 lowerLimit, s16 upperLimit);
+s32 scePowerLimitScCpuClock(s32 lowerLimit, s32 upperLimit);
 
 /**
  * Sets a power service specific bus clock frequency limit.
@@ -398,7 +398,7 @@ s32 scePowerLimitScCpuClock(s16 lowerLimit, s16 upperLimit);
  * ::scePowerSetClockFrequency() API (and its related ones).
  * Changing the bus clock frequency via other means will ignore these limits.
  */
-s32 scePowerLimitScBusClock(s16 lowerLimit, s16 upperLimit);
+s32 scePowerLimitScBusClock(s32 lowerLimit, s32 upperLimit);
 
 /* Hardware component power settings */
 
@@ -407,17 +407,17 @@ s32 scePowerLimitScBusClock(s16 lowerLimit, s16 upperLimit);
  * 
  * @return The current Tachyon voltage set by the power service.
  */
-s16 scePowerGetCurrentTachyonVoltage(void);
+s32 scePowerGetCurrentTachyonVoltage(void);
 
 /**
  * Gets the possible Tachyon volatge values used by the power service.
  * 
- * @param pMaxVoltage Pointer to the s16 variable which is to receive the maximum Tachyon voltage.
- * @param pDefaultVoltage Pointer to the s16 variable which is to receive the default Tachyon voltage.
+ * @param pMaxVoltage Pointer to the s32 variable which is to receive the maximum Tachyon voltage.
+ * @param pDefaultVoltage Pointer to the s32 variable which is to receive the default Tachyon voltage.
  * 
  * @return Always SCE_ERROR_OK.
  */
-s32 scePowerGetTachyonVoltage(s16* pMaxVoltage, s16* pDefaultVoltage);
+s32 scePowerGetTachyonVoltage(s32* pMaxVoltage, s32* pDefaultVoltage);
 
 /**
  * Sets the possible Tachyon voltages used by the power service.
@@ -429,24 +429,24 @@ s32 scePowerGetTachyonVoltage(s16* pMaxVoltage, s16* pDefaultVoltage);
  * 
  * @return Always SCE_ERROR_OK.
  */
-s32 scePowerSetTachyonVoltage(s16 maxVoltage, s16 defaultVoltage);
+s32 scePowerSetTachyonVoltage(s32 maxVoltage, s32 defaultVoltage);
 
 /**
  * Gets the current DDR memory voltage. 
  * 
  * @return The current DDR memory voltage set by the power service.
  */
-s16 scePowerGetCurrentDdrVoltage(void);
+s32 scePowerGetCurrentDdrVoltage(void);
 
 /**
  * Gets the possible Tachyon voltage values used by the power service.
  * 
- * @param pMaxVoltage Pointer to the s16 variable which is to receive the maximum DDR memory voltage.
- * @param pDefaultVoltage Pointer to the s16 variable which is to receive the default DDR memory voltage.
+ * @param pMaxVoltage Pointer to the s32 variable which is to receive the maximum DDR memory voltage.
+ * @param pDefaultVoltage Pointer to the s32 variable which is to receive the default DDR memory voltage.
  * 
  * @return Always SCE_ERROR_OK.
  */
-s32 scePowerGetDdrVoltage(s16* pMaxVoltage, s32* pDefaultVoltage);
+s32 scePowerGetDdrVoltage(s32* pMaxVoltage, s32* pDefaultVoltage);
 
 /**
  * Sets the possible DDR memory voltages used by the power service.
@@ -458,24 +458,24 @@ s32 scePowerGetDdrVoltage(s16* pMaxVoltage, s32* pDefaultVoltage);
  * 
  * @return Always SCE_ERROR_OK.
  */
-s32 scePowerSetDdrVoltage(s16 maxVoltage, s32 defaultVoltage);
+s32 scePowerSetDdrVoltage(s32 maxVoltage, s32 defaultVoltage);
 
 /**
  * Gets the current DDR memory strength. 
  * 
  * @return The current DDR memory strength set by the power service.
  */
-s16 scePowerGetCurrentDdrStrength(void);
+s32 scePowerGetCurrentDdrStrength(void);
 
 /**
  * Gets the possible DDR memory strength values used by the power service.
  * 
- * @param pMaxStrength Pointer to the s16 variable which is to receive the maximum DDR memory strength value.
- * @param pDefaultStrength Pointer to the s16 variable which is to receive the default DDR memory voltage.
+ * @param pMaxStrength Pointer to the s32 variable which is to receive the maximum DDR memory strength value.
+ * @param pDefaultStrength Pointer to the s32 variable which is to receive the default DDR memory voltage.
  * 
  * @return Always SCE_ERROR_OK.
  */
-s32 scePowerGetDdrStrength(s16* pMaxStrength, s16* pDefaultStrength);
+s32 scePowerGetDdrStrength(s32* pMaxStrength, s32* pDefaultStrength);
 
 /**
  * Sets the possible DDR memory strength values used by the power service.
@@ -487,7 +487,7 @@ s32 scePowerGetDdrStrength(s16* pMaxStrength, s16* pDefaultStrength);
  * 
  * @return Always SCE_ERROR_OK.
  */
-s32 scePowerSetDdrStrength(s16 maxStrength, s16 defaultStrength);
+s32 scePowerSetDdrStrength(s32 maxStrength, s32 defaultStrength);
 
 /* Power state switch request functions */
 

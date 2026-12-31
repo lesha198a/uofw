@@ -12,8 +12,8 @@ int sceDdrFlush(int);
 int sceDdrGetPowerDownCounter(void);
 int sceDdrSetPowerDownCounter(s32 counter);
 
-// TODO: unsure about how many arguments (0/1/2 - opinions needed)
-s32 sceDdr_driver_0BAAE4C5(void);
+/* power passes the DDR strength as the only argument, but the function ignores it and uses $a1 instead. */
+s32 sceDdr_driver_0BAAE4C5(s32 strength);
 
 s32 sceDdrChangePllClock(u32 pllOutSelect);
 

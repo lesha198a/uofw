@@ -91,7 +91,7 @@ ScePowerIdle g_PowerIdle; // 0x0000C400
 //Subroutine scePower_EFD3C963 - Address 0x00002F94 - Aliases: scePower_driver_0EFEE60E
 s32 scePowerTick(s32 tickType)
 {
-    u32 i;
+    s32 i;
     for (i = 0; i < POWER_IDLE_TIMER_NUM_SLOTS; i++)
     {
         /*
@@ -108,13 +108,10 @@ s32 scePowerTick(s32 tickType)
          * ::SCE_KERNEL_POWER_TICK_DEFAULT as the tick type.
          * 
          */
-        if (!((tickType >> i) & 0x1) && tickType != SCE_KERNEL_POWER_TICK_DEFAULT) // 0x00002FB0 & 0x00002FB8
-        {
-            continue;
-        }
-
-        /* Check if we can cancel the timer. */
-        if (g_PowerIdle.idleTimerCb[i].attr & SCE_POWER_IDLE_TIMER_CALLBACK_ATTR_CANNOT_RESET) // 0x00002FC8
+        /* The CANNOT_RESET attribute is only honored for the default tick type. */
+        if (!((tickType >> i) & 0x1) // 0x00002FB0
+            && (tickType != SCE_KERNEL_POWER_TICK_DEFAULT // 0x00002FB8
+                || (g_PowerIdle.idleTimerCb[i].attr & SCE_POWER_IDLE_TIMER_CALLBACK_ATTR_CANNOT_RESET))) // 0x00002FC8
         {
             continue;
         }
@@ -153,19 +150,22 @@ s32 scePowerGetIdleTimer(s32 slot, u64 *pCurEllapsedTime, u64 *pCurDueTime)
         return SCE_ERROR_PRIV_REQUIRED;
     }
 
-    u64 curSysTime = sceKernelGetSystemTimeWide(); // 0x00003088
+    u64 ellapsedTime = sceKernelGetSystemTimeWide() - g_PowerIdle.idleTimerCb[slot].baseTime; // 0x00003088 - 0x000030C4
+
+    pspSetK1(oldK1);
+
     if (pCurEllapsedTime != NULL)
-    {     
-        *pCurEllapsedTime = curSysTime - g_PowerIdle.idleTimerCb[slot].baseTime; // 0x000030A8 - 0x000030CC
+    {
+        *pCurEllapsedTime = ellapsedTime; // 0x000030C8 & 0x000030CC
     }
 
     if (pCurDueTime != NULL) // 0x000030D0
     {
-        *pCurDueTime = curSysTime - g_PowerIdle.idleTimerCb[slot].dueTime; // 0x000030D8 - 0x000030F4
+        /* The time left until the timer is due, not the due time itself. */
+        *pCurDueTime = g_PowerIdle.idleTimerCb[slot].dueTime - ellapsedTime; // 0x000030D8 - 0x000030F4
     }
 
-    pspSetK1(oldK1);
-    return (u32)curSysTime - (u32)g_PowerIdle.idleTimerCb[slot].baseTime;
+    return (u32)ellapsedTime;
 }
 
 // Subroutine scePower_driver_1BA2FCAE - Address 0x00003100
@@ -205,7 +205,7 @@ s32 scePowerSetIdleCallback(s32 slot, u32 attr, u64 dueTime, ScePowerIdleTimerCa
     return SCE_ERROR_OK;
 }
 
-// 0x00003220
+// Subroutine _scePowerVblankInterrupt - Address 0x00003220
 /*
  * Enumerates through all idle timer callback slots and checks which timer callbacks have reached their specified
  * due time. For those timer callbacks, their callback is invoked.
@@ -319,7 +319,7 @@ static s32 _scePowerVblankInterrupt(s32 subIntNm, void *arg)
     return -1;
 }
 
-// sub_000033C4
+// Subroutine _scePowerIdleInit - Address 0x000033C4
 s32 _scePowerIdleInit(void)
 {
     memset(&g_PowerIdle, 0, sizeof g_PowerIdle); // 0x000033E0
@@ -336,7 +336,7 @@ s32 _scePowerIdleInit(void)
     return SCE_ERROR_OK;
 }
 
-// sub_00003438
+// Subroutine _scePowerIdleEnd - Address 0x00003438
 s32 _scePowerIdleEnd(void)
 {
     sceKernelReleaseSubIntrHandler(SCE_VBLANK_INT, SCE_KERNEL_INTR_VBLANK_SUB_INTR_POWER); // 0x00003444
@@ -400,7 +400,7 @@ s32 scePowerIdleTimerDisable(s32 slot)
     return POWER_IDLE_TIMER_IS_TIMER_ENABLED(prevIdleTimerStatus, slot); // 0x0000350C & 0x00003510 & 0x0000351C & 0x00003528
 }
 
-// 0x00003534
+// Subroutine GetGp - Address 0x00003534
 static s32 GetGp(void)
 {
     return pspGetGp();

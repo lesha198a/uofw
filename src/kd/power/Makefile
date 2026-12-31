@@ -6,7 +6,7 @@ ROOT_DIR = $(%cd%)../../..
 export ROOT_DIR
 
 TARGET = power
-OBJS = battery.o clockFrequency.o idleTimer.o power.o powerSwitch.o scePowerSetGeEdramRefreshMode.o
+OBJS = battery.o clockFrequency.o idleTimer.o power.o powerSwitch.o
 
 LIBS = -lSysMemForKernel -lsceSuspendForKernel -lsceSysEventForKernel -lKDebugForKernel -lInterruptManagerForKernel \
        -lSysclibForKernel -lThreadManForKernel -lSysTimerForKernel -lInitForKernel -lsceDisplay_driver \

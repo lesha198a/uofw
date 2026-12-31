@@ -88,12 +88,12 @@
 #define POWER_BUS_CLOCK_LIMIT_UPPER         166
 
 /* Defines the fixed set of PLL clock frequencies supported by the power service. */
-#define POWER_PLL_OUT_SELECT_SUPPORTED      (SCE_SYSREG_PLL_OUT_SELECT_37MHz | SCE_SYSREG_PLL_OUT_SELECT_148MHz | \
-                                             SCE_SYSREG_PLL_OUT_SELECT_190MHz | SCE_SYSREG_PLL_OUT_SELECT_222MHz | \
-                                             SCE_SYSREG_PLL_OUT_SELECT_266MHz | SCE_SYSREG_PLL_OUT_SELECT_333MHz | \
-                                             SCE_SYSREG_PLL_OUT_SELECT_19MHz | SCE_SYSREG_PLL_OUT_SELECT_74MHz | \
-                                             SCE_SYSREG_PLL_OUT_SELECT_96MHz | SCE_SYSREG_PLL_OUT_SELECT_111MHz | \
-                                             SCE_SYSREG_PLL_OUT_SELECT_133MHz | SCE_SYSREG_PLL_OUT_SELECT_166MHz)
+#define POWER_PLL_OUT_SELECT_SUPPORTED      (SCE_POWER_PLL_USE_MASK_37MHz | SCE_POWER_PLL_USE_MASK_148MHz | \
+                                             SCE_POWER_PLL_USE_MASK_190MHz | SCE_POWER_PLL_USE_MASK_222MHz | \
+                                             SCE_POWER_PLL_USE_MASK_266MHz | SCE_POWER_PLL_USE_MASK_333MHz | \
+                                             SCE_POWER_PLL_USE_MASK_19MHz | SCE_POWER_PLL_USE_MASK_74MHz | \
+                                             SCE_POWER_PLL_USE_MASK_96MHz | SCE_POWER_PLL_USE_MASK_111MHz | \
+                                             SCE_POWER_PLL_USE_MASK_133MHz | SCE_POWER_PLL_USE_MASK_166MHz)
 
 typedef struct {
     u32 mutexId; //0
@@ -155,18 +155,7 @@ const ScePowerPllConfiguration g_pllSettings[] =
 
 ScePowerFrequency g_PowerFreq; //0x0000C550
 
-// uofw note: These variables are NOT in the original code. I've created them so that I can easily
-// access the g_PowerFreq.busClockFrequencyInt and g_PowerFreq.geEdramRefreshMode members in an ASM file.
-// The ASM file is scePowerSetGeEdramRefeshMode.S which contains the implementation for the
-// scePowerSetGeEdramRefeshMode() API. See that file for more details.
-// 
-// TODO: Once the implementation of scePowerSetGeEdramRefeshMode() has been moved into this file again
-// we should remove these variables.
-s32 *g_pBusClockFrequencyInt = &g_PowerFreq.busClockFrequencyInt;
-s32 *g_pGeEdramRefreshMode = &g_PowerFreq.geEdramRefreshMode;
-
-
-//sub_0000353C
+// Subroutine _scePowerFreqInit - Address 0x0000353C
 /* Initialize the internal power frequency control block. */
 s32 _scePowerFreqInit(void)
 {
@@ -198,8 +187,8 @@ s32 _scePowerFreqInit(void)
 
     // 0x000035AC - 0x000035C0
     clkcCpuFrequency = sceClkcGetCpuFrequency();
-    g_PowerFreq.pllClockFrequencyFloat = clkcCpuFrequency;
-    g_PowerFreq.pllClockFrequencyInt = (s32)clkcCpuFrequency;
+    g_PowerFreq.cpuClockFrequencyFloat = clkcCpuFrequency;
+    g_PowerFreq.cpuClockFrequencyInt = (s32)clkcCpuFrequency;
 
     // 0x000035BC - 0x000035DC
     clkcBusFrequency = sceClkcGetBusFrequency();
@@ -270,7 +259,7 @@ s32 _scePowerFreqInit(void)
     return SCE_ERROR_OK;
 }
 
-//sub_00003FC4
+// Subroutine _scePowerFreqEnd - Address 0x00003FC4
 s32 _scePowerFreqEnd(void)
 {
     sceKernelDeleteMutex(g_PowerFreq.mutexId); //0x00003FD4
@@ -295,7 +284,9 @@ s32 scePowerSetCpuClockFrequency(s32 cpuFrequency)
 
     // 0x00003734 - 0x0000373C
     /* Make sure the CPU frequency is inside its limits. */
-    actCpuFrequency = pspMax(g_PowerFreq.scCpuClockLowerLimit, pspMin(cpuFrequency, g_PowerFreq.scCpuClockUpperLimit));
+    actCpuFrequency = (cpuFrequency < g_PowerFreq.scCpuClockLowerLimit)
+        ? g_PowerFreq.scCpuClockLowerLimit
+        : pspMin(cpuFrequency, g_PowerFreq.scCpuClockUpperLimit);
 
     /* Set the CPU clock frequency. */
     sceClkcSetCpuFrequency((float)actCpuFrequency); // 0x00003748
@@ -322,9 +313,7 @@ s32 scePowerSetBusClockFrequency(s32 busFrequency)
     s32 halfPllClockFreq;
 
     // 0x000037B8 - 0x000037C4
-    halfPllClockFreq = (g_PowerFreq.pllClockFrequencyInt < 0)
-        ? (g_PowerFreq.pllClockFrequencyInt + 1) / 2
-        : g_PowerFreq.pllClockFrequencyInt / 2;
+    halfPllClockFreq = g_PowerFreq.pllClockFrequencyInt / 2;
 
     /* The bus clock frequency cannot be < 1 or higher than 1/2 PLL clock frequency. */
     if (busFrequency < PSP_CLOCK_BUS_FREQUENCY_MIN || busFrequency > halfPllClockFreq) // 0x000037B0 & 0x000037CC
@@ -351,12 +340,12 @@ s32 scePowerSetBusClockFrequency(s32 busFrequency)
 
     // 0x00003828 - 0x00003830
     /* Make sure the bus frequency is inside its limits. */
-    actBusFrequency = pspMax(g_PowerFreq.scBusClockLowerLimit, pspMin(actBusFrequency, g_PowerFreq.scBusClockUpperLimit));
+    actBusFrequency = (actBusFrequency < g_PowerFreq.scBusClockLowerLimit)
+        ? g_PowerFreq.scBusClockLowerLimit
+        : pspMin(actBusFrequency, g_PowerFreq.scBusClockUpperLimit);
 
     // 0x00003838 - 0x00003848
-    s32 quarterPllClockFreq = (g_PowerFreq.pllClockFrequencyInt < 0)
-        ? (g_PowerFreq.pllClockFrequencyInt + 3) / 4
-        : g_PowerFreq.pllClockFrequencyInt / 4;
+    s32 quarterPllClockFreq = g_PowerFreq.pllClockFrequencyInt / 4;
 
     actBusFrequency = pspMax(actBusFrequency, quarterPllClockFreq); // 0x0000384C
 
@@ -411,7 +400,9 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
 
     // 0x00003960 - 0x00003970
     /* Adjust the specified PLL clock frequency so that it is in [PllLowerLimit, PllUpperLimit]. */
-    actPllFrequency = pspMax(g_PowerFreq.pllClockLowerLimit, pspMin(pllFrequency, g_PowerFreq.pllClockUpperLimit));
+    actPllFrequency = (pllFrequency < g_PowerFreq.pllClockLowerLimit)
+        ? g_PowerFreq.pllClockLowerLimit
+        : pspMin(pllFrequency, g_PowerFreq.pllClockUpperLimit);
 
     /*
      * The PLL actually can only operate at a fixed set of clock frequencies. For example,
@@ -457,11 +448,15 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
     }
 
     // 0x000039D4 - 0x000039DC
-    actCpuFrequency = pspMax(g_PowerFreq.scCpuClockLowerLimit, pspMin(cpuFrequency, g_PowerFreq.scCpuClockUpperLimit));
+    actCpuFrequency = (cpuFrequency < g_PowerFreq.scCpuClockLowerLimit)
+        ? g_PowerFreq.scCpuClockLowerLimit
+        : pspMin(cpuFrequency, g_PowerFreq.scCpuClockUpperLimit);
     actCpuFrequency = pspMin(actCpuFrequency, actPllFrequency); //0x000039F0
 
     // 0x000039EC - 0x000039F4
-    actBusFrequency = pspMax(g_PowerFreq.scBusClockLowerLimit, pspMin(busFrequency, g_PowerFreq.scBusClockUpperLimit));
+    actBusFrequency = (busFrequency < g_PowerFreq.scBusClockLowerLimit)
+        ? g_PowerFreq.scBusClockLowerLimit
+        : pspMin(busFrequency, g_PowerFreq.scBusClockUpperLimit);
     actBusFrequency = pspMin(actBusFrequency, actPllFrequency / 2); // 0x00003A1C
 
     oldK1 = pspShiftK1(); // 0x00003A10
@@ -482,7 +477,7 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
          * On earlier versions, we "auto-correct" the PLL clock frequency to the highest frequency available when
          * WLAN is active.
          */
-        u32 sdkVersion = sceKernelGetCompiledSdkVersion(); //0x00003E08
+        s32 sdkVersion = sceKernelGetCompiledSdkVersion(); //0x00003E08
         if (sdkVersion >= SCE_DEVKIT_VERSION_2_00_0010) // 0x00003E18
         {
             sceKernelUnlockMutex(g_PowerFreq.mutexId, 1); //0x00003DF4
@@ -506,7 +501,7 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
          * The bus clock frequency is automatically derived from the PLL clock frequency and set to operate at
          * 1/2 of the PLL clock frequency.
          */
-        actBusFrequency = (((u32)actPllFrequency >> 31) + actPllFrequency) >> 1; // 0x00003A60 - 0x00003A68
+        actBusFrequency = actPllFrequency / 2; // 0x00003A60 - 0x00003A68
     }
 
     scePowerLockForKernel(SCE_KERNEL_POWER_LOCK_DEFAULT); //0x00003A6C
@@ -569,20 +564,8 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
         {
             if (g_PowerFreq.ddrMaxStrength >= 0 && g_PowerFreq.ddrMaxStrength != g_PowerFreq.ddrDefaultStrength) // 0x00003D5C & 0x00003D68
             {
-                // TODO: still not sure whether arguments are supplied here.
-                // The ASM for sceDdr_driver_0BAAE4C5() in lowio looks like this:
-                //
-                // li         $a0, 32
-                // sll        $a2, $a1, 5
-                // j          sceDdr_driver_77CD1FB3
-                // li         $a1, 2
-                //
-                // So apparently it takes two arguments, with the first argument being overwritten
-                // locally. Yet...looking at the two calls in power, the second argument makes no
-                // sense. In the second call at address 0x00003D28, $a1 would be 0x01000020 as this
-                // is the value stored into it to provide the second argument to the preceding 
-                // sceKernelSysEventDispatch() call.
-                sceDdr_driver_0BAAE4C5(); // 0x00003D70
+                /* uofw note: lowio's implementation ignores this argument and uses its (not passed) second one. */
+                sceDdr_driver_0BAAE4C5(g_PowerFreq.ddrMaxStrength); // 0x00003D70
             }
 
             g_PowerFreq.isDdrMaxStrength = SCE_TRUE;
@@ -637,20 +620,8 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
         {
             if (g_PowerFreq.ddrDefaultStrength >= 0 && g_PowerFreq.ddrMaxStrength != g_PowerFreq.ddrDefaultStrength) // 0x00003D14 & 0x00003D20
             {
-                // TODO: still not sure whether arguments are supplied here.
-                // The ASM for sceDdr_driver_0BAAE4C5() in lowio looks like this:
-                //
-                // li         $a0, 32
-                // sll        $a2, $a1, 5
-                // j          sceDdr_driver_77CD1FB3
-                // li         $a1, 2
-                //
-                // So apparently it takes two arguments, with the first argument being overwritten
-                // locally. Yet...looking at the two calls in power, the second argument makes no
-                // sense. In the second call at address 0x00003D28, $a1 would be 0x01000020 as this
-                // is the value stored into it to provide the second argument to the preceding 
-                // sceKernelSysEventDispatch() call.
-                sceDdr_driver_0BAAE4C5(); // 0x00003D28
+                /* uofw note: lowio's implementation ignores this argument and uses its (not passed) second one. */
+                sceDdr_driver_0BAAE4C5(g_PowerFreq.ddrDefaultStrength); // 0x00003D28
             }
 
             g_PowerFreq.isDdrMaxStrength = SCE_FALSE; // 0x00003D34
@@ -682,7 +653,7 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
 
     // loc_00003C60
 
-    actPllFrequency = (((u32)actPllFrequency >> 31) + actPllFrequency) >> 1; // 0x00003C60 - 0x00003C68
+    actPllFrequency = actPllFrequency / 2; // 0x00003C60 - 0x00003C68
     if (actPllFrequency == actBusFrequency) // 0x00003C6C
     {
         /*
@@ -715,104 +686,59 @@ s32 _scePowerSetClockFrequency(s32 pllFrequency, s32 cpuFrequency, s32 busFreque
 }
 
 //Subroutine scePower_driver_100A77A1 - Address 0x00003E64
-//
-// uofw note: There seem to be some non-trivial arithmetic optimizations used here.
-// As I am not confident that my current version is functionally identical to the original
-// implementation (after comparing the generated ASM with the original one), I am commenting out my code
-// for now and resort to the original ASM. The original ASM can be found in the file
-// scePowerSetGeEdramRefreshMode.S.
+s32 scePowerSetGeEdramRefreshMode(s32 geEdramRefreshMode)
+{
+    s32 refreshParam1;
+    s32 refreshParam2;
+    s32 refreshParam3;
+    s32 intrState;
+    s32 status;
 
-//s32 scePowerSetGeEdramRefreshMode2(s32 geEdramRefreshMode)
-//{
-//    s32 refreshParam1; // $a1
-//    s32 refreshParam2; // $a2
-//    s32 refreshParam3; // $a3
-//    s32 intrState;
-//    s32 status;
-//
-//    intrState = sceKernelCpuSuspendIntr(); // 0x00003E78
-//
-//    refreshParam1 = 1;
-//    refreshParam2 = 8;
-//    refreshParam3 = 6;
-//
-//    if (geEdramRefreshMode == 0) // 0x00003E8C
-//    {
-//        // 0x00003E94
-//        if (g_PowerFreq.busClockFrequencyInt < 75) // 0x00003EA0
-//        {
-//            // loc_00003F0C
-//
-//            if (g_PowerFreq.busClockFrequencyInt < 50) // 0x00003EA4 & 0x00003F0C
-//            {
-//                // loc_00003F40
-//
-//                if (g_PowerFreq.busClockFrequencyInt < 25) // 0x00003F10 & 0x00003F40
-//                {
-//                    // loc_00003F84
-//
-//                    refreshParam3 = 1; // 0x00003F90
-//                    refreshParam2 = 6; // 0x00003F94
-//
-//                    // 0x00003F84 - 0x00003FAC
-//                    // TODO: What kind of (compiler) arithmetic optimization am I looking at?
-//                    s32 tmp = ((g_PowerFreq.busClockFrequencyInt * 8000) - 75); // $t4
-//                    s32 tmp2 = (s32)(((s64)tmp * 0xBFA02FE9) >> 32); // $t3
-//
-//                    refreshParam1 = (tmp + tmp2) / 128 - (tmp >> 31);
-//                }
-//                else
-//                {
-//                    refreshParam3 = 2; // 0x00003F58
-//                    refreshParam2 = 3; // 0x00003F5C
-//
-//                    // 0x00003F48 - 0x00003F78
-//                    // TODO: What kind of (compiler) arithmetic optimization am I looking at?
-//                    s32 tmp = ((g_PowerFreq.busClockFrequencyInt * 8000) - 75); // $a1
-//                    s32 tmp2 = (s32)(((s64)tmp * 0xBFA02FE9) >> 32); // $t9
-//
-//                    refreshParam1 = (tmp + tmp2) / 256 - (tmp >> 31);
-//                }
-//            }
-//            else
-//            {
-//                refreshParam3 = 3; // 0x00003F1C
-//                refreshParam2 = 2; // 0x00003F20
-//
-//                // 0x00003F14 - 0x00003F3C
-//                s32 tmp = ((g_PowerFreq.busClockFrequencyInt * 8000) - 75);
-//                refreshParam1 = (tmp < 0)
-//                    ? (tmp + 511) / 512 /* Presumably something to do with overflow */
-//                    : tmp / 512;
-//            }
-//        }
-//        else
-//        {
-//            refreshParam2 = 1; // 0x00003EB0
-//
-//            // 0x00003EAC - 0x00003EC8
-//            s32 tmp = ((g_PowerFreq.busClockFrequencyInt * 8000) - 75);
-//            refreshParam1 = (tmp < 0)
-//                ? (tmp + 1023) / 1024 /* Presumably something to do with overflow */
-//                : tmp / 1024;
-//        }
-//    }
-//
-//    // loc_00003ECC
-//
-//    status = sceGeEdramSetRefreshParam(geEdramRefreshMode, refreshParam1, refreshParam2, refreshParam3); // 0x00003ECC
-//
-//    sceKernelCpuResumeIntr(intrState); //0x00003ED8
-//
-//    if (status < SCE_ERROR_OK)
-//    {
-//        return status;
-//    }
-//
-//    g_PowerFreq.geEdramRefreshMode = geEdramRefreshMode; // 0x00003EEC
-//
-//    return SCE_ERROR_OK;
-//}
+    intrState = sceKernelCpuSuspendIntr(); // 0x00003E78
+
+    refreshParam1 = 1;
+    refreshParam2 = 8;
+    refreshParam3 = 6;
+
+    if (geEdramRefreshMode == 0) // 0x00003E8C
+    {
+        /* The refresh interval depends on the bus clock the eDRAM runs at. */
+        if (g_PowerFreq.busClockFrequencyInt >= 75) // 0x00003E9C
+        {
+            refreshParam1 = (g_PowerFreq.busClockFrequencyInt * 8000 - 75) / 1024;
+            refreshParam2 = 1;
+        }
+        else if (g_PowerFreq.busClockFrequencyInt >= 50) // 0x00003EA4
+        {
+            refreshParam1 = (g_PowerFreq.busClockFrequencyInt * 8000 - 75) / 512;
+            refreshParam2 = 2;
+            refreshParam3 = 3;
+        }
+        else if (g_PowerFreq.busClockFrequencyInt >= 25) // 0x00003F10
+        {
+            refreshParam1 = (g_PowerFreq.busClockFrequencyInt * 8000 - 75) / 342;
+            refreshParam2 = 3;
+            refreshParam3 = 2;
+        }
+        else
+        {
+            refreshParam1 = (g_PowerFreq.busClockFrequencyInt * 8000 - 75) / 171;
+            refreshParam2 = 6;
+            refreshParam3 = 1;
+        }
+    }
+
+    status = sceGeEdramSetRefreshParam(geEdramRefreshMode, refreshParam1, refreshParam2, refreshParam3); // 0x00003ECC
+
+    sceKernelCpuResumeIntr(intrState); // 0x00003ED8
+
+    if (status < SCE_ERROR_OK) // 0x00003EE0
+        return status;
+
+    g_PowerFreq.geEdramRefreshMode = geEdramRefreshMode; // 0x00003EEC
+
+    return SCE_ERROR_OK;
+}
 
 //Subroutine scePower_driver_C520F5DC - Address 0x00003FB8
 s32 scePowerGetGeEdramRefreshMode(void)
@@ -820,19 +746,19 @@ s32 scePowerGetGeEdramRefreshMode(void)
     return g_PowerFreq.geEdramRefreshMode;
 }
 
-//sub_00003FEC
+// Subroutine _scePowerLockPowerFreqMutex - Address 0x00003FEC
 s32 _scePowerLockPowerFreqMutex(void)
 {
     return sceKernelLockMutex(g_PowerFreq.mutexId, 1, NULL); //0x00004000
 }
 
-//sub_00004014
+// Subroutine _scePowerUnlockPowerFreqMutex - Address 0x00004014
 s32 _scePowerUnlockPowerFreqMutex(void)
 {
     return sceKernelUnlockMutex(g_PowerFreq.mutexId, 1); //0x00004024
 }
 
-//sub_00004038
+// Subroutine _scePowerFreqRebootPhase - Address 0x00004038
 s32 _scePowerFreqRebootPhase(s32 arg0)
 {
     // TODO: arg0 seems to be a phase index (like rebootPhase_1 / rebootPhase_2)
@@ -849,7 +775,7 @@ s32 _scePowerFreqRebootPhase(s32 arg0)
     return SCE_ERROR_OK;
 }
 
-//sub_00004090
+// Subroutine _scePowerFreqSuspend - Address 0x00004090
 s32 _scePowerFreqSuspend(void)
 {
     sceClkcGetCpuGear(&g_PowerFreq.clkcCpuGearNumerator, &g_PowerFreq.clkcCpuGearDenominator); // 0x000040A8
@@ -861,7 +787,7 @@ s32 _scePowerFreqSuspend(void)
     return SCE_ERROR_OK;
 }
 
-//sub_000040E4
+// Subroutine _scePowerFreqResume - Address 0x000040E4
 s32 _scePowerFreqResume(u32 resumeStep)
 {
     if (resumeStep == 0) // 0x000040F4
@@ -878,15 +804,15 @@ s32 _scePowerFreqResume(u32 resumeStep)
 }
 
 //Subroutine scePower_driver_D7DD9D38 - Address 0x0000414C 
-s16 scePowerGetCurrentTachyonVoltage(void)
+s32 scePowerGetCurrentTachyonVoltage(void)
 {
-    return (g_PowerFreq.isTachyonMaxVoltage)
-        ? g_PowerFreq.tachyonMaxVoltage
-        : g_PowerFreq.tachyonDefaultVoltage;
+    return (!g_PowerFreq.isTachyonMaxVoltage)
+        ? g_PowerFreq.tachyonDefaultVoltage
+        : g_PowerFreq.tachyonMaxVoltage;
 }
 
 //Subroutine scePower_driver_BADA8332 - Address 0x00004170
-s32 scePowerGetTachyonVoltage(s16* pMaxVoltage, s16* pDefaultVoltage)
+s32 scePowerGetTachyonVoltage(s32* pMaxVoltage, s32* pDefaultVoltage)
 {
     if (pMaxVoltage != NULL)
         *pMaxVoltage = g_PowerFreq.tachyonMaxVoltage;
@@ -898,7 +824,7 @@ s32 scePowerGetTachyonVoltage(s16* pMaxVoltage, s16* pDefaultVoltage)
 }
 
 //Subroutine scePower_driver_12F8302D - Address 0x00004198
-s32 scePowerSetTachyonVoltage(s16 maxVoltage, s16 defaultVoltage)
+s32 scePowerSetTachyonVoltage(s32 maxVoltage, s32 defaultVoltage)
 {
     if (maxVoltage != -1) //0x0000419C
         g_PowerFreq.tachyonMaxVoltage = maxVoltage;
@@ -910,15 +836,15 @@ s32 scePowerSetTachyonVoltage(s16 maxVoltage, s16 defaultVoltage)
 }
 
 //Subroutine scePower_driver_9127E5B2 - Address 0x000041BC
-s16 scePowerGetCurrentDdrVoltage(void)
+s32 scePowerGetCurrentDdrVoltage(void)
 {
-    return (g_PowerFreq.isDdrMaxVoltage)
-        ? g_PowerFreq.ddrMaxVoltage
-        : g_PowerFreq.ddrDefaultVoltage;
+    return (!g_PowerFreq.isDdrMaxVoltage)
+        ? g_PowerFreq.ddrDefaultVoltage
+        : g_PowerFreq.ddrMaxVoltage;
 }
 
 //Subroutine scePower_driver_75906F9A - Address 0x000041E0 
-s32 scePowerGetDdrVoltage(s16* pMaxVoltage, s32* pDefaultVoltage)
+s32 scePowerGetDdrVoltage(s32* pMaxVoltage, s32* pDefaultVoltage)
 {
     if (pMaxVoltage != NULL) //0x000041E0
         *pMaxVoltage = g_PowerFreq.ddrMaxVoltage;
@@ -930,7 +856,7 @@ s32 scePowerGetDdrVoltage(s16* pMaxVoltage, s32* pDefaultVoltage)
 }
 
 //Subroutine scePower_driver_018AB235 - Address 0x00004208 
-s32 scePowerSetDdrVoltage(s16 maxVoltage, s32 defaultVoltage)
+s32 scePowerSetDdrVoltage(s32 maxVoltage, s32 defaultVoltage)
 {
     if (maxVoltage != -1) //0x0000420C
         g_PowerFreq.ddrMaxVoltage = maxVoltage;
@@ -942,15 +868,15 @@ s32 scePowerSetDdrVoltage(s16 maxVoltage, s32 defaultVoltage)
 }
 
 //Subroutine scePower_driver_0655D7C3 - Address 0x0000422C 
-s16 scePowerGetCurrentDdrStrength(void)
+s32 scePowerGetCurrentDdrStrength(void)
 {
-    return (g_PowerFreq.isDdrMaxStrength)
-        ? g_PowerFreq.ddrMaxStrength
-        : g_PowerFreq.ddrDefaultStrength;
+    return (!g_PowerFreq.isDdrMaxStrength)
+        ? g_PowerFreq.ddrDefaultStrength
+        : g_PowerFreq.ddrMaxStrength;
 }
 
 //Subroutine scePower_driver_16F965C9 - Address 0x00004250 
-s32 scePowerGetDdrStrength(s16* pMaxStrength, s16* pDefaultStrength)
+s32 scePowerGetDdrStrength(s32* pMaxStrength, s32* pDefaultStrength)
 {
     if (pMaxStrength != NULL) //0x00004250
         *pMaxStrength = g_PowerFreq.ddrMaxStrength;
@@ -962,7 +888,7 @@ s32 scePowerGetDdrStrength(s16* pMaxStrength, s16* pDefaultStrength)
 }
 
 //Subroutine scePower_driver_D13377F7 - Address 0x00004278
-s32 scePowerSetDdrStrength(s16 maxStrength, s16 defaultStrength)
+s32 scePowerSetDdrStrength(s32 maxStrength, s32 defaultStrength)
 {
     if (maxStrength != -1) // 0x0000427C
         g_PowerFreq.ddrMaxStrength = maxStrength;
@@ -974,7 +900,7 @@ s32 scePowerSetDdrStrength(s16 maxStrength, s16 defaultStrength)
 }
 
 //Subroutine scePower_driver_DF904CDE - Address 0x0000429C 
-s32 scePowerLimitScCpuClock(s16 lowerLimit, s16 upperLimit)
+s32 scePowerLimitScCpuClock(s32 lowerLimit, s32 upperLimit)
 {
     if (lowerLimit != -1) // 0x000042A0
     {
@@ -990,7 +916,7 @@ s32 scePowerLimitScCpuClock(s16 lowerLimit, s16 upperLimit)
 }
 
 //Subroutine scePower_driver_EEFB2ACF - Address 0x000042C0
-s32 scePowerLimitScBusClock(s16 lowerLimit, s16 upperLimit)
+s32 scePowerLimitScBusClock(s32 lowerLimit, s32 upperLimit)
 {
     if (lowerLimit != -1) // 0x000042C4
     {
@@ -1006,7 +932,7 @@ s32 scePowerLimitScBusClock(s16 lowerLimit, s16 upperLimit)
 }
 
 //Subroutine scePower_driver_B7000C75 - Address 0x000042E4
-s32 scePowerLimitPllClock(s16 lowerLimit, s16 upperLimit)
+s32 scePowerLimitPllClock(s32 lowerLimit, s32 upperLimit)
 {
     if (lowerLimit != -1) // 0x000042E8
     {

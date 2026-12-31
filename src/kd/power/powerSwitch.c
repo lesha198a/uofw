@@ -188,7 +188,7 @@ ScePowerSwitch g_PowerSwitch; // 0x0000729C
 
 ScePowerResume g_Resume; // 0x00007300
 
-//sub_000011A4
+// Subroutine _scePowerSwInit - Address 0x000011A4
 /* Initializes the power switch component of the power service. */
 s32 _scePowerSwInit(void)
 {
@@ -452,7 +452,7 @@ s32 scePowerLockForUser(s32 lockType)
     return status;
 }
 
-//sub_00001624
+// Subroutine _scePowerLock - Address 0x00001624
 static s32 _scePowerLock(s32 lockType, s32 isUserLock)
 {
     s32 intrState;
@@ -544,7 +544,7 @@ s32 scePowerUnlockForUser(s32 lockType)
     return status;
 }
 
-//Subroutine sub_00002E1C - Address 0x00002E1C
+// Subroutine _scePowerUnlock - Address 0x00002E1C
 static s32 _scePowerUnlock(s32 lockType, s32 isUserLock)
 {
     (void)lockType;
@@ -604,7 +604,7 @@ static s32 _scePowerUnlock(s32 lockType, s32 isUserLock)
 
 #define POWER_SWITCH_SUSPEND_OP_MASK                        0xF00
 
-//0x000017F0
+// Subroutine _scePowerOffThread - Address 0x000017F0
 /* Processes power switch requests. */
 static s32 _scePowerOffThread(SceSize args, void* argp)
 {
@@ -802,7 +802,7 @@ static s32 _scePowerOffThread(SceSize args, void* argp)
 /* Print an error message for each 5 seconds a suspend operation in process is blocked from progression. */
 #define POWER_SUSPEND_OPERATION_BLOCKED_TRIES_PRINT_ERROR_THRESHOLD     500
 
-//sub_00001AE8
+// Subroutine _scePowerSuspendOperation - Address 0x00001AE8
 /*
  * Suspends the PSP system as well as resumes the system. The rest of the system is notified of these operations
  * so they can perform their own specific suspend/standby/resume processing.
@@ -862,7 +862,7 @@ static s32 _scePowerSuspendOperation(s32 mode)
 
     // TODO: Seems to determine the power LED flash rate. Larger values
     // mean longer blink intervals.
-    u32 ledFlashInterval = 1; // 0x00001B04 -- $s5
+    s32 ledFlashInterval = 1; // 0x00001B04 -- $s5
     if ((suspendMode & 0xF) >= 4) // 0x00001BE4
     {
         // loc_000027DC
@@ -1013,103 +1013,46 @@ static s32 _scePowerSuspendOperation(s32 mode)
         {
             unks0++; // 0x00001D84
 
-            // In the ASM, this return value is stored in both $s1 and $v0 and used with both
-            // registers in the following code.
             watchdog = scePowerGetWatchDog(); // 0x00001D80 & 0x00001D88
-            if (watchdog != 0) // 0x00001D8C
+            /*
+             * Every iteration waits 10 ms, so [unks0 / 100] is the number of seconds the suspend operation has been
+             * blocked. Give up waiting quietly after the watchdog time, or after 20 seconds if there is none.
+             */
+            if (unks0 / 100 > (watchdog != 0 ? watchdog : 20)) // 0x00001D8C - 0x00001DD0
             {
-                // The ASM here is most likely a compiler optimization ($s6 = 0x51EB851F-- set in 0x00001D00 & 0x00001D4C)
-                //
-                // for ((unks0 * $s6) >> 32) to become at least 32 (so that the division result is > 0)
-                // unks0 needs to be at least 0x64 (100)
-                // from there on, increasing unks0 by a 100 gives us the next increase in tmpA3 by one each time
-                //
-                // Example:
-                // unks0 [0, 100) -> tmpA3 = 0
-                // unks0 [100, 200) -> tmpA3 = 1
-                // unks0 [200, 300) -> tmpA3 = 2
-                // ...
-                // 
-                // as a result, what we really do here is dividing unks0 by 100.
-                //
-                // I am leaving the directly translated AMS here for reference:
-                //  s32 tmpA3 = ((unks0 * 0x51EB851F) >> 32) >> 5 (shift right is sra - a division by 32);
-                //
-                s32 tmpA3 = unks0 / 100; // 0x00001D94 & 0x00001D98
-
-                // if unks0 <= 0x7FFFFFFF then (unks0 >> 31) always 0
-                // it is only -1 if unks0 is at least 0x80000000 (or < 0).
-                //
-                // Thus [tmpA1] is effectively [unks0 / 100]. (For unks0 to be large enough to be 
-                // >= 0x80000000, we would need (2^31) loop runs, where each loop waits 10 ms.
-                // That's highly unlikely to happen.
-                s32 tmpA1 = tmpA3 - (s32)(unks0 >> 31); // 0x00001DA0
-
-                if (watchdog < tmpA1) // 0x00001DA8 -- v0 is [watchdog] here from 0x00001D80
+                if (ledOffTiming == SCE_POWER_LED_OFF_TIMING_POWER_OFF_WITH_BUSY_INDICATOR) // 0x00001DD8
                 {
-                    goto loc_00001DD8;
+                    // loc_00002778
+
+                    /* Turn on Power LED. */
+                    sceSysconCtrlLED(PSP_SYSCON_LED_POWER, PSP_SYSCON_LED_POWER_STATE_ON); // 0x00002778
                 }
 
-                // In the ASM, we test if (watchdog ($v0) != 0), yet we only reach this code
-                // if watchdog != 0 already...we can directly put a goto here with the branch
-                // destination.
-                goto loc_00001E08; // 0x00001DB0
+                if (watchdog != 0) // 0x00001DE0
+                {
+                    sceSysconCtrlTachyonWDT(0x5); // 0x00002768
+                }
+
+                sceSysconSetAffirmativeRertyMode(1); // 0x00001DE8
+
+                sceCtrlSetPollingMode(SCE_CTRL_POLL_INACTIVE); // 0x00001DF0
+
+                ledOffTiming = SCE_POWER_LED_OFF_TIMING_POWER_OFF; // 0x00001DFC
+
+                sceSysconNop(); // 0x00001DF8
+
+                unks0 = -1; // 0x00001E00
             }
-
-            // loc_00001DB8
-
-            // Compiler optimization same as above, we actually divide by a 100 here...
-            s32 tmpT3 = unks0 / 100; // 0x00001DB8 & 0x00001DC0
-
-            // Same as earlier: if unks0 <= 0x7FFFFFFF then (unks0 >> 31) always 0
-            // it is only -1 if unks0 is at least 0x80000000 (or < 0).
-            s32 tmpT2 = tmpT3 - (s32)(unks0 >> 31); // 0x00001DC4
-            if (tmpT2 < 21)
-            {
-                goto loc_00001E08;
-            }
-
-        loc_00001DD8:
-
-            if (ledOffTiming == SCE_POWER_LED_OFF_TIMING_POWER_OFF_WITH_BUSY_INDICATOR) // 0x00001DD8
-            {
-                // loc_00002778
-
-                /* Turn on Power LED. */
-                sceSysconCtrlLED(PSP_SYSCON_LED_POWER, PSP_SYSCON_LED_POWER_STATE_ON); // 0x00002778
-            }
-
-            if (watchdog != 0) // 0x00001DE0
-            {
-                sceSysconCtrlTachyonWDT(0x5); // 0x00002768
-            }
-
-            sceSysconSetAffirmativeRertyMode(1); // 0x00001DE8
-
-            sceCtrlSetPollingMode(SCE_CTRL_POLL_INACTIVE); // 0x00001DF0
-
-            ledOffTiming = SCE_POWER_LED_OFF_TIMING_POWER_OFF; // 0x00001DFC
-
-            sceSysconNop(); // 0x00001DF8
-
-            unks0 = -1; // 0x00001E00
         }
-
-    loc_00001E08:
 
         /*
          * We let the PSP Power LED blink as long as the suspend operation is in process. This process might have to wait
-         * for applications to release their registered volatile memory lock or for the system to finish prcessing
+         * for applications to release their registered volatile memory lock or for the system to finish processing
          * generated suspend/standby requests.
          */
 
-        if (ledOffTiming == SCE_POWER_LED_OFF_TIMING_POWER_OFF_WITH_BUSY_INDICATOR) // 0x00001E08 -- $v0 is always 3 here
+        if (ledOffTiming == SCE_POWER_LED_OFF_TIMING_POWER_OFF_WITH_BUSY_INDICATOR) // 0x00001E08
         {
-            if (ledFlashInterval == 0) // 0x00002734
-            {
-                pspBreak(SCE_BREAKCODE_DIVZERO); // 0x00002738
-            }
-
             s32 tmpT6 = unks0 % ledFlashInterval; // 0x00001E0C & 0x0000273C
             if (tmpT6 == 0) // 0x00002740
             {
@@ -1510,7 +1453,10 @@ static s32 _scePowerSuspendOperation(s32 mode)
             sceSysconCtrlMsPower(SCE_SYSCON_MS_POWER_ON); // 0x00002500
 
             u32 delayCount = 1 * 1000 * 1000; // 0x00002508 & 0x0000250C
-            while (--delayCount != 0) {} // 0x00002510 - 0x00002518
+            while (--delayCount != 0) // 0x00002510 - 0x00002518
+            {
+                __asm__ __volatile__ (""); /* Keep the compiler from removing or unrolling the delay loop. */
+            }
 
             /* Reset the system. */
             sceSysconResetDevice(1, 2); // 0x00002520
@@ -1681,7 +1627,7 @@ static s32 _scePowerSuspendOperation(s32 mode)
                 if (pResumePhase1SysEventHandler != NULL) // 0x00002474
                 {
                     Kprintf("%s Busy: 0x%08X, 0x%08X, %08X\n", pResumePhase1SysEventHandler->name,
-                        status, &pResumePhase1SysEventHandler, resumePhase1SysEventResult); // 0x00002480
+                        status, pResumePhase1SysEventHandler, resumePhase1SysEventResult); // 0x00002480
                 }
                 
             }
@@ -1710,7 +1656,7 @@ static s32 _scePowerSuspendOperation(s32 mode)
     return SCE_ERROR_OK;
 }
 
-//0x0000280C
+// Subroutine _scePowerResumePoint - Address 0x0000280C
 /*
  * This function is power's entry point when the PSP resumes from a previous suspension. It writes back
  * the hardware-reset-vector content which we've saved in the suspension operation earlier. After that,
@@ -1723,11 +1669,11 @@ static void _scePowerResumePoint(ScePowerResumeInfo *pResumeInfo)
     {
         /* Copy [pResumeInfo] content to [g_Resume.resumeInfo]. */
 
-        u32 count = 0; // 0x0000282C -- $a0
+        s32 count = 0; // 0x0000282C -- $a0
         u8 *pDst = (u8 *)&g_Resume.resumeInfo; // 0x00002820
         u8 *pSrc = (u8 *)pResumeInfo;
 
-        while (count++ < pResumeInfo->size)
+        while (count++ < (s32)pResumeInfo->size)
         {
             *pDst++ = *pSrc++; // 0x00002830 - 0x0000283C
         }
@@ -1837,7 +1783,7 @@ static void _scePowerResumePoint(ScePowerResumeInfo *pResumeInfo)
     for (;;);
 }
 
-//sub_000029B8
+// Subroutine _scePowerOffCommon - Address 0x000029B8
 static s32 _scePowerOffCommon(void)
 {
     s32 usbPowerType;
@@ -1851,7 +1797,7 @@ static s32 _scePowerOffCommon(void)
     }   
 
     // 0x000029E0 - 0x00002A00
-    u32 i;
+    s32 i;
     for (i = 0; i < 6; i++) 
     {
         if (i != 2 && i != 3) // 0x000029F0
@@ -1881,7 +1827,7 @@ static s32 _scePowerOffCommon(void)
     return SCE_ERROR_OK;
 }
 
-//sub_00002AA4
+// Subroutine _scePowerSwEnd - Address 0x00002AA4
 s32 _scePowerSwEnd(void)
 {
     u32 startAddr;
@@ -2015,7 +1961,7 @@ s32 scePowerWaitRequestCompletion(void)
     }
 
     /* Check if the registered power switch request is already being processed. */
-    if (!(powerSwitchRequestFlags & POWER_SWITCH_EVENT_OPERATION_RUNNING)) // 0x00001790
+    if (!(powerSwitchSetFlags & POWER_SWITCH_EVENT_OPERATION_RUNNING)) // 0x00001790
     {
         /* The registered request is not yet being processed. Wait until the system begins prcessing it. */
         status = sceKernelWaitEventFlag(g_PowerSwitch.eventId, POWER_SWITCH_EVENT_OPERATION_RUNNING, 
@@ -2121,7 +2067,7 @@ s32 scePowerSetWakeupCondition(u32 wakeupCondition)
     return SCE_ERROR_OK;
 }
 
-//0x00002EE0
+// Subroutine _scePowerPowerSwCallback - Address 0x00002EE0
 /* 
  * Listens to POWER switch changes (sent from Syscon) and reports a power service callback. 
  * Notifies the power service that a suspend/standby operation is in the process of being requested.
@@ -2146,7 +2092,7 @@ static void _scePowerPowerSwCallback(s32 enable, void* argp)
     }
 }
 
-//0x00002F58
+// Subroutine _scePowerHoldSwCallback - Address 0x00002F58
 /* Listens to HOLD switch changes (sent from Syscon) and reports a power service callback. */
 static void _scePowerHoldSwCallback(s32 enable, void* argp)
 {

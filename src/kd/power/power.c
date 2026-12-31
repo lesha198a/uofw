@@ -155,24 +155,24 @@ typedef struct {
      * to a value which is higher than this clock limit. If WLAN is inactive, this clock limit dictates if the
      * PLL is currently operating at a clock frequency where WLAN can be activated.
      */
-    s8 wlanExclusivePllClockLimit; // 529
+    u8 wlanExclusivePllClockLimit; // 529
     u8 ledOffTiming; // 530
     u8 padding[3];
     /* 
      * The initial CPU clock frequency set by the power service when a game, application or updater process
      * has been launched.
      */
-    u16 cpuClockInitialFrequencyGameAppUpdater; // 534
+    s16 cpuClockInitialFrequencyGameAppUpdater; // 534
     /*
      * The initial bus clock frequency set by the power service when a game, application or updater process
      * has been launched.
      */
-    u16 busClockInitialFrequencyGameAppUpdater; // 536
+    s16 busClockInitialFrequencyGameAppUpdater; // 536
     /*
      * The initial PLL clock frequency set by the power service when a game, application or updater process
      * has been launched.
      */
-    u16 pllClockInitialFrequencyGameAppUpdater; // 538
+    s16 pllClockInitialFrequencyGameAppUpdater; // 538
 } ScePower; // size = 540
 
 static void _scePowerAcSupplyCallback(s32 enable, void* argp); //sub_0x00000650
@@ -410,21 +410,21 @@ s32 scePowerInit(void)
 
     /* Set the WLAN exclusive PLL clock frequency limit. */
 
-    if (pllClockFreqLowerLimit <= 266 && g_Power.pllClockInitialFrequencyGameAppUpdater <= 266
-        && (pllClockFreqLowerLimit > 222 || g_Power.pllClockInitialFrequencyGameAppUpdater > 222)) // 0x0000021C & 0x0000022C & 0x000004F0 & 0x000004FC
+    if (pllClockFreqLowerLimit > 266 || g_Power.pllClockInitialFrequencyGameAppUpdater > 266) // 0x0000021C & 0x0000022C
+    {
+        g_Power.wlanExclusivePllClockLimit = SCE_POWER_WLAN_EXCLUSIVE_PLL_CLOCK_LIMIT_NONE; // 0x00000220 & 0x00000234
+    }
+    else if (pllClockFreqLowerLimit > 222 || g_Power.pllClockInitialFrequencyGameAppUpdater > 222) // 0x000004F0
     {
         g_Power.wlanExclusivePllClockLimit = SCE_POWER_WLAN_EXCLUSIVE_PLL_CLOCK_LIMIT_222Mhz; // 0x000004F4 & 0x00000508
     }
-    else
-    {
-        g_Power.wlanExclusivePllClockLimit = SCE_POWER_WLAN_EXCLUSIVE_PLL_CLOCK_LIMIT_NONE; // 0x00000220 &  0x00000234
-    }
+    /* Otherwise the limit read from IdStorage (or set above for game applications) is kept. */
 
     // 0x00000238
 
     /* Check if boot parameter bit 49 has been set (for the PSP Development Tool). */
 
-    if (sceKernelDipsw(PSP_DIPSW_BIT_GAME_APP_UPDATER_PSP_CLOCK_FREQUENCIES_NO_LIMIT)) // 0x00000238 & 0x00000244
+    if (sceKernelDipsw(PSP_DIPSW_BIT_GAME_APP_UPDATER_PSP_CLOCK_FREQUENCIES_NO_LIMIT) == 1) // 0x00000238 & 0x00000244
     {
         /* 
          * The bit has been set - we impose no clock frequency limits and allow WLAN to be operated at
@@ -438,8 +438,8 @@ s32 scePowerInit(void)
         g_Power.wlanExclusivePllClockLimit = SCE_POWER_WLAN_EXCLUSIVE_PLL_CLOCK_LIMIT_NONE; // 0x000004C4
 
         scePowerLimitScCpuClock(cpuClockFreqLowerLimit, PSP_CLOCK_CPU_FREQUENCY_MAX); // 0x000004C8
-        scePowerLimitScCpuClock(busClockFreqLowerLimit, PSP_CLOCK_BUS_FREQUENCY_MAX); // 0x000004D4
-        scePowerLimitScCpuClock(pllClockFreqLowerLimit, PSP_CLOCK_PLL_FREQUENCY_MAX); // 0x000004E0
+        scePowerLimitScBusClock(busClockFreqLowerLimit, PSP_CLOCK_BUS_FREQUENCY_MAX); // 0x000004D4
+        scePowerLimitPllClock(pllClockFreqLowerLimit, PSP_CLOCK_PLL_FREQUENCY_MAX); // 0x000004E0
     }
 
     /*
@@ -521,7 +521,7 @@ s32 scePowerInit(void)
     /* Set the battery type. */
 
     u32 batteryType;
-    if ((baryonVersionMajor == 0x2 && (baryonVersionMinor == 0x9 || baryonVersionMajor == 0xA))
+    if ((baryonVersionMajor == 0x2 && baryonVersionMinor == 0xA)
         || baryonVersionMajor == 0x3 || baryonVersionMajor == 0x4) // 0x000002DC & 0x000002E8 & 0x000002F4 & 0x000002FC
     {
         /* PSP Go + PSP E1000 + unknown PSP hardware (baryonVersion 0x28, 0x29). */
@@ -544,7 +544,7 @@ s32 scePowerInit(void)
     /* Set the low battery state if the battery is low. */
 
     g_Power.isLowBattery = sceSysconIsLowBattery(); // 0x00000318
-    if (g_Power.isLowBattery) // 0x00000328
+    if (g_Power.isLowBattery == SCE_TRUE) // 0x00000328
     {
         g_Power.curPowerStateForCallbackArg |= SCE_POWER_CALLBACKARG_LOWBATTERY; // 0x000003C8 - 0x000003D4
     }
@@ -577,7 +577,7 @@ s32 scePowerInit(void)
     return SCE_ERROR_OK;
 }
 
-//0x00000650
+// Subroutine _scePowerAcSupplyCallback - Address 0x00000650
 static void _scePowerAcSupplyCallback(s32 enable, void *argp)
 {
     (void)argp;
@@ -608,13 +608,13 @@ static void _scePowerAcSupplyCallback(s32 enable, void *argp)
     return;
 }
 
-//sub_0x000006C4
+// Subroutine _scePowerLowBatteryCallback - Address 0x000006C4
 static void _scePowerLowBatteryCallback(s32 enable, void *argp)
 {
     (void)argp;
 
     /* We only generate a power callback if the low battery state has changed. */
-    if (g_Power.isLowBattery == (u8)enable) // 0x000006D8
+    if (g_Power.isLowBattery == enable) // 0x000006D8
     {
         return;
     }
@@ -638,7 +638,7 @@ static void _scePowerLowBatteryCallback(s32 enable, void *argp)
     return;
 }
 
-//sub_0x0000071C
+// Subroutine _scePowerSysEventHandler - Address 0x0000071C
 static s32 _scePowerSysEventHandler(s32 eventId, char *eventName, void *param, s32 *result)
 {
     (void)eventName;
@@ -655,9 +655,7 @@ static s32 _scePowerSysEventHandler(s32 eventId, char *eventName, void *param, s
             : SCE_ERROR_OK;
     }
 
-    // uofw note: The ASM checks "eventId < 0x403" but we can optimize this to "eventId <= 0x401"
-    // so we can use macros instead of a magic number
-    if (eventId <= SCE_SYSTEM_SUSPEND_EVENT_PHASE1_1) // 0x00000738 & 0x0000073C
+    if (eventId <= SCE_SYSTEM_SUSPEND_EVENT_PHASE1_2) // 0x00000738 & 0x0000073C
     {
         if (eventId == SCE_SYSTEM_SUSPEND_EVENT_PHASE1_0) // 0x00000748
         {
@@ -714,7 +712,7 @@ static s32 _scePowerSysEventHandler(s32 eventId, char *eventName, void *param, s
 
         g_Power.curPowerStateForCallbackArg &= ~SCE_POWER_CALLBACKARG_HOLDSW; // 0x0000080C & 0x00000814
 
-        u32 sdkVersion = sceKernelGetCompiledSdkVersion(); // 0x00000810
+        s32 sdkVersion = sceKernelGetCompiledSdkVersion(); // 0x00000810
         if (sdkVersion <= SCE_DEVKIT_VERSION_6_00_0000
             && !(pResumeInfo->baryonKey & PSP_SYSCON_KEY_HOLD)) // 0x0000081C - 0x00000830
         {
@@ -989,6 +987,7 @@ s32 scePowerGetCallbackMode(s32 slot, s32 *pMode)
 
 //sub_00000BE0
 /* Generate a power callback notification. */
+// Subroutine _scePowerNotifyCallback - Address 0x00000BE0
 void _scePowerNotifyCallback(s32 clearPowerState, s32 setPowerState, s32 cbOneOffPowerState)
 {
     s32 intrState;
@@ -1009,7 +1008,7 @@ void _scePowerNotifyCallback(s32 clearPowerState, s32 setPowerState, s32 cbOneOf
      * power callback.
      */
     
-    u32 i;
+    s32 i;
     for (i = 0; i < POWER_CALLBACK_TOTAL_SLOTS_KERNEL; i++)
     {
         /* Skip any callback slot which does not currently contain a registered callback. */
@@ -1066,6 +1065,7 @@ void _scePowerNotifyCallback(s32 clearPowerState, s32 setPowerState, s32 cbOneOf
  * callback mode set to a value other than ::SCE_POWER_CALLBACK_MODE_CANNOT_REPORT_BUSY_BEING_PROCESSED_STATUS
  * will be considered.
  */
+// Subroutine _scePowerIsCallbackBusy - Address 0x00000CC4
 s32 _scePowerIsCallbackBusy(s32 cbArgFlag, SceUID *pCbid)
 {
     s32 intrState;
@@ -1078,7 +1078,7 @@ s32 _scePowerIsCallbackBusy(s32 cbArgFlag, SceUID *pCbid)
      * containing the specified callback argument is currently delayed in the system.
      */
     
-    u32 i;
+    s32 i;
     for (i = 0; i < POWER_CALLBACK_TOTAL_SLOTS_KERNEL; i++) 
     {
         /* Check if current callback slot contains a registered power callback. */
@@ -1253,7 +1253,7 @@ s32 _scePowerModuleStart(SceSize argSize, const void *argBlock)
     memset(&g_Power, 0, sizeof g_Power); // 0x00000EA8
     
     //0x00000EB0 - 0x00000EC4
-    u32 i;
+    s32 i;
     for (i = 0; i < POWER_CALLBACK_TOTAL_SLOTS_KERNEL; i++)
     {
         g_Power.powerCallbackCBs[i].cbid = -1; // 0x00000EBC
@@ -1298,8 +1298,8 @@ s32 _scePowerModuleRebootBefore(void *arg0, s32 arg1, s32 arg2, s32 arg3)
     {
         pBuf[5] = scePowerGetBatteryType(); // 0x00000FA0 & 0x00000FA8
 
-        scePowerGetTachyonVoltage((s16 *)&pBuf[6], (s16 *)&pBuf[7]); // 0x00000FB0
-        scePowerGetDdrStrength((s16 *)&pBuf[8], (s16 *)&pBuf[9]); // 0x00000FBC
+        scePowerGetTachyonVoltage(&pBuf[6], &pBuf[7]); // 0x00000FB0
+        scePowerGetDdrStrength(&pBuf[8], &pBuf[9]); // 0x00000FBC
     }
 
     // uofw note: Below is basically a scePowerEnd() call.
@@ -1357,6 +1357,7 @@ u8 scePowerGetLedOffTiming(void)
  * Called after the power service was loaded and started by the Init module
  * (or Init has finished loading and starting the remaining kernel/VSH modules). 
  */
+// Subroutine _scePowerInitCallback - Address 0x0000114C
 static s32 _scePowerInitCallback(void *data, s32 arg, void *opt)
 {
     s32 appType;
@@ -1377,6 +1378,7 @@ static s32 _scePowerInitCallback(void *data, s32 arg, void *opt)
 
 //sub_00001A94
 /* Sends the new battery suspend capacity to Syscon. */
+// Subroutine _scePowerChangeSuspendCap - Address 0x00001A94
 s32 _scePowerChangeSuspendCap(u32 newSuspendCap)
 {
     u32 param[4];
