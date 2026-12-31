@@ -124,7 +124,7 @@ typedef struct {
     /* Module version. */
     u8 modVersion; //38
     /* The number of segment the module consists of. */
-    u8 nSegments; //39
+    s8 nSegments; //39
     /* The size of the uncompressed and decrypted module. */
     u32 elfSize; //40
     /* The size of the compressed/encrypted module. */
@@ -136,7 +136,7 @@ typedef struct {
     /* The size of the BSS segment. */
     u32 bssSize; //56
     /* An array containing the alignment information of each segment. */
-    u16 segAlign[SCE_KERNEL_MAX_MODULE_SEGMENT]; //60
+    s16 segAlign[SCE_KERNEL_MAX_MODULE_SEGMENT]; //60
     /* An array containing the start address of each segment. */
     u32 segAddress[SCE_KERNEL_MAX_MODULE_SEGMENT]; //68
     /* An array containing the size of each segment. */
