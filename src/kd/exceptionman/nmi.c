@@ -8,8 +8,10 @@
 #include "exceptionman.h"
 #include "intr.h"
 
+#define NMI_HANDLERS    17
+
 // 1848
-void *g_nmiHandlers[16] = { NULL };
+void *g_nmiHandlers[NMI_HANDLERS] = { NULL };
 
 int NmiManInit(void)
 {
@@ -18,7 +20,7 @@ int NmiManInit(void)
     int i;
     pspCop0CtrlSet(COP0_CTRL_NMI_TABLE, 0);
     // 0AEC
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < NMI_HANDLERS; i++)
         g_nmiHandlers[i] = NULL;
     nmiInit();
     pspCop0CtrlSet(COP0_CTRL_NMI_TABLE, (int)g_nmiHandlers);
@@ -31,7 +33,7 @@ int NmiManInit(void)
 int sceKernelRegisterNmiHandler(int nmino, void (*func)())
 {
     dbg_printf("exec %s\n", __FUNCTION__);
-    if (nmino < 0 || nmino >= 17)
+    if (nmino < 0 || nmino >= NMI_HANDLERS)
         return SCE_ERROR_KERNEL_INVALID_NMI;
     int oldIntr = suspendIntr();
     g_nmiHandlers[nmino] = func;
@@ -44,7 +46,7 @@ int sceKernelReleaseNmiHandler(int nmino)
 {
     dbg_printf("exec %s\n", __FUNCTION__);
     int ret = 0;
-    if (nmino < 0 || nmino >= 17)
+    if (nmino < 0 || nmino >= NMI_HANDLERS)
         return SCE_ERROR_KERNEL_INVALID_NMI;
     int oldIntr = suspendIntr();
     if (g_nmiHandlers[nmino] != NULL)

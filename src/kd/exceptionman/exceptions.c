@@ -280,7 +280,7 @@ void Allocexceppool(void)
     int i;
     for (i = 0; i < 31; i++)
         ExcepManCB.pool[i].next = &ExcepManCB.pool[i + 1];
-    ExcepManCB.hdlr2[30] = NULL;
+    ExcepManCB.pool[31].next = NULL;
 }
 
 int sceKernelRegisterExceptionHandler(int exno, void (*func)())
