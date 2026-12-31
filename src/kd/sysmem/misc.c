@@ -423,6 +423,7 @@ s32 sceKernelSetCompiledSdkVersion100(u32 ver)
     case 0x03040000:
     case 0x03050000:
     case 0x03060000:
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -444,6 +445,7 @@ s32 sceKernelSetCompiledSdkVersion370(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
     if ((ver & 0xFFFF0000) == 0x03070000) {
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -463,6 +465,7 @@ s32 sceKernelSetCompiledSdkVersion380_390(u32 ver)
     s32 oldK1 = pspShiftK1();
     if ((ver & 0xFFFF0000) == 0x03080000 ||
       ((ver & 0xFFFF0000) == 0x03090000 && (ver & 0x0000FF00) == 0)) {
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -487,6 +490,7 @@ s32 sceKernelSetCompiledSdkVersion395(u32 ver)
     case 0x04000000:
     case 0x04000100:
     case 0x04000500:
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -508,6 +512,7 @@ s32 sceKernelSetCompiledSdkVersion410_420(u32 ver)
     {
     case 0x04010000:
     case 0x04020000:
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -529,6 +534,7 @@ s32 sceKernelSetCompiledSdkVersion500_550(u32 ver)
     {
     case 0x05000000:
     case 0x05050000:
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -546,6 +552,7 @@ s32 sceKernelSetCompiledSdkVersion570(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
     if ((ver & 0xFFFF0000) == 0x05070000) {
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -567,6 +574,7 @@ s32 sceKernelSetCompiledSdkVersion600_620(u32 ver)
     case 0x06000000:
     case 0x06010000:
     case 0x06020000:
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -588,6 +596,7 @@ s32 sceKernelSetCompiledSdkVersion630_650(u32 ver)
     case 0x06030000:
     case 0x06040000:
     case 0x06050000:
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -605,6 +614,7 @@ s32 sceKernelSetCompiledSdkVersion660(u32 ver)
 {
     s32 oldK1 = pspShiftK1();
     if ((ver & 0xFFFF0000) == 0x06060000) {
+        SystemGameInfo.compiled_sdk_version = ver;
         SystemGameInfo.flags |= 0x1000;
         pspSetK1(oldK1);
         return 0;
@@ -629,6 +639,7 @@ s32 sceKernelGetCompilerVersion(void)
 s32 sceKernelSetCompilerVersion(s32 version)
 {
     SystemGameInfo.compiler_version = version;
+    SystemGameInfo.flags |= 0x2000;
     return 0;
 }
 
@@ -644,6 +655,7 @@ s32 sceKernelGetDNAS(void)
 s32 sceKernelSetDNAS(s32 DNAS)
 {
     SystemGameInfo.DNAS = DNAS;
+    SystemGameInfo.flags |= 0x10000;
     return 0;
 }
 
