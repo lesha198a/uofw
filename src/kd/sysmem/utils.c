@@ -5,6 +5,7 @@
 
 #include "start.h"
 
+int sceKernelUtilsMd5BlockInit(SceKernelUtilsMd5Context *ctx);
 u32 sceKernelUtilsMt19937UInt(SceKernelUtilsMt19937Context *ctx);
 const void *sceKernelGzipGetCompressedData(const void *buf);
 
@@ -90,7 +91,7 @@ int sceKernelUtilsMd5BlockUpdate(SceKernelUtilsMd5Context *ctx, u8 *data, u32 si
         // EE44
         return -1;
     }
-    int remaining = ctx->usRemains;
+    u32 remaining = ctx->usRemains;
     if (ctx->usRemains >= 64)
     {
         // EE34
@@ -98,20 +99,20 @@ int sceKernelUtilsMd5BlockUpdate(SceKernelUtilsMd5Context *ctx, u8 *data, u32 si
         return SCE_ERROR_KERNEL_ILLEGAL_SIZE;
     }
     ctx->ullTotalLen += size;
-    int numTotal = ctx->usRemains + size;
+    u32 numTotal = ctx->usRemains + size;
     // EDB0
     while (numTotal >= 64)
     {
         if (remaining == 0)
         {
             // EE1C
-            data += 64;
             memcpy(ctx->buf, data, 64);
+            data += 64;
         }
         else
         {
+            memcpy(&ctx->buf[remaining], data, 64 - remaining);
             data += 64 - remaining;
-            memcpy(ctx + remaining + 32, data, 64 - remaining);
             remaining = 0;
         }
         // EDD4
@@ -121,7 +122,7 @@ int sceKernelUtilsMd5BlockUpdate(SceKernelUtilsMd5Context *ctx, u8 *data, u32 si
     // EDEC
     if (numTotal != 0) {
         // EE04
-        memcpy(ctx + remaining + 32, data, numTotal - remaining);
+        memcpy(&ctx->buf[remaining], data, numTotal - remaining);
     }
     ctx->usRemains = numTotal;
     // EDF8
@@ -142,7 +143,7 @@ int sceKernelUtilsMd5BlockResult(SceKernelUtilsMd5Context *ctx, u8 *digest)
     // EED0
     if (ctx->usComputed == 0)
     {
-        short remain = ctx->usRemains;
+        u32 remain = ctx->usRemains;
         if (remain >= 64)
         {
             // EFE4
@@ -188,16 +189,7 @@ int sceKernelUtilsMd5Digest(u8 *data, u32 size, u8 *digest)
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
     }
     // F068
-    if (pspK1PtrOk(&ctx)) // ?!?
-    {
-        ctx.h[0] = 0x67452301;
-        ctx.h[1] = 0xEFCDAB89;
-        ctx.h[2] = 0x89BADCFE;
-        ctx.h[3] = 0x10325476;
-        ctx.ullTotalLen = 0;
-        ctx.usRemains = 0;
-        ctx.usComputed = 0;
-    }
+    sceKernelUtilsMd5BlockInit(&ctx); // inlined
     // F0B8
     sceKernelUtilsMd5BlockUpdate(&ctx, data, size);
     sceKernelUtilsMd5BlockResult(&ctx, digest);
@@ -227,7 +219,7 @@ int sceKernelUtilsMd5BlockInit(SceKernelUtilsMd5Context *ctx)
 /* Subroutine sceKernelUtilsSha1BlockUpdate - Address 0x0000F150 */
 int sceKernelUtilsSha1BlockUpdate(SceKernelUtilsSha1Context *ctx, u8 *data, u32 size)
 {
-    int buf[16];
+    u32 buf[16];
     int oldK1 = pspShiftK1();
     if (!pspK1PtrOk(ctx) || !pspK1DynBufOk(data, size) || ctx == NULL || data == NULL)
     {
@@ -242,7 +234,7 @@ int sceKernelUtilsSha1BlockUpdate(SceKernelUtilsSha1Context *ctx, u8 *data, u32 
         // F2F8
         return -1;
     }
-    u16 remaining = ctx->usRemains;
+    u32 remaining = ctx->usRemains;
     if (remaining >= 64)
     {
         // F2E8
@@ -250,7 +242,7 @@ int sceKernelUtilsSha1BlockUpdate(SceKernelUtilsSha1Context *ctx, u8 *data, u32 
         return SCE_ERROR_KERNEL_ILLEGAL_SIZE;
     }
     ctx->ullTotalLen += size;
-    u16 total = remaining + size;
+    u32 total = remaining + size;
     // F230
     while (total >= 64)
     {
@@ -263,8 +255,8 @@ int sceKernelUtilsSha1BlockUpdate(SceKernelUtilsSha1Context *ctx, u8 *data, u32 
         else
         {
             memcpy(buf, ctx->buf, remaining);
+            memcpy((u8 *)buf + remaining, data, 64 - remaining);
             data += 64 - remaining;
-            memcpy(buf + remaining, data, 64 - remaining);
             remaining = 0;
         }
         // F264
@@ -289,7 +281,7 @@ int sceKernelUtilsSha1BlockUpdate(SceKernelUtilsSha1Context *ctx, u8 *data, u32 
 /* Subroutine sceKernelUtilsSha1BlockResult - Address 0x0000F300 */
 int sceKernelUtilsSha1BlockResult(SceKernelUtilsSha1Context *ctx, u8 *digest)
 {
-    int buf[16];
+    u32 buf[16];
     int oldK1 = pspShiftK1();
     if (!pspK1PtrOk(ctx) || !pspK1PtrOk(digest) || ctx == NULL || digest == NULL)
     {
@@ -309,7 +301,7 @@ int sceKernelUtilsSha1BlockResult(SceKernelUtilsSha1Context *ctx, u8 *digest)
         }
         memset(buf, 0, 64);
         memcpy(buf, ctx->buf, ctx->usRemains);
-        buf[ctx->usRemains] = 0x80;
+        ((u8 *)buf)[ctx->usRemains] = 0x80;
         if (ctx->usRemains >= 56)
         {
             // F3D8
@@ -320,7 +312,7 @@ int sceKernelUtilsSha1BlockResult(SceKernelUtilsSha1Context *ctx, u8 *digest)
         }
         // F410
         for (i = 0; i < 8; i++)
-            ((char*)buf)[i + 56] = ctx->ullTotalLen >> (56 - i * 8);
+            ((u8 *)buf)[i + 56] = ctx->ullTotalLen >> (56 - i * 8);
         // F480
         for (i = 0; i < 16; i++)
             buf[i] = pspWsbw(buf[i]);
@@ -527,7 +519,7 @@ int sceKernelGzipDecompress(u8 *dest, u32 destSize, const void *src, u32 *crc32)
 /* Subroutine sceKernelGzipGetInfo - Address 0x0000F944 */
 int sceKernelGzipGetInfo(const void *buf, const void **extra, const char **name, const char **comment, u16 *crc16, const void **compressedData)
 {
-    const char *curBuf = buf + 10;
+    const u8 *curBuf = buf + 10;
     u8 header[10];
     if (extra != NULL)
         *extra = NULL;
@@ -558,7 +550,7 @@ int sceKernelGzipGetInfo(const void *buf, const void **extra, const char **name,
     if ((flag & 8) != 0) // FNAME
     {
         if (name != NULL)
-            *name = curBuf;
+            *name = (const char *)curBuf;
         // FA50
         // FA5C
         while (*curBuf != 0)
@@ -569,7 +561,7 @@ int sceKernelGzipGetInfo(const void *buf, const void **extra, const char **name,
     if ((flag & 0x10) != 0) // FCOMMENT
     {
         if (comment != NULL)
-            *comment = curBuf;
+            *comment = (const char *)curBuf;
         // FA7C
         // FA88
         while (*curBuf != 0)
