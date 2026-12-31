@@ -161,7 +161,7 @@ static s32 _unmountUMDDevice(s32 mode, const char *aliasName)
     
     status = sub_00000278(mode);
     g_isAssigned = SCE_UMD_DEVICE_NOT_ASSIGNED;
-    strncpy(g_umdFileSystem, "UMD:", SCE_UMD_FILE_SYSTEM_NAME_LEN); // TODO: ":DMU" ?
+    strncpy(g_umdFileSystem, ":DMU", SCE_UMD_FILE_SYSTEM_NAME_LEN);
     
     return status;
 }
@@ -406,7 +406,7 @@ void sceUmdUnRegisterDeactivateCallBack(void)
     sceKernelCpuResumeIntr(intrState);
 }
 
-//Subroutine sceUmd_9B0F59CE - Address 0x00000704
+//Subroutine sceUmd_9B0F59CE - Address 0x000006CC
 u32 sceUmdRegisterActivateCallBack(s32 (*activateCallback)(s32, void *), void *param)
 {
     s32 intrState;
@@ -439,19 +439,22 @@ u32 sceUmdRegisterDeactivateCallBack(s32 (*deactivateCallback)(s32, void *), voi
 s32 sceUmdModuleStart(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {   
     s32 intrState;
+    SceUID eventId;
     
     memset(&g_mediaMan, 0, sizeof g_mediaMan);
     
-    // TODO: Check assignment order; might be :DMU
-    g_umdFileSystem[0] = 'U';
-    g_umdFileSystem[1] = 'M';
-    g_umdFileSystem[2] = 'D';
-    g_umdFileSystem[3] = ':';
+    /* The original stores the word 'UMD:' (0x554D443A), so the bytes are reversed. */
+    g_umdFileSystem[0] = ':';
+    g_umdFileSystem[1] = 'D';
+    g_umdFileSystem[2] = 'M';
+    g_umdFileSystem[3] = 'U';
+    g_umdFileSystem[4] = '\0';
       
-    g_eventId = sceKernelCreateEventFlag("SceMediaManUser", SCE_KERNEL_EA_MULTI | 0x1, 0, NULL);
-    if (g_eventId < 0) 
+    eventId = sceKernelCreateEventFlag("SceMediaManUser", SCE_KERNEL_EA_MULTI | 0x1, 0, NULL);
+    if (eventId < 0)
         return SCE_KERNEL_NO_RESIDENT;
     
+    g_eventId = eventId;
     g_isAssigned = SCE_UMD_DEVICE_NOT_ASSIGNED;
     intrState = sceKernelCpuSuspendIntr();
         
@@ -530,7 +533,7 @@ s32 sceUmdActivate(s32 mode, const char *aliasName)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
        
     oldK1 = pspShiftK1();   
-    if (pspK1PtrOk(aliasName) < 0) {
+    if (!pspK1PtrOk(aliasName)) {
         pspSetK1(oldK1);
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     }
@@ -552,13 +555,13 @@ s32 sceUmdDeactivate(s32 mode, const char *aliasName)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
        
     oldK1 = pspShiftK1();
-    if (pspK1PtrOk(aliasName) < 0) {
+    if (!pspK1PtrOk(aliasName)) {
         pspSetK1(oldK1);
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;       
     }
  
     status = _unmountUMDDevice(mode, aliasName);
-    status = sceUmdSetErrorStatus(status);
+    sceUmdSetErrorStatus(status);
        
     pspSetK1(oldK1);   
     return status;
@@ -572,7 +575,7 @@ s32 sceUmdGetDiscInfo(SceUmdDiscInfo *pDiscInfo)
        
     oldK1 = pspShiftK1();
         
-    if (pDiscInfo == NULL || pspK1PtrOk(pDiscInfo) < 0 || pspK1StaBufOk(pDiscInfo, sizeof(SceUmdDiscInfo) - sizeof(u32)) < 0 
+    if (pDiscInfo == NULL || !pspK1PtrOk(pDiscInfo) || !pspK1StaBufOk(pDiscInfo, sizeof(SceUmdDiscInfo) - sizeof(u32))
             || pDiscInfo->uiSize != sizeof(SceUmdDiscInfo)) {
         pspSetK1(oldK1);
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -616,13 +619,13 @@ s32 sceUmdUnRegisterUMDCallBack(SceUID callbackId)
        
     g_umdCallbackId = 0;
        
-    /* Only support PSP SDK versions >= 3.00 */
-    if (sceKernelGetCompiledSdkVersion() >= 0x03000000) {
+    /* Programs built with an SDK up to 3.00 get the callback ID back. */
+    if (sceKernelGetCompiledSdkVersion() > 0x03000000) {
         pspSetK1(oldK1);
         return SCE_ERROR_OK;
     }
     pspSetK1(oldK1);
-    return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
+    return callbackId;
 }
 
 //Subroutine sceUmd_A9B5B972 - Address 0x00000DA8 - Aliases: sceUmdUser_46EBB729
@@ -650,8 +653,10 @@ s32 sceUmdWaitDriveStat(s32 umdState)
     oldK1 = pspShiftK1();
     eventId = sceUmdGetUserEventFlagId();
         
-    if (!(umdState & UMD_SUPPORTED_WAIT_DRIVE_STATES))
-        return SCE_ERROR_ERRNO_INVALID_ARGUMENT; 
+    if (!(umdState & UMD_SUPPORTED_WAIT_DRIVE_STATES)) {
+        pspSetK1(oldK1);
+        return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
+    }
        
     status = sceKernelWaitEventFlag(eventId, umdState, SCE_KERNEL_EW_OR, &resultBits, NULL);
        
@@ -671,8 +676,10 @@ s32 sceUmdWaitDriveStatWithTimer(u32 umdState, u32 timeout)
     oldK1 = pspShiftK1();
     eventId = sceUmdGetUserEventFlagId();
         
-    if (!(umdState & UMD_SUPPORTED_WAIT_DRIVE_STATES))
+    if (!(umdState & UMD_SUPPORTED_WAIT_DRIVE_STATES)) {
+        pspSetK1(oldK1);
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
+    }
        
     if (timeout != 0)
         pTimeout = &timeout;
@@ -697,8 +704,10 @@ s32 sceUmdWaitDriveStatCB(u32 umdState, u32 timeout)
     oldK1 = pspShiftK1();
     eventId = sceUmdGetUserEventFlagId();
         
-    if (!(umdState & UMD_SUPPORTED_WAIT_DRIVE_STATES))
+    if (!(umdState & UMD_SUPPORTED_WAIT_DRIVE_STATES)) {
+        pspSetK1(oldK1);
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
+    }
        
     if (timeout != 0)
         pTimeout = &timeout;
