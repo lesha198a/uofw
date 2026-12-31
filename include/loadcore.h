@@ -302,8 +302,8 @@ typedef struct {
  * stub library entry table internal.
  */
 typedef struct SceStubLibrary {
-    /** Unknown. */
-    u32 unk0; //0
+    /** The next free control block, only used while the block is in the list of free blocks. */
+    struct SceStubLibrary *nextFree; //0
     /** 
      * A linked list of stub libraries belonging to the same group, i.e. the same resident library.
      */
@@ -655,9 +655,7 @@ typedef struct {
     /** Pointer to the string table section. */
     void *strtabOffset; //128
     /** The number of segments in the executable. */
-    u8 numSegments; //132
-    /** Reserved. */
-    u8 padding[3]; //133
+    u32 numSegments; //132
     /** An array containing the start address of each segment. */
     u32 segmentAddr[SCE_KERNEL_MAX_MODULE_SEGMENT]; //136
     /** An array containing the size of each segment. */
@@ -857,13 +855,15 @@ typedef struct {
     u32 secModId; //536
     /** A linked list of currently unlinked stub libraries living in memory. */
     SceStubLibrary *unLinkedStubLibs; //540
+    /** Unknown. */
+    u32 unk544; //544
     /** 
      * The ID of Loadcore's heap block. Used to allocate memory from the heap 
      * in Loadcore. 
      */
     SceUID loadCoreHeapId; //548
     /** Indicates whether Loadcore's stub libraries were linked or not.*/
-    u32 linkedLoadCoreStubs;
+    u32 linkedLoadCoreStubs; //552
     /** Pointer to Loadcore's control block of boot callbacks. */
     SceBootCallback *bootCallBacks; //556
 } SceLoadCore;

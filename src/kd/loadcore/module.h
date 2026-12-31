@@ -8,7 +8,6 @@
 #include <loadcore.h>
 #include "interruptController.h"
 #include "loadcore_int.h"
-#include "nid.h"
 
 s32 ModuleServiceInit(void);
 

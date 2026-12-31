@@ -26,6 +26,11 @@
 #define IS_KERNEL_ADDR(addr)                ((s32)(addr) < 0)
     
 
+/* Relocated words do not have to be aligned. */
+typedef struct {
+    u32 value;
+} __attribute__((packed)) UnalignedWord;
+
 extern s32 (*g_loadCoreHeap)(void);
 extern s32 (*g_getLengthFunc)(u8 *file, u32 size, u32 *newSize);
 extern s32 (*g_prepareGetLengthFunc)(u8 *buf, u32 size);

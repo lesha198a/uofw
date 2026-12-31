@@ -45,7 +45,6 @@
 #include "loadcore_int.h"
 #include "loadelf.h"
 #include "module.h"
-#include "nid.h"
 #include "systable.h"
 
 #define LOADCORE_VERSION_MINOR                  (17)
@@ -55,8 +54,6 @@ SCE_MODULE_INFO("sceLoaderCore", SCE_MODULE_KIRK_MEMLMD_LIB | SCE_MODULE_KERNEL 
                                  LOADCORE_VERSION_MINOR);
 SCE_MODULE_BOOTSTART("loadCoreInit");
 SCE_SDK_VERSION(SDK_VERSION);
-
-#define SVALALIGN4(v)                           ((s32)((((u32)((s32)(v) >> 31)) >> 30) + (v)) >> 2)
 
 #define LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX  (5)
 
@@ -86,7 +83,7 @@ SCE_SDK_VERSION(SDK_VERSION);
 #define MAKE_USER_ADDRESS(addr)                 ((addr) & 0x7FFFFFFF)
 
 #define MAKE_SYSCALL(n)                         (0x03FFFFFF & (((u32)(n) << 6) | 0x0000000C))
-#define MAKE_JUMP(f)                            (0x08000000 | ((u32)(f)  & 0x0FFFFFFC)) 
+#define MAKE_JUMP(f)                            (0x08000000 | (((u32)(f) & 0x0FFFFFFF) >> 2))
 
 /* MIPS ASM NOP instruction. */
 #define NOP                                     (0x00000000)
@@ -94,6 +91,9 @@ SCE_SDK_VERSION(SDK_VERSION);
 #define JR_RA                                   (0x03E00008)
 
 #define SECONDARY_MODULE_ID_START_VALUE         (0x10001)
+
+/* The word a relocation entry of an imported variable refers to. */
+#define VARIABLE_REFERENCE(entry, segment)      ((UnalignedWord *)((((entry) & 0x03FFFFFF) << 2) | (segment)))
 
 #define SCE_PRIMARY_SYSCALL_HANDLER_SYSCALL_ID  (0x15)
 
@@ -315,103 +315,12 @@ const u32 g_hashinfo[8] = {
     0x00170200
 };
 
-/*
- * Loadcore's exported functions and their NIDs.
+/* 
+ * The entry of LoadCoreForKernel in the module's export table (0x000078E4), it follows the 4 words of "syslib". 
+ * It is registered in the beginning of the boot process.
  */
-const u32 g_loadCoreExportTable[LOADCORE_EXPORT_TABLE_ENTRIES] = {
-    NID_SCE_KERNEL_DELETE_MODULE,
-    NID_SCE_KERNEL_UNLINK_LIBRARY_ENTRIES,
-    NID_SCE_KERNEL_MASK_LIBRARY_ENTRIES,
-    NID_SCE_KERNEL_LOAD_CORE_LOCK,
-    NID_SCE_KERNEL_LOAD_EXECUTABLE_OBJECT,
-    NID_SCE_KERNEL_CREATE_MODULE,
-    NID_SCE_KERNEL_REGISTER_LIBRARY_FOR_USER,
-    NID_SCE_KERNEL_GET_MODULE_ID_LIST_FOR_KERNEL,
-    NID_SCE_KERNEL_GET_MODULE_LIST_WITH_ALLOC,
-    NID_SCE_KERNEL_FIND_MODULE_BY_UID,
-    NID_SCE_KERNEL_GET_MODULE_GP_BY_ADDRESS_FOR_KERNEL,
-    NID_SCE_KERNEL_PROBE_EXECUTABLE_OBJECT,
-    NID_SCE_KERNEL_REGISTER_LIBRARY,
-    NID_SCE_KERNEL_LOAD_MODULE_BOOT_LOAD_CORE,
-    NID_SCE_KERNEL_CAN_RELEASE_LIBRARY,
-    NID_SCE_KERNEL_SEGMENT_CHECKSUM,
-    NID_SCE_KERNEL_QUERY_LOAD_CORE_CB,
-    NID_SCE_KERNEL_LINK_LIBRARY_ENTRIES_FOR_USER,
-    NID_SCE_KERNEL_CREATE_ASSIGN_MODULE,
-    NID_SCE_KERNEL_LINK_LIBRARY_ENTRIES,
-    NID_SCE_KERNEL_LINK_LIBRARY_ENTRIES_WITH_MODULE,
-    NID_SCE_KERNEL_RELEASE_MODULE,
-    NID_SCE_KERNEL_LOAD_REBOOT_BIN,
-    NID_SCE_KERNEL_LOAD_CORE_UNLOCK,
-    NID_SCE_KERNEL_FIND_MODULE_BY_ADDRESS,
-    NID_SCE_KERNEL_REGISTER_MODULE,
-    NID_SCE_KERNEL_LOAD_CORE_MODE,
-    NID_SCE_KERNEL_RELEASE_LIBRARY,
-    NID_SCE_KERNEL_GET_MODULE_FROM_UID,
-    NID_SCE_KERNEL_CHECK_EXEC_FILE,
-    NID_SCE_KERNEL_ASSIGN_MODULE,
-    NID_SCE_KERNEL_FIND_MODULE_BY_NAME,
-    NID_SCE_KERNEL_SET_BOOT_CALLBACK_LEVEL,
-    NID_SCE_KERNEL_CHECK_PSP_CONFIG,   
-    (u32)sceKernelDeleteModule,
-    (u32)sceKernelUnlinkLibraryEntries,
-    (u32)sceKernelMaskLibraryEntries,
-    (u32)sceKernelLoadCoreLock,
-    (u32)sceKernelLoadExecutableObject,
-    (u32)sceKernelCreateModule,
-    (u32)sceKernelRegisterLibraryForUser,
-    (u32)sceKernelGetModuleIdListForKernel,
-    (u32)sceKernelGetModuleListWithAlloc,
-    (u32)sceKernelFindModuleByUID,
-    (u32)sceKernelGetModuleGPByAddressForKernel,
-    (u32)sceKernelProbeExecutableObject,
-    (u32)sceKernelRegisterLibrary,
-    (u32)sceKernelLoadModuleBootLoadCore,
-    (u32)sceKernelCanReleaseLibrary,
-    (u32)sceKernelSegmentChecksum,
-    (u32)sceKernelQueryLoadCoreCB,
-    (u32)sceKernelLinkLibraryEntriesForUser,
-    (u32)sceKernelCreateAssignModule,
-    (u32)sceKernelLinkLibraryEntries,
-    (u32)sceKernelLinkLibraryEntriesWithModule,
-    (u32)sceKernelReleaseModule,
-    (u32)sceKernelLoadRebootBin,
-    (u32)sceKernelLoadCoreUnlock,
-    (u32)sceKernelFindModuleByAddress,
-    (u32)sceKernelRegisterModule,
-    (u32)sceKernelLoadCoreMode,
-    (u32)sceKernelReleaseLibrary,
-    (u32)sceKernelGetModuleFromUID,
-    (u32)sceKernelCheckExecFile,
-    (u32)sceKernelAssignModule,
-    (u32)sceKernelFindModuleByName,
-    (u32)sceKernelSetBootCallbackLevel,
-    (u32)sceKernelCheckPspConfig,
-};
-
-//0x000078E4 -- Note: It is probably declared as "const".
-/*
- * Loadcore's kernel mode resident library entry table.
- * It's a kernel-to-kernel export, in other words, only other
- * kernel modules can call these exported functions.  This
- * entry table is registered in the beginning of the LoadCore
- * boot process.
- */
-SceResidentLibraryEntryTable loadCoreKernelLib = { 
-    .libName = LOADCORE_LIBRARY_NAME,
-    .version = {
-        [LIBRARY_VERSION_MINOR] = LOADCORE_VERSION_MINOR,
-        [LIBRARY_VERSION_MAJOR] = 0,
-    },
-    .attribute = SCE_LIB_AUTO_EXPORT,
-    .len = LIBRARY_ENTRY_TABLE_NEW_LEN,
-    .vStubCount = 0,
-    .stubCount = LOADCORE_EXPORTED_FUNCTIONS,
-    .entryTable = (u32 *)g_loadCoreExportTable,
-    .unk16 = 0,
-    .unk18 = 2,
-    .unk19 = 0,
-};
+extern const u32 __library_exports[];
+#define LOADCORE_KERNEL_LIB     ((SceResidentLibraryEntryTable *)&__library_exports[4])
 
 //sub_000000A0
 /* Initialize Loadcore's resident library control block linked list. */
@@ -459,12 +368,13 @@ static SceResidentLibrary *NewLibEntCB(void)
  * being used, the control block is freed instead of being placed on 
  * the linked list.
  */
-/* Subroutine FreeLibEntCB - Address 0x0000076C */
+/* Subroutine FreeLibEntCB - Address 0x00000140 */
 static SceResidentLibrary *FreeLibEntCB(SceResidentLibrary *libEntry)
 {      
-    if (libEntry->libNameInHeap) {
+    /* Only the lowest bit counts: the block is not initialized if its library was refused. */
+    if (libEntry->libNameInHeap & SCE_TRUE) {
         sceKernelFreeHeapMemory(g_loadCoreHeap(), libEntry->libName); 
-        libEntry->libNameInHeap = SCE_FALSE;
+        libEntry->libNameInHeap &= ~SCE_TRUE;
     }       
     if (libEntry >= &g_LoadCoreLibEntries[0] && libEntry <= &g_LoadCoreLibEntries[TOP_RESIDENT_LIBRARY_CONTROL_BLOCK]) { //0x00000170 & 0x0000017C    
         libEntry->next = g_FreeLibEnt;
@@ -482,9 +392,9 @@ static u32 LibStubTableInit(void)
 {
     u32 i;   
     
-    g_LoadCoreLibStubs[0].next = NULL;    
+    g_LoadCoreLibStubs[0].nextFree = NULL;
     for (i = 0; i < TOP_STUB_LIBRARY_CONTROL_BLOCK; i++)    
-         g_LoadCoreLibStubs[i + 1].next = &g_LoadCoreLibStubs[i];
+         g_LoadCoreLibStubs[i + 1].nextFree = &g_LoadCoreLibStubs[i];
     
     g_FreeLibStub = &g_LoadCoreLibStubs[TOP_STUB_LIBRARY_CONTROL_BLOCK];
     return SCE_ERROR_OK;
@@ -506,7 +416,7 @@ static SceStubLibrary *NewLibStubCB(void)
     if (g_FreeLibStub == NULL) //0x0000024C
         return sceKernelAllocHeapMemory(g_loadCoreHeap(), sizeof(SceStubLibrary));
 
-    g_FreeLibStub = g_FreeLibStub->next;
+    g_FreeLibStub = g_FreeLibStub->nextFree;
     return curFreeLibStub;
 }
 
@@ -523,12 +433,13 @@ static SceStubLibrary *NewLibStubCB(void)
 /* Subroutine FreeLibStubCB - Address 0x00000290 */
 static SceStubLibrary *FreeLibStubCB(SceStubLibrary *stubLib)
 {  
-    if (stubLib->libNameInHeap == SCE_TRUE) { //0x000002A8
+    /* Only the lowest bit counts: the block is not initialized if its library was refused. */
+    if (stubLib->libNameInHeap & SCE_TRUE) { //0x000002A8
         sceKernelFreeHeapMemory(g_loadCoreHeap(), stubLib->libName2); //0x0000031C       
-        stubLib->libNameInHeap = SCE_FALSE;
+        stubLib->libNameInHeap &= ~SCE_TRUE;
     }           
     if (stubLib >= &g_LoadCoreLibStubs[0] && stubLib <= &g_LoadCoreLibStubs[TOP_STUB_LIBRARY_CONTROL_BLOCK]) { //0x000002C0 & 0x000002CC
-        stubLib->next = g_FreeLibStub;
+        stubLib->nextFree = g_FreeLibStub;
         g_FreeLibStub = stubLib;
         
         return stubLib;
@@ -544,7 +455,7 @@ static s32 aLinkVariableStub(SceResidentLibrary *libEntry, SceStubLibraryEntryTa
 }
 
 //sub_0000076C
-/* Subroutine aUnLinkVariableStub - Address 0x000005BC */
+/* Subroutine aUnLinkVariableStub - Address 0x0000076C */
 static s32 aUnLinkVariableStub(SceResidentLibrary *libEntry, SceStubLibraryEntryTable *stubLibEntryTable, u32 isUserLib)
 {
     return aLinkVariableStub_sub(libEntry, stubLibEntryTable, VARIABLE_STUB_UNLINK, isUserLib);
@@ -604,51 +515,44 @@ static s32 aLinkVariableStub_sub(SceResidentLibrary *lib, SceStubLibraryEntryTab
 /* Link a variable stub. */
 static s32 aVariableLinkApply(u32 *arg1, u32 exportedVar, u32 linkOption, u32 isUserLib) 
 {
-    u32 i;
-    u32 j;
-    u32 k;
-    u32 *addr;
-    u32 val2;
-    s32 tmp;
-    u32 tmp1;
-    u32 tmp2;
-    
-    if (isUserLib && ((s32)(((s32)arg1) & 0xF0000000)) < 0) //0x0000092C & 0x00000938
+    u32 i, j, k;
+    u32 segment;
+    u32 type;
+    u32 value;
+    UnalignedWord *addr;
+
+    segment = (u32)arg1 & 0xF0000000;
+    if (isUserLib && (s32)segment < 0) //0x0000092C & 0x00000938
         return SCE_ERROR_KERNEL_ERROR;
-    
-    k = 1; //0x00000964
+
+    if (linkOption != VARIABLE_STUB_LINK)
+        exportedVar = -exportedVar;
+
+    /* Every entry has the relocation type in the upper 6 bits and the word address of the reference below. */
     for (i = 0; arg1[i] != 0; i += k) { //0x00000944
-         addr = (u32 *)(((u32)arg1 & 0xF0000000) | ((arg1[i] & 0x03FFFFFF) << 2)); //0x0000097C
-         if (arg1[i] >> 26 == 5) { //0x00000978
-             val2 = (*addr) << 16; //0x00000A2C
-             
-             j = i + 1; //0x00000A10
-             if (arg1[j] != 0 && (arg1[j] >> 26 == arg1[i] >> 26)) { //0x00000A34
-                 while (arg1[++j] != 0 && arg1[++j] >> 26 == 5)
-                     k++;
-             }
-             tmp = *(s16 *)((((u32)arg1) & 0xF0000000) | ((arg1[i] & 0x03FFFFFF) << 2)); //0x00000A48 - 0x00000A5C
-             tmp1 = val2 + tmp + exportedVar; //0x00000A58 & 0x00000A64
-             tmp2 = val2 + tmp - exportedVar; //0x00000A68
-             val2 = (linkOption == VARIABLE_STUB_LINK) ? tmp1 : tmp2; //0x00000A6C            
-             
-             //0x00000A78 & 0x00000A88 - 0x00000AB8
-             for (j = 0; j < k; j++) {
-                  tmp = *(u32 *)((arg1[j] & 0x03FFFFFF) << 2) | (((u32)arg1) & 0xF0000000); //0x00000A98
-                  arg1[j] = tmp | (((val2 >> 15) + 1) & 0x1FFFE); //0x00000A7C & 0x00000AA4 & 0x00000AAC
-             }
-         }
-         else if ((arg1[i] >> 26) > 5) { //0x00000984
-             if ((arg1[i] >> 26) != 6) //0x000009E0
-                 continue;
-             
-             tmp = *(s16 *)addr;
-             val2 = (linkOption == VARIABLE_STUB_LINK) ? tmp + exportedVar : tmp - exportedVar; //0x000009FC
-             *addr = (val2 & 0xFFFF) | (tmp & 0xFFFF0000); //0x00000A0C & 0x000009D0
-         }
-         else if ((arg1[i] >> 26) == 2) { //0x0000098C
-             *addr = (linkOption == VARIABLE_STUB_LINK) ? *addr + exportedVar : *addr - exportedVar; //0x000009C4
-         }
+        k = 1; //0x00000964
+        type = arg1[i] >> 26; //0x00000974
+        addr = VARIABLE_REFERENCE(arg1[i], segment); //0x0000097C
+
+        if (type == R_MIPS_32) { //0x0000098C
+            addr->value += exportedVar; //0x000009C4
+        } else if (type == R_MIPS_LO16) { //0x000009E0
+            value = addr->value;
+            addr->value = (value & 0xFFFF0000) | (((s16)value + exportedVar) & 0xFFFF); //0x000009F0 - 0x00000A0C
+        } else if (type == R_MIPS_HI16) { //0x00000978
+            value = addr->value << 16; //0x00000A2C
+            /* Several HI16 references can share the LO16 reference which follows them. */
+            while (arg1[i + k] != 0 && arg1[i + k] >> 26 == R_MIPS_HI16) //0x00000A28 - 0x00000AE4
+                k++;
+
+            value += (s16)VARIABLE_REFERENCE(arg1[i + k], segment)->value + exportedVar; //0x00000A40 - 0x00000A6C
+            value = (((value >> 15) + 1) >> 1) & 0xFFFF; //0x00000A70 - 0x00000A7C
+
+            for (j = 0; j < k; j++) { //0x00000A88 - 0x00000AB8
+                addr = VARIABLE_REFERENCE(arg1[i + j], segment);
+                addr->value = (addr->value & 0xFFFF0000) | value;
+            }
+        }
     }
     return SCE_ERROR_OK;
 }
@@ -734,7 +638,7 @@ s32 loadCoreInit(SceSize argSize __attribute__((unused)), const void *argBlock)
          if (sceKernelRegisterLibrary(sysMemThreadConfig->kernelLibs[i]) != SCE_ERROR_OK)
              StopLoadCore();
     } 
-    status = sceKernelRegisterLibrary(&loadCoreKernelLib); //0x00000C2C
+    status = sceKernelRegisterLibrary(LOADCORE_KERNEL_LIB); //0x00000C2C
     if (status != SCE_ERROR_OK) //0x00000C34
         StopLoadCore();
 
@@ -775,90 +679,62 @@ s32 loadCoreInit(SceSize argSize __attribute__((unused)), const void *argBlock)
  */
 static s32 search_nid_in_entrytable(SceResidentLibrary *lib, u32 nid, u32 arg2, u32 nidSearchOption) 
 {
-    u16 endNidPos; 
-    u16 startIndex;
-    u32 nidCurIndex;
-    u32 *entryTable;
-    u32 *curNidPtr;
-    u32 nNids;
-    u8 counter;
-    u8 unk2;
+    s32 startIndex; 
+    s32 endIndex;
+    s32 pos;
     s32 i;
-    s32 unk6, unk7, unk8, unk9, unk10, unk11, unk12, unk14;    
-    
-    if (nidSearchOption == FUNCTION_NID_SEARCH) { //0x00000EB0
-        endNidPos = lib->stubCount; //0x00000FD0
-        unk2 = lib->unk20; //0x00000FD4
-        startIndex = 0; //0x00000FD8
-        unk7 = 0; //0x00000FE0
-    }
-    else {
-        startIndex = lib->stubCount; //0x00000EB8
-        endNidPos = lib->numExports; //0x00000EBC
-        unk2 = lib->unk21; //0x00000EC0
-        unk7 = lib->unk24; //0x00000EC4
-    }
-    
-    entryTable = (u32 *)lib->entryTable; //0x00000ECC
-    unk6 = lib->exportsSize; //0x00000ED0
-    counter = lib->unk22; //0x00000EC8
-    
-    unk8 = (nid >> unk2) + unk7; //0x00000EDC & 0x00000EE0
-    unk10 = startIndex << 1; //0x00000EE4
-    unk11 = unk8 << 1; //0x00000EE8
-    unk12 = -unk10; //0x00000EEC
-    nNids = endNidPos - startIndex; //0x00000EF4
-    
-    //0x00000ED4 - 0x00000F80
-    for (i = 0; i < counter; i++) {  
-         unk8 = 1 << i; //0x00000EF8
-         if ((arg2 & unk8) == 0) { //0x00000F00     
-             unk6 += lib->unk48; //0x00000F04 & 0x00000F84 & 0x00000F88
-             entryTable += unk6; //0x00000F8C
-             unk6 = lib->midFuncIndex; //0x00000F94                       
-             continue;
-         }
-         
-         nidCurIndex = startIndex; //0x00000F0C
-         if (unk2 != 0) { //0x00000F08 --
-             unk8 = (int)(entryTable + unk6); //0x00000F10 - 0x00000F14
-             curNidPtr = (u32 *)(unk11 + unk8); //0x00000F14
-            
-             if (nNids < *curNidPtr) //0x00000F20
-                 return SCE_ERROR_KERNEL_ERROR;
-             
-             unk8 = startIndex + *curNidPtr; //0x00000F28 & 0x00000F2C
-             curNidPtr = (u32 *)(unk8 + entryTable); //0x00000F30
-            
-             if (nid < *curNidPtr) //0x00000F38 & 0x00000F3C
-                 return SCE_ERROR_KERNEL_ERROR;
-         }
-         
-         unk14 = unk10 << 1; //0x00000F44
-         if (nidCurIndex >= endNidPos) { //0x00000F44 & 0x00000F48      
-             unk6 += lib->unk48; //0x00000F04 & 0x00000F84 & 0x00000F88
-             entryTable += unk6; //0x00000F8C
-             unk6 = lib->midFuncIndex; //0x00000F94                       
-             continue;
-         }
-         curNidPtr = (u32 *)(nidCurIndex << 1); //0x00000F50      
-         unk8 = unk14 + unk12; //0x00000F54 
-         curNidPtr = entryTable + ((u32)curNidPtr); //0x00000F58
-            
-         //0x00000F54 - 0x00000F74 
-         while (nidCurIndex++ < endNidPos) {
-                if (*curNidPtr == nid) { //0x00000F60
-                    if (i == 0) //0x00000FB0
-                        return nidCurIndex - startIndex; //0x00000FB4
+    u32 shift;
+    u32 indexBase;
+    u32 tableSize;
+    u32 *entryTable;
+    u16 numSmallerNids;
 
-                    unk9 = lib->numExports << 2; //0x00000FBC
-                    unk9 = (u32)(entryTable + unk9); //0x00000FC0
-                    return *(u16 *)(unk8 + unk9); //0x00000FC4 & 0x00000FCC
-                    
-                }
-                curNidPtr++; //0x00000F64
-                unk8 += 2; //0x00000F74
+    if (nidSearchOption == FUNCTION_NID_SEARCH) { //0x00000EB0
+        startIndex = 0; //0x00000FD8
+        endIndex = lib->stubCount; //0x00000FD0
+        shift = lib->unk20; //0x00000FD4
+        indexBase = 0; //0x00000FE0
+    } else {
+        startIndex = lib->stubCount; //0x00000EB8
+        endIndex = lib->numExports; //0x00000EBC
+        shift = lib->unk21; //0x00000EC0
+        indexBase = lib->unk24; //0x00000EC4
+    }
+
+    entryTable = lib->entryTable; //0x00000ECC
+    tableSize = lib->exportsSize; //0x00000ED0
+
+    //0x00000ED4 - 0x00000F80
+    for (i = 0; i < lib->unk22; i++) {
+        if (arg2 & (1 << i)) { //0x00000F00
+            pos = startIndex; //0x00000F0C
+            if (shift != 0) { //0x00000F08
+                /*
+                 * The NIDs are sorted and an index follows the table. It has the number of NIDs with smaller 
+                 * upper bits for every value of the upper bits of a NID.
+                 */
+                numSmallerNids = ((u16 *)&entryTable[tableSize])[(nid >> shift) + indexBase]; //0x00000F10 - 0x00000F18
+                if (endIndex - startIndex < numSmallerNids) //0x00000F20
+                    return SCE_ERROR_KERNEL_ERROR;
+
+                pos = startIndex + numSmallerNids; //0x00000F28
+                if (nid < entryTable[pos]) //0x00000F38 & 0x00000F3C
+                    return SCE_ERROR_KERNEL_ERROR;
+            }
+            //0x00000F54 - 0x00000F74 
+            for (; pos < endIndex; pos++) {
+                if (entryTable[pos] != nid) //0x00000F60
+                    continue;
+
+                if (i == 0) //0x00000FB0
+                    return pos - startIndex; //0x00000FB4
+
+                /* The additional tables have the positions of their NIDs in the first table. */
+                return ((u16 *)&entryTable[lib->numExports])[pos - startIndex]; //0x00000FBC - 0x00000FCC
+            }
         }
+        entryTable += tableSize + lib->unk48; //0x00000F84 - 0x00000F8C
+        tableSize = lib->midFuncIndex; //0x00000F94
     }
     return SCE_ERROR_KERNEL_ERROR;
 }
@@ -932,7 +808,7 @@ s32 sceKernelLoadModuleBootLoadCore(SceLoadCoreBootModuleInfo *bootModInfo, SceL
     u8 isPrx;
     
     //0x000011C4 -  0x000011CC
-    for (ptr = (u32 *)((void *)(execInfo) - sizeof(SceLoadCoreExecFileInfo)); ptr < (u32 *)execInfo; ptr++)
+    for (ptr = (u32 *)execInfo; ptr < (u32 *)(execInfo + 1); ptr++)
          *ptr = 0;
     
     tmpBlockId = 0;
@@ -982,7 +858,7 @@ s32 sceKernelLoadModuleBootLoadCore(SceLoadCoreBootModuleInfo *bootModInfo, SceL
         //TODO: Add NULL-pointer check, Sony forgot it.
         *modMemId = blockId;
         execInfo->topAddr = sceKernelGetBlockHeadAddr(blockId); //0x00001360
-        status = sceKernelLoadExecutableObject(bootModInfo->modBuf, execInfo); //0x00001368
+        status = sceKernelLoadExecutableObject(fileBuf, execInfo); //0x00001368
         if (status < SCE_ERROR_OK)
             StopLoadCore();
 
@@ -1070,7 +946,7 @@ static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadCon
         loadCoreBootModuleInfo = (SceLoadCoreBootModuleInfo *)sceKernelGetBlockHeadAddr(memBlockId); //0x00001768
        
         //0x00001790 - 0x000017A8
-        for (i = SVALALIGN4(loadCoreBootInfo->numModules) - 1; i >= 0; i--)
+        for (i = loadCoreBootInfo->numModules - 1; i >= 0; i--)
              loadCoreBootModuleInfo[i] = loadCoreBootInfo->modules[i];
        
         loadCoreBootInfo->modules = loadCoreBootModuleInfo; //0x000017AC
@@ -1118,7 +994,7 @@ static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadCon
          for (curExportTable = execInfo.exportsInfo; curExportTable < exportsEnd; 
             curExportTable = (void *)curExportTable + curExportTable->len * sizeof(u32)) {
               if (curExportTable->attribute & SCE_LIB_AUTO_EXPORT) {              
-                  if (sceKernelRegisterLibrary(curExportTable) < SCE_ERROR_OK) //0x0000216C
+                  if (sceKernelRegisterLibrary(curExportTable) != SCE_ERROR_OK) //0x0000216C
                       StopLoadCore(); //0x0000217C   
               }
          }      
@@ -1232,6 +1108,12 @@ static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadCon
                           loadCoreCpuResumeIntr(intrState); //0x00001DCC or 0x00001DE8        
                      }
                 }
+                /* Overwrite the module with break instructions and its data with 0xFF, and free it. */
+                sceKernelMemset32((void *)mod->textAddr, 0x0000004D, mod->textSize);
+                sceKernelMemset((void *)(mod->textAddr + mod->textSize), -1, mod->dataSize + mod->bssSize);
+                sceKernelReleaseModule(mod);
+                sceKernelFreePartitionMemory(mod->moduleBlockId);
+                mod = NULL;
             }
             else 
                 mod = NULL; //0x0000195C
@@ -1260,14 +1142,14 @@ static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadCon
         StopLoadCore(); //0x00001BDC
 
     //0x00001A18
-    loadCoreBootInfo->loadedModules = loadedMods++;
+    loadCoreBootInfo->loadedModules = loadedMods + 1;
     
     /* 
      * Boot init.prx. This module then initializes the rest of system
      * kernel modules, as well as the VSH/Game modules. 
      */
     entryPoint = (SceKernelThreadEntry)execInfo.entryAddr;    
-    status = entryPoint(4, &execInfo); //0x00001A28
+    status = entryPoint(4, loadCoreBootInfo); //0x00001A28
     
     mod->status = (mod->status & ~0xF) | MCB_STATUS_STARTED; //0x00001A30 - 0x00001A40
     if (status < SCE_ERROR_OK) 
@@ -1334,7 +1216,6 @@ s32 sceKernelReleaseLibrary(SceResidentLibraryEntryTable *libEntryTable)
     
     intrState = loadCoreCpuSuspendIntr();
     
-    /* NOTE: FoundLibrary can return a NULL pointer, thus checking should be added. */
     prevLibSlotPtr = FoundLibrary(libEntryTable); //0x00002530
     lib = *prevLibSlotPtr;
     if (lib != NULL) { //0x00002540
@@ -1524,7 +1405,7 @@ static s32 doRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable, u32 is
         return SCE_ERROR_KERNEL_ERROR;
     }
     
-    index = getCyclicPolynomialHash(libEntryTable->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX, 
+    index = getCyclicPolynomialHash(nLib->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX, 
                                     LOADCORE_LIB_HASH_TABLE_SIZE);   
     //0x00002968 & 0x000029E4
     for (curLib = g_loadCore.registeredLibs[index]; curLib != NULL; curLib = curLib->next) {
@@ -1617,8 +1498,8 @@ static s32 doRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable, u32 is
         
         /* Error allocating SYSCALL table. */
         if (startAddr < 0) { //0x00002A84
-            FreeLibEntCB(nLib); //0x00002D30
-            loadCoreCpuResumeIntr(intrState);
+            /* Note: nLib is not freed here. */
+            loadCoreCpuResumeIntr(intrState); //0x00002D30
             return startAddr;
         }
         
@@ -1657,7 +1538,7 @@ static s32 doRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable, u32 is
      */
     prevUnlinkedStubLibPtr = &g_loadCore.unLinkedStubLibs;
     while ((curUnlinkedStubLib = *prevUnlinkedStubLibPtr) != NULL) {
-         if (strcmp(curUnlinkedStubLib->libName, nLib->libName) != 0) { //0x00002B40
+         if (strcmp(curUnlinkedStubLib->libName2, nLib->libName) != 0) { //0x00002B40
              prevUnlinkedStubLibPtr = &curUnlinkedStubLib->next;
              continue;
          }
@@ -1677,14 +1558,15 @@ static s32 doRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable, u32 is
      * Link the stub libraries of the newly created linked list with the
      * resident library.
      */
-    for (; updatableStubLib; updatableStubLib = updatableStubLib->next) {
+    for (; updatableStubLib; updatableStubLib = nextStubLib) {
+         nextStubLib = updatableStubLib->next;
          aLinkClient(updatableStubLib, nLib); //0x00002B9C
          if (updatableStubLib->vStubCount == 0) //0x00002BA8
              g_UpdateCacheRange(updatableStubLib->stubTable, updatableStubLib->stubCount << 3); //0x00002D18
          else
              g_UpdateCacheAll(); //0x00002BB4
 
-         if (strcmp(MEMLMD_MODULE_NAME, updatableStubLib->libName) == 0) { //0x00002BC4
+         if (strcmp(updatableStubLib->libName2, MEMLMD_MODULE_NAME) == 0) { //0x00002BC4
              g_ToolBreakMode = sceKernelDipsw(30); //0x00002CA4
              if (g_ToolBreakMode != 0 && sceKernelDipsw(21) == 1) //0x00002CB0 & 0x00002CF4                
                  g_ToolBreakMode = 0;
@@ -1699,13 +1581,14 @@ static s32 doRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable, u32 is
          updatableStubLib->next = nLib->stubLibs; //0x00002BD8
          nLib->stubLibs = updatableStubLib;
     }
-    nLib->attribute &= ~STUB_LIBRARY_LINKED; //0x00002BF4
+    /* From now on stub libraries can be linked with it, see aLinkLibEntries(). */
+    nLib->attribute &= ~SCE_LIB_AUTO_EXPORT; //0x00002BF4
     
     /* 
      * Add the created resident library into a linked list of libraries 
      * having the same hash value.
      */
-    index = getCyclicPolynomialHash(libEntryTable->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX, 
+    index = getCyclicPolynomialHash(nLib->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX, 
                                     LOADCORE_LIB_HASH_TABLE_SIZE);    
     nLib->next = g_loadCore.registeredLibs[index];
     g_loadCore.registeredLibs[index] = nLib;
@@ -1759,7 +1642,7 @@ static s32 ReleaseLibEntCB(SceResidentLibrary *lib, SceResidentLibrary **prevLib
             curStubLib->status &= ~STUB_LIBRARY_LINKED; //0x00002E84
             g_UpdateCacheRange(curStubLib->stubTable, curStubLib->stubCount * sizeof(SceStub)); //0x00002E8C
              
-            aUnLinkVariableStub(lib, (SceStubLibraryEntryTable *)curStubLib->libName, curStubLib->isUserLib); //0x00002EA0
+            aUnLinkVariableStub(lib, (SceStubLibraryEntryTable *)&curStubLib->libName, curStubLib->isUserLib); //0x00002EA0
             if (curStubLib->vStubCount != 0) //0x00002EB0
                 g_UpdateCacheAll(); //0x00002FBC
            
@@ -1785,7 +1668,8 @@ static s32 ReleaseLibEntCB(SceResidentLibrary *lib, SceResidentLibrary **prevLib
     FreeLibEntCB(lib); //0x00002F00
     
     /* Note: curLibStub should always be NULL here. */
-    for (; curStubLib; curStubLib = curStubLib->next) {
+    for (; curStubLib; curStubLib = nextStubLib) {
+         nextStubLib = curStubLib->next; //0x00002F14
          if (aLinkLibEntries(curStubLib) == SCE_ERROR_OK) //0x00002F18
              continue;
          
@@ -1807,7 +1691,9 @@ static s32 ReleaseLibEntCB(SceResidentLibrary *lib, SceResidentLibrary **prevLib
  * resident libraries.  The address is
  *    a) the address of the slot of the previous library or
  *    b) the address of the first slot.  This is the case when
- *       the library searched for is the first one in the linked-list.    
+ *       the library searched for is the first one in the linked-list or
+ *    c) the address of the last slot, which contains NULL, if the
+ *       library is not registered.
  */
 /* Subroutine FoundLibrary - Address 0x00002FCC */
 static SceResidentLibrary **FoundLibrary(SceResidentLibraryEntryTable *libEntryTable)
@@ -1821,9 +1707,9 @@ static SceResidentLibrary **FoundLibrary(SceResidentLibraryEntryTable *libEntryT
     for (curLib = g_loadCore.registeredLibs[index], prevLib = &g_loadCore.registeredLibs[index]; curLib; 
        prevLib = &curLib->next, curLib = curLib->next) {
          if (curLib->libEntryTable == libEntryTable) 
-             return prevLib;
+             break;
     }    
-    return NULL;
+    return prevLib;
 }
 
 //sub_00003080
@@ -1844,11 +1730,10 @@ static s32 doLinkLibraryEntries(SceStubLibraryEntryTable *stubLibEntryTable, u32
     SceStubLibrary *stubLib;
     SceStubLibrary *curUnlinkedStubLib;
     
-    stubTableMemRange = stubLibEntryTable + size; //0x00003088
+    stubTableMemRange = (void *)stubLibEntryTable + size; //0x00003088
     for (curStubTable = stubLibEntryTable; curStubTable < stubTableMemRange; 
        curStubTable += ((SceStubLibraryEntryTable *)curStubTable)->len * sizeof(u32)) {       
          stubLib = NewLibStubCB(); //0x000030D8
-         CopyLibStub(stubLib, curStubTable, isUserMode); //0x000030EC
          if (CopyLibStub(stubLib, curStubTable, isUserMode) != SCE_ERROR_OK) { //0x000030F4 
              FreeLibStubCB(stubLib); //0x00003230
              return SCE_ERROR_KERNEL_ERROR; 
@@ -1888,6 +1773,7 @@ static s32 doLinkLibraryEntries(SceStubLibraryEntryTable *stubLibEntryTable, u32
               if (curUnlinkedStubLib->libStubTable == stubLib->libStubTable) { //0x00003194
                   FreeLibStubCB(stubLib); //0x00003204
                   dupStubLib = SCE_TRUE; //0x0000320C
+                  break;
               }
          }
          if (dupStubLib == SCE_FALSE) {
@@ -1985,10 +1871,12 @@ static s32 UnLinkLibraryEntry(SceStubLibraryEntryTable *stubLibEntryTable)
      * for our stub library in LoadCore's linked-list of unlinked stub 
      * libraries and remove our stub lib from that list and freeing it.
      */
-    for (curUnlinkedStubLib = g_loadCore.unLinkedStubLibs, prevUnlinkedStubLibPtr = &g_loadCore.unLinkedStubLibs; 
-       curUnlinkedStubLib; prevUnlinkedStubLibPtr = &curUnlinkedStubLib->next, curUnlinkedStubLib = curUnlinkedStubLib->next) {
-        if (curUnlinkedStubLib->libStubTable != stubLibEntryTable) //0x00003308
+    prevUnlinkedStubLibPtr = &g_loadCore.unLinkedStubLibs;
+    while ((curUnlinkedStubLib = *prevUnlinkedStubLibPtr) != NULL) {
+        if (curUnlinkedStubLib->libStubTable != stubLibEntryTable) { //0x00003308
+            prevUnlinkedStubLibPtr = &curUnlinkedStubLib->next;
             continue;
+        }
         
         curUnlinkedStubLib->status &= ~(STUB_LIBRARY_LINKED | STUB_LIBRARY_EXCLUSIVE_LINK | 0x4);
         *prevUnlinkedStubLibPtr = curUnlinkedStubLib->next; //0x0000334C
@@ -2036,7 +1924,7 @@ static s32 ProcessModuleExportEnt(SceModule *mod, SceResidentLibraryEntryTable *
     }
     //0x00003490 - 0x000034F8
     for (i = 0; i < lib->vStubCount; i++) {
-         switch (lib->entryTable[lib->vStubCount + i]) {
+         switch (lib->entryTable[lib->stubCount + i]) {
          case NID_MODULE_STOP_THREAD_PARAM: //0x000034D0
              entryThread = (SceModuleEntryThread *)lib->entryTable[2 * lib->stubCount + lib->vStubCount + i];
              mod->moduleStopThreadPriority = entryThread->initPriority; //0x000035A4
@@ -2085,7 +1973,6 @@ static s32 aLinkClient(SceStubLibrary *stubLib, SceResidentLibrary *lib)
     u32 i;
     u32 j;
     s32 pos;
-    u32 status;
     u32 *syscalls;
     
     //0x00003A0C - 0x00003ADC
@@ -2115,8 +2002,8 @@ static s32 aLinkClient(SceStubLibrary *stubLib, SceResidentLibrary *lib)
          stubLib->stubTable[i].sc.syscall = MAKE_SYSCALL(j); //0x00003AC4
     }
     if (!(lib->attribute & SCE_LIB_SYSCALL_EXPORT)) { //0x00003AE8
-        status = aLinkVariableStub(lib, (SceStubLibraryEntryTable *)&stubLib->libName, stubLib->isUserLib); //0x00003B38
-        if (status != 0) //0x00003B44
+        aLinkVariableStub(lib, (SceStubLibraryEntryTable *)&stubLib->libName, stubLib->isUserLib); //0x00003B38
+        if (stubLib->vStubCount != 0) //0x00003B44
             g_UpdateCacheAll(); //0x00003B54
     }
     stubLib->status = (stubLib->status & ~0x4) | STUB_LIBRARY_LINKED; //0x00003B04
@@ -2149,7 +2036,7 @@ static s32 aLinkClient(SceStubLibrary *stubLib, SceResidentLibrary *lib)
  * 
  * Returns 0 on success.
  */
-/* Subroutine aLinkLibEntries - Address 0x00000140 */
+/* Subroutine aLinkLibEntries - Address 0x00003BB8 */
 static s32 aLinkLibEntries(SceStubLibrary *stubLib)
 {
     u32 i;
@@ -2159,14 +2046,14 @@ static s32 aLinkLibEntries(SceStubLibrary *stubLib)
     
     status = SCE_ERROR_KERNEL_LIBRARY_NOT_FOUND;
     
-    i = getCyclicPolynomialHash(stubLib->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX, 
+    i = getCyclicPolynomialHash(stubLib->libName2, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX, 
                                                   LOADCORE_LIB_HASH_TABLE_SIZE); 
     //0x00003C48 - 0x00003C5C
     for (curLib = g_loadCore.registeredLibs[i]; curLib; curLib = curLib->next) {
          if (curLib->attribute & SCE_LIB_AUTO_EXPORT) //0x00003C4C
              continue;
          
-         if (strcmp(stubLib->libName, curLib->libName) != 0) //0x00003C88
+         if (strcmp(stubLib->libName2, curLib->libName) != 0) //0x00003C88
              continue;
          
          if ((((curLib->version[1] << 8) | curLib->version[0]) - ((stubLib->version[1] << 8) | stubLib->version[0])) < 0) //0x00003C9C
@@ -2299,7 +2186,7 @@ s32 sceKernelLoadRebootBin(u8 *file, u32 size)
     
     status = memlmd_F26A33C3(0, HWPTR(0xBFC00200)); //0x00003F70
     if (status != SCE_ERROR_OK) //0x00003F84
-        return SCE_KERNEL_VALUE_UNITIALIZED;
+        return status;
     
     status = memlmd_CF03556B(file, size, &newSize); //0x00003F8C
     if (status != SCE_ERROR_OK) //0x00003F94
@@ -2319,10 +2206,13 @@ s32 sceKernelLoadRebootBin(u8 *file, u32 size)
  */
 static s32 CopyLibEnt(SceResidentLibrary *lib, SceResidentLibraryEntryTable *libEntryTable, u32 isUserLib) 
 {
+    /* The hash table size (lower 16 bits) and the shift of the NIDs (upper 16 bits) for functions and variables. */
     u32 *addr;
     u32 *addr2;
     s32 len;
     u32 exports;
+    
+    lib->isUserLib = isUserLib; //0x0000369C
     
     /* Protect Kernel memory from User Mode. */
     if (isUserLib && (IS_KERNEL_ADDR(libEntryTable) || IS_KERNEL_ADDR(libEntryTable->libName) || 
@@ -2332,7 +2222,6 @@ static s32 CopyLibEnt(SceResidentLibrary *lib, SceResidentLibraryEntryTable *lib
     addr = (u32 *)g_hashinfo;
     addr2 = (u32 *)g_hashinfo;
     
-    lib->isUserLib = isUserLib;
     lib->libEntryTable = libEntryTable; //0x000036E4
     
     lib->version[LIBRARY_VERSION_MINOR] = libEntryTable->version[LIBRARY_VERSION_MINOR];
@@ -2355,8 +2244,8 @@ static s32 CopyLibEnt(SceResidentLibrary *lib, SceResidentLibraryEntryTable *lib
         addr2 += libEntryTable->unk18 >> 4; //0x0000384C
     }
     //0x00003724
-    lib->unk20 = *(u8 *)(addr + 2);
-    lib->unk21 = *(u8 *)(addr2 + 2); //0x00003740
+    lib->unk20 = *addr >> 16;
+    lib->unk21 = *addr2 >> 16; //0x00003740
     
     exports = lib->stubCount + lib->vStubCount; //0x00003744
     lib->exportsBaseAddr = &libEntryTable->entryTable[exports]; 
@@ -2408,13 +2297,14 @@ static s32 CopyLibStub(SceStubLibrary *stubLib, SceStubLibraryEntryTable *stubLi
 {       
     u32 len; 
     
+    stubLib->isUserLib = isUserLib; //0x00003870
+    
     /* Protect Kernel memory from User Mode. */   
     if (isUserLib && (IS_KERNEL_ADDR(stubLibEntryTable) || IS_KERNEL_ADDR(stubLibEntryTable->libName) || 
       IS_KERNEL_ADDR(stubLibEntryTable->nidTable) || IS_KERNEL_ADDR(stubLibEntryTable->stubTable) || 
       IS_KERNEL_ADDR(stubLibEntryTable->vStubTable))) //0x0000386C
         return SCE_KERNEL_VALUE_UNITIALIZED;     
     
-    stubLib->isUserLib = isUserLib;
     stubLib->libStubTable = stubLibEntryTable;
     stubLib->stubEntryTableLen = stubLibEntryTable->len; //0x000038D0
     stubLib->libName = stubLibEntryTable->libName;
@@ -2456,7 +2346,7 @@ static s32 CopyLibStub(SceStubLibrary *stubLib, SceStubLibraryEntryTable *stubLi
     //0x00003944
     len = strlen(stubLibEntryTable->libName);           
     stubLib->libName2 = sceKernelAllocHeapMemory(g_loadCoreHeap(), len + 1);            
-    if (stubLib->libName == NULL) 
+    if (stubLib->libName2 == NULL) 
         return SCE_KERNEL_VALUE_UNITIALIZED;
             
     memcpy(stubLib->libName2, stubLibEntryTable->libName, len + 1);
@@ -2502,11 +2392,13 @@ s32 sceKernelSegmentChecksum(SceModule *mod)
 {
     u32 i;
     u32 checkSum;
+    u32 *code;
     
     //0x00005684 - 0x000056AC
+    code = (u32 *)mod->segmentAddr[0];
     for (i = 0, checkSum = 0; i < 16; i++) { //0x000056A0
-         checkSum += mod->segmentAddr[i];
-         if (mod->segmentAddr[i] == JR_RA)
+         checkSum += code[i];
+         if (code[i] == JR_RA)
              break;
     }
     return checkSum;
