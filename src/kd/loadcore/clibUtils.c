@@ -47,7 +47,7 @@ char *strncpy(char *dest, const char *src, s32 n)
     return dest;
 }
 
-//sub_000075C8
+/* Subroutine strlen - Address 0x000075C8 */
 u32 strlen(const char *s) 
 {
     u32 len;
@@ -62,7 +62,7 @@ u32 strlen(const char *s)
     return len;
 }
 
-//sub_000075FC
+/* Subroutine memcpy - Address 0x000075FC */
 void *memcpy(void *dest, const void *src, u32 n)
 {
     u8 *tmpDest;
@@ -91,6 +91,7 @@ void *memcpy(void *dest, const void *src, u32 n)
 static void *wmemcpy(u32 *dest, const u32 *src, u32 n)
 {
     u32 *tmpDest;
+    u32 *end;
     
     /* Alignment has to be at least 4 byte. */
     n &= ~0x3;
@@ -98,22 +99,23 @@ static void *wmemcpy(u32 *dest, const u32 *src, u32 n)
         return dest;
     
     tmpDest = dest;
+    end = (void *)dest + n;
     /* 4-byte alignment check. */
     if (n & 0xC) {
         while (((void *)dest + (n & 0xC)) != tmpDest)
                *tmpDest++ = *src++;
         
-        if (((void *)dest + n) == tmpDest)
+        if (end == tmpDest)
             return dest;
     }
     /* 16-byte alignment. */
-    while ((((void *)dest) + (n & 0xC)) != tmpDest) {
+    while (end != tmpDest) {
            tmpDest[0] = src[0];
            tmpDest[1] = src[1];
            tmpDest[2] = src[2];
            tmpDest[3] = src[3];
-           tmpDest++;
-           src++;
+           tmpDest += 4;
+           src += 4;
     }
     return dest; 
 }

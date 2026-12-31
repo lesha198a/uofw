@@ -170,12 +170,12 @@ s32 sceKernelAssignModule(SceModule *mod, SceLoadCoreExecFileInfo *execFileInfo)
     for (tmpMod = g_loadCore.registeredMods; tmpMod; tmpMod = tmpMod->next) {
          if (strcmp(execFileInfo->moduleInfo->modName, tmpMod->modName) == 0) { //0x0000695C
              if (tmpMod->modId > foundUid) { //0x00006974
-                 foundUid = mod->modId; //0x0000697C
-                 foundMod = mod; //0x00006980
+                 foundUid = tmpMod->modId; //0x0000697C
+                 foundMod = tmpMod; //0x00006980
              }
         }
     }
-    if (foundMod && foundMod->attribute == SCE_MODULE_ATTR_EXCLUSIVE_LOAD) //0x00006990 & 0x000069A0
+    if (foundMod && (foundMod->attribute & SCE_MODULE_ATTR_EXCLUSIVE_LOAD)) //0x00006990 & 0x000069A0
         return SCE_ERROR_KERNEL_EXCLUSIVE_LOAD;
     
     status = CheckDevkitVersion(execFileInfo->moduleInfo, &modDevKitVersion); //0x000069AC
@@ -216,6 +216,7 @@ s32 sceKernelAssignModule(SceModule *mod, SceLoadCoreExecFileInfo *execFileInfo)
     strncpy(mod->modName, execFileInfo->moduleInfo->modName, SCE_MODULE_NAME_LEN); //0x00006ADC
     mod->terminal = 0; //0x00006AE4
     mod->entryAddr =  execFileInfo->entryAddr; //0x00006AEC & 0x00006B08
+    mod->textAddr = (u32)execFileInfo->topAddr;
     mod->entTop = execFileInfo->moduleInfo->entTop; //0x00006B1C        
     mod->textSize = execFileInfo->textSize; //0x00006B20
     mod->stubTop = execFileInfo->moduleInfo->stubTop; //0x00006B28
@@ -261,8 +262,8 @@ s32 sceKernelReleaseModule(SceModule *mod)
             if (curMod->next == NULL) 
                 g_loadCore.lastRegMod = prevMod;
                 
-            loadCoreCpuResumeIntr(intrState);
             g_loadCore.regModCount--;
+            loadCoreCpuResumeIntr(intrState);
             return SCE_ERROR_OK;
         }
         prevMod = curMod; //0x00006C10
@@ -275,7 +276,6 @@ s32 sceKernelReleaseModule(SceModule *mod)
 s32 sceKernelGetModuleIdListForKernel(SceUID *modIdList, u32 size, u32 *modCount, u32 userModsOnly)
 {
     SceModule *curMod = NULL;   
-    u32 modIdListElements;
     u32 intrState;
     u32 i;
     
@@ -284,10 +284,14 @@ s32 sceKernelGetModuleIdListForKernel(SceUID *modIdList, u32 size, u32 *modCount
     
     intrState = loadCoreCpuSuspendIntr();
     
-    modIdListElements = size / sizeof size; //0x00006CC0
+    /* All modules are counted, but only as many IDs as fit are stored. */
     for (i = 0, curMod = g_loadCore.registeredMods; curMod; curMod = curMod->next) {
-         if ((!userModsOnly || curMod->status & SCE_MODULE_USER_MODULE) && i < modIdListElements) //0x00006CC4 & 0x00006D18
-             modIdList[i++] = curMod->modId; //0x00006D24
+         if ((userModsOnly & 1) && !(curMod->status & SCE_MODULE_USER_MODULE)) //0x00006D18
+             continue;
+
+         if (i * sizeof(SceUID) < size) //0x00006CC4
+             modIdList[i] = curMod->modId; //0x00006D24
+         i++;
     }
     *modCount = i;
     
@@ -565,13 +569,12 @@ static s32 CheckDevkitVersion(SceModuleInfo *modInfo, u32 *fileDevKitVersion)
              //0x0000732C - 0x00007370
              for (i = 0; i < curEntryTable->vStubCount; i++) {
                   if (curEntryTable->entryTable[curEntryTable->stubCount + i] == NID_MODULE_SDK_VERSION) { //0x0000735C
-                      ver = *(u32 *)curEntryTable->entryTable[curEntryTable->stubCount * 2 + curEntryTable->stubCount + i];
+                      ver = *(u32 *)curEntryTable->entryTable[curEntryTable->stubCount * 2 + curEntryTable->vStubCount + i];
                       if (ver > SDK_VERSION) //0x000073A0
                           return SCE_ERROR_KERNEL_UNSUPPORTED_PRX_TYPE;
                       *fileDevKitVersion = ver;
                       return SCE_ERROR_OK;
                   }
-                  break;
              } 
          }
     }
@@ -588,18 +591,15 @@ static s32 CheckDevkitVersion(SceModuleInfo *modInfo, u32 *fileDevKitVersion)
 /* Subroutine updateUIDName - Address 0x000073B8 */
 static void updateUIDName(SceModule *mod)
 {
-    if ((mod->status & 0x2000) == 0 && mod->moduleBlockId > 0) { //0x000073D0 & 0x000073DC
-        if ((mod->attribute & (SCE_MODULE_KIRK_MEMLMD_LIB | SCE_MODULE_KIRK_SEMAPHORE_LIB)) == 0) {
-            sceKernelRenameUID(mod->moduleBlockId, (const char *)mod->modName);
-            sceKernelRenameUID(mod->modId, (const char *)mod->modName);
-        } 
-        else {
-            /*
-             * The module uses KIRK libraries and thus is classified as a system
-             * module.
-             */
-            sceKernelRenameUID(mod->moduleBlockId, MODULE_SYSTEM_BLOCK_NAME);
-            sceKernelRenameUID(mod->modId, MODULE_SYSTEM_MODULE_NAME);
-        }
-    }
+    u32 isSystemModule;
+
+    if (mod->status & 0x2000) //0x000073D0
+        return;
+
+    /* Modules using the KIRK libraries are system modules, their names are hidden. */
+    isSystemModule = mod->attribute & (SCE_MODULE_KIRK_MEMLMD_LIB | SCE_MODULE_KIRK_SEMAPHORE_LIB);
+    if (mod->moduleBlockId > 0) //0x000073DC
+        sceKernelRenameUID(mod->moduleBlockId, isSystemModule ? MODULE_SYSTEM_BLOCK_NAME : mod->modName);
+
+    sceKernelRenameUID(mod->modId, isSystemModule ? MODULE_SYSTEM_MODULE_NAME : mod->modName);
 }
