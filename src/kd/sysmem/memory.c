@@ -81,7 +81,7 @@ s32 sceKernelResizeMemoryBlock(SceUID id, s32 leftShift, s32 rightShift)
         // 5394
         prevSeg = NULL;
         if (ctlBlk->prev != NULL)
-            prevSeg = &ctlBlk->prev->segs[ctlBlk->lastSeg];
+            prevSeg = &ctlBlk->prev->segs[ctlBlk->prev->lastSeg];
     }
     // 4F60
     SceSysmemSeg *nextSeg = &ctlBlk->segs[seg->next];
@@ -89,7 +89,7 @@ s32 sceKernelResizeMemoryBlock(SceUID id, s32 leftShift, s32 rightShift)
         // 5378
         nextSeg = NULL;
         if (ctlBlk->next != NULL)
-            nextSeg = &ctlBlk->next->segs[ctlBlk->firstSeg];
+            nextSeg = &ctlBlk->next->segs[ctlBlk->next->firstSeg];
     }
     // 4F84
     if (leftShift > 0) {
@@ -632,10 +632,9 @@ void *_allocSysMemory(SceSysmemMemoryPartition *part, int type, u32 size, u32 ad
                         u32 hi = (part->addr + ((endOff - numSegs) << 8)) % addr;
                         // 6804
                         u32 segSize = numSegs + (hi >> 8);
-                        j++;
-                        if (curSeg->size >= numSegs + segSize) {
+                        if (curSeg->size >= segSize) {
                             // 6858
-                            blockOff = endOff - numSegs;
+                            blockOff = endOff - segSize;
                             goto alloc_addr;
                         }
                     }
@@ -715,7 +714,7 @@ alloc_success:
     if (sceKernelIsToolMode() && sceKernelDipsw(24) == 1 && part == MpidToCB(2)) { // 60C0
         u32 i;
         s32 *ptr = (s32*)(addr + (numSegs << 8) - 0x100);
-        for (i = 0; i < 256; i += 4)
+        for (i = 0; i < 64; i++)
             ptr[i] = addr - 1;
     }
     // 609C
@@ -765,7 +764,7 @@ alloc_hi:
                         freeSeg->offset = curSeg->offset;
                         freeSeg->size = curSeg->size - numSegs;
                         curSeg->size = numSegs;
-                        curSeg->offset += curSeg->size - numSegs;
+                        curSeg->offset += freeSeg->size;
                     }
                     goto alloc_success;
                 }
@@ -815,9 +814,9 @@ alloc_addr:
         curSeg->checkOverflow = 1;
     // (65C4)
     // 65C8
-    if (numSegs < curSeg->size)
-        goto alloc_success;
-    goto alloc_enlargeBlock;
+    if (curSeg->size > numSegs)
+        goto alloc_enlargeBlock;
+    goto alloc_success;
 }
 
 s32 FreeUsedSeg(SceSysmemMemoryPartition *part, SceSysmemSeg *seg)
@@ -835,7 +834,7 @@ s32 FreeUsedSeg(SceSysmemMemoryPartition *part, SceSysmemSeg *seg)
         // 6B5C
         nextSeg = NULL;
         if (ctlBlk->next != 0)
-            nextSeg = &ctlBlk->segs[ctlBlk->next->firstSeg];
+            nextSeg = &ctlBlk->next->segs[ctlBlk->next->firstSeg];
     }
     // 693C
     SceSysmemSeg *prevSeg = &ctlBlk->segs[seg->prev];
@@ -843,7 +842,7 @@ s32 FreeUsedSeg(SceSysmemMemoryPartition *part, SceSysmemSeg *seg)
         // 6B40
         prevSeg = NULL;
         if (ctlBlk->prev != NULL)
-            prevSeg = &ctlBlk->segs[ctlBlk->prev->lastSeg];
+            prevSeg = &ctlBlk->prev->segs[ctlBlk->prev->lastSeg];
     }
     // 6960
     if (prevSeg != NULL && nextSeg != NULL)
@@ -856,7 +855,7 @@ s32 FreeUsedSeg(SceSysmemMemoryPartition *part, SceSysmemSeg *seg)
             // 6A9C
             if (prevSeg->used == 0 && nextSeg->used != 0) {
                 // 69C4 dup
-                prevSeg->size = nextSeg->size + seg->size;
+                prevSeg->size += seg->size;
                 // 69DC dup
                 _ReturnSegBlankList(seg);
             } else {
@@ -918,7 +917,7 @@ void SeparateSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk)
     // 6BD8
     // TODO: check if it uses inline memset
     memset(newCtlBlk, 0, 256);
-    SceSysmemSeg *curSeg = &ctlBlk->segs[0];
+    SceSysmemSeg *curSeg = &newCtlBlk->segs[0];
     // 6BEC
     s32 i;
     for (i = 0; i < 30; i++) {
@@ -930,8 +929,8 @@ void SeparateSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk)
     newCtlBlk->firstSeg = 0;
     newCtlBlk->freeSeg = newSegCount;
     newCtlBlk->lastSeg = newSegCount - 1;
-    curSeg = &newCtlBlk->segs[newSegCount];
-    newCtlBlk->segs[newSegCount & 0xFF].next = 0x3F;
+    curSeg = &newCtlBlk->segs[newSegCount - 1];
+    newCtlBlk->segs[(newSegCount - 1) & 0xFF].next = 0x3F;
     i = newSegCount;
     SceSysmemSeg *lastSeg = &ctlBlk->segs[ctlBlk->lastSeg];
     // 6C78
@@ -955,7 +954,7 @@ void SeparateSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk)
     }
     // 6D34
     newCtlBlk->prev = ctlBlk;
-    newCtlBlk->segs[0].next = 0x3F;
+    newCtlBlk->segs[0].prev = 0x3F;
     newCtlBlk->next = ctlBlk->next;
     if (ctlBlk->next == NULL)
         part->lastCtlBlk = newCtlBlk;
@@ -973,7 +972,7 @@ void SeparateSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk)
     }
 }
 
-/* Subroutine updateSmemCtlBlk - Address 0x0000793C */
+/* Subroutine updateSmemCtlBlk - Address 0x00006DC8 */
 void updateSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk)
 {
     if (part->ctlBlkCount != 1 && ctlBlk->segCount < 6) {
@@ -1288,7 +1287,9 @@ s32 block_do_delete_super(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 
 
 s32 block_do_resize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
-    s32 ret = sceKernelResizeMemoryBlock(uid->uid, va_arg(ap, s32), va_arg(ap, s32));
+    s32 leftShift = va_arg(ap, s32);
+    s32 rightShift = va_arg(ap, s32);
+    s32 ret = sceKernelResizeMemoryBlock(uid->uid, leftShift, rightShift);
     if (ret != 0)
         return ret;
     return uid->uid;
@@ -1312,7 +1313,10 @@ s32 block_do_sizelock(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribu
 
 s32 block_do_querymeminfo(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
-    _QueryMemoryInfo(va_arg(ap, u32), va_arg(ap, SceUID*), va_arg(ap, SceUID*));
+    u32 address = va_arg(ap, u32);
+    SceUID *partitionId = va_arg(ap, SceUID*);
+    SceUID *memoryBlockId = va_arg(ap, SceUID*);
+    _QueryMemoryInfo(address, partitionId, memoryBlockId);
     return uid->uid;
 }
 
@@ -1336,6 +1340,7 @@ s32 block_do_getheadaddr(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attr
     return uid->uid;
 }
 
+/* Subroutine _ReturnSegBlankList - Address 0x0000793C */
 void _ReturnSegBlankList(SceSysmemSeg *seg)
 {
     SceSysmemCtlBlk *ctlBlk = (SceSysmemCtlBlk *)((u32)seg & 0xFFFFFF00);
@@ -1696,7 +1701,7 @@ s32 hfree(SceSysmemHeap *heap, SceSysmemLowheap *lowh, void *ptr)
     if (allocatedBlock->next != (void *)lowh)
         return -1;
     // 8518
-    if (allocatedBlock->count <= 0)
+    if ((s32)allocatedBlock->count <= 0)
         return -1;
     SceSysmemLowheapBlock *curBlock = lowh->firstBlock;
     // 8534, 86C4
@@ -1742,7 +1747,7 @@ s32 hfree(SceSysmemHeap *heap, SceSysmemLowheap *lowh, void *ptr)
     if (allocatedBlock + allocatedBlock->count == curBlock->next)
     {
         // 8654
-        if (curBlock->next->count <= 0)
+        if ((s32)curBlock->next->count <= 0)
             allocatedBlock->next = curBlock->next;
         else {
             allocatedBlock->count += curBlock->next->count;
@@ -1828,10 +1833,11 @@ void *memset(void *s, int c, u32 n)
 /* Subroutine sceKernelMemset - Address 0x000087E0 */
 void *sceKernelMemset(void *src, s8 c, u32 size)
 {
+    u32 byte = (u8)c;
     void *end = src + size;
     if (size >= 8) {
         // 8824
-        u32 value = c | (c << 8) | (c << 12) | (c << 16);
+        u32 value = byte | (byte << 8) | (byte << 16) | (byte << 24);
         void *alignedSrc = (void *)(((u32)src + 3) & 0xFFFFFFFC);
         if (alignedSrc != src) {
             asm("swr %0, 0(%1)" : : "r" (value), "r" (src));
@@ -1872,7 +1878,7 @@ void *sceKernelMemset32(void *src, s32 c, u32 size)
     // 88C8
     if (((u32)end & 0x3F) != 0) {
         // 8954
-        end = wmemset((void*)end - ((u32)end & 0x3F), c, size);
+        end = wmemset((void*)end - ((u32)end & 0x3F), c, (u32)end & 0x3F);
     }
     // 88D4
     s32 *curSrc = alignedSrc;
@@ -1982,7 +1988,7 @@ void *sceKernelMemmoveWithFill(void *dst, void *src, u32 size, s32 fill)
         // 8ED0
         return memmove(dst, src, size);
     }
-    u32 dstAlign = (((u32)dst / 64) * 64) - (u32)dst;
+    u32 dstAlign = -(s32)dst % 64;
     void *dstEnd = dst + size;
     if (dstAlign >= size) {
         // 8EC0

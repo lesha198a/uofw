@@ -29,7 +29,7 @@ SceUID sceKernelCreateHeap(SceUID mpid, SceSize size, int flag, const char *name
     if (part == NULL) {
         // 300C
         resumeIntr(oldIntr);
-        return SCE_ERROR_KERNEL_PARTITION_IN_USE ;
+        return SCE_ERROR_KERNEL_ILLEGAL_PARTITION_ID;
     }
     s32 ret = sceKernelCreateUID(g_HeapType, name, (pspGetK1() >> 31) & 0xFF, &uid);
     if (ret != 0) {
@@ -37,12 +37,10 @@ SceUID sceKernelCreateHeap(SceUID mpid, SceSize size, int flag, const char *name
         resumeIntr(oldIntr);
         return ret;
     }
-    int realSize = 0;
-    if ((flag & 1) != 0)
-        realSize = (size + 7) & 0xFFFFFFF8;
+    size = UPALIGN8(size);
     SceSysmemHeap *heap = UID_CB_TO_DATA(uid, g_HeapType, SceSysmemHeap);
     SceSysmemPartitionInfo partInfo;
-    heap->size = realSize | ((flag >> 1) & 1);
+    heap->size = (((flag & 1) != 0) ? size : 0) | ((flag >> 1) & 1);
     heap->partId = mpid;
     partInfo.size = 16;
     sceKernelQueryMemoryPartitionInfo(mpid, &partInfo);
@@ -72,7 +70,7 @@ void *_AllocHeapMemory(SceSysmemHeap *heap, u32 size, u32 align)
     if (align != 0 && ((align & 3) != 0 || align > 0x80 || ((align - 1) & align) != 0))
         return 0;
     // 30A8
-    SceSysmemHeapBlock *block = heap->firstBlock;
+    SceSysmemHeapBlock *block = heap->firstBlock->next;
     // 30B4
     for (;;) {
         if ((int)block - heap->partAddr >= heap->partSize) {
@@ -91,7 +89,7 @@ void *_AllocHeapMemory(SceSysmemHeap *heap, u32 size, u32 align)
         block = block->next;
     }
     if (heap->size < 4) // 312C
-        return heap;
+        return NULL;
     u32 newSize = heap->size & 0xFFFFFFFE;
     if (align == 0) {
         // 31FC
@@ -115,9 +113,9 @@ void *_AllocHeapMemory(SceSysmemHeap *heap, u32 size, u32 align)
     block->next = block;
     block->prev = block;
     initheap((SceSysmemLowheap*)(block + 1), newSize - 8);
-    block->next = heap->firstBlock;
-    block->prev = heap->firstBlock->prev;
-    heap->firstBlock->prev = block;
+    block->next = heap->firstBlock->next;
+    block->prev = heap->firstBlock->next->prev;
+    block->next->prev = block;
     block->prev->next = block;
     return hmalloc(heap, (SceSysmemLowheap*)(block + 1), size, align);
 }
@@ -147,8 +145,8 @@ s32 _FreeHeapMemory(SceSysmemHeap *heap, void *addr)
                     block->prev->next = block->next;
                     _FreePartitionMemory(block);
                 }
-                return 0;
             }
+            return 0;
         }
         if (block == heap->firstBlock)
             return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
@@ -172,7 +170,7 @@ int sceKernelQueryHeapInfo(SceUID id, SceSysmemHeapInfo *info)
     SceSysmemHeap *heap = UID_CB_TO_DATA(uid, g_HeapType, SceSysmemHeap);
     // 33B8
     int i;
-    for (i = 0; i < 6; i++)
+    for (i = 0; i < 8; i++)
         ((int*)info->name)[i] = 0;
     if (uid->name != NULL) {
         // 3520
@@ -192,7 +190,6 @@ int sceKernelQueryHeapInfo(SceUID id, SceSysmemHeapInfo *info)
     int totalSize = 0;
     int totalFreeSize = 0;
     SceSysmemHeapBlock *curBlock = heap->firstBlock->next;
-    SceSysmemLowheap *cur = (SceSysmemLowheap*)(curBlock + 1);
     int maxFreeSize = 0;
     int numHeaps = 0;
     // 3420
@@ -200,6 +197,7 @@ int sceKernelQueryHeapInfo(SceUID id, SceSysmemHeapInfo *info)
     {
         if ((u32)curBlock - heap->partAddr >= heap->partSize)
             break;
+        SceSysmemLowheap *cur = (SceSysmemLowheap*)(curBlock + 1);
         numHeaps++;
         totalSize += ((cur->size - 16) & 0xFFFFFFF8) - 8;
         totalFreeSize += htotalfreesize(cur);
@@ -451,9 +449,10 @@ s32 _DeleteHeap(SceSysmemHeap *heap)
                 pspBreak(0);
             }
             // 3C38
+            SceSysmemHeapBlock *next = cur->next;
             ((SceSysmemLowheap*)(cur + 1))->addr = 0;
             _FreePartitionMemory(cur);
-            cur = cur->next;
+            cur = next;
         } while (cur != firstBlock);
     }
     // 3C50
@@ -464,7 +463,7 @@ s32 _DeleteHeap(SceSysmemHeap *heap)
 s32 _TotalFreeSize(SceSysmemHeap *heap)
 {
     s32 size = 0;
-    SceSysmemHeapBlock *cur = heap->firstBlock;
+    SceSysmemHeapBlock *cur = heap->firstBlock->next;
     for (;;) {
         if ((u32)cur - heap->partAddr >= heap->partSize) {
             if (sceKernelIsToolMode() == 0)

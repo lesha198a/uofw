@@ -243,7 +243,7 @@ u32 PartitionQueryMaxFreeMemSize(SceSysmemMemoryPartition *part)
         // 426C
         for (i = 0; i < curCtlBlk->segCount; i++) {
             if (curSeg->used == 0 && maxSize < curSeg->size)
-                maxSize = curSeg->size >> 9;
+                maxSize = curSeg->size;
             // 429C
             curSeg = &curCtlBlk->segs[curSeg->next];
         }
@@ -502,7 +502,7 @@ s32 _CreateMemoryPartition(SceSysmemMemoryPartition *part, u32 attr, u32 addr, u
         prev->next = part;
     }
     // 4974
-    SceSysmemCtlBlk *ctlBlk = sceKernelGetBlockHeadAddr(sceKernelAllocPartitionMemory(1, "SceSystemBlock", 3, 0xFF, 0xFF));
+    SceSysmemCtlBlk *ctlBlk = sceKernelGetBlockHeadAddr(sceKernelAllocPartitionMemory(1, "SceSystemBlock", 3, 256, 256));
     part->lastCtlBlk = ctlBlk;
     part->firstCtlBlk = ctlBlk;
     return 0;
@@ -511,7 +511,7 @@ s32 _CreateMemoryPartition(SceSysmemMemoryPartition *part, u32 attr, u32 addr, u
 /* Subroutine AddrToSeg - Address 0x000049B0 */
 SceSysmemSeg *AddrToSeg(SceSysmemMemoryPartition *part, void *addr)
 {
-    s32 blockOff = ((u32)addr & 0x1FFFFFFF) - (part->addr & 0x1FFFFFFF);
+    u32 blockOff = (((u32)addr & 0x1FFFFFFF) - (part->addr & 0x1FFFFFFF)) >> 8;
     if ((u32)addr < part->addr || (u32)addr > part->addr + part->size)
         return NULL;
     SceSysmemCtlBlk *curCtlBlk = part->firstCtlBlk;
@@ -519,10 +519,10 @@ SceSysmemSeg *AddrToSeg(SceSysmemMemoryPartition *part, void *addr)
     while (curCtlBlk != NULL) {
         SceSysmemSeg *curSeg = &curCtlBlk->segs[curCtlBlk->firstSeg];
         SceSysmemSeg *lastSeg = &curCtlBlk->segs[curCtlBlk->lastSeg];
-        if (blockOff >= (s32)curSeg->offset && blockOff < (s32)lastSeg->offset + lastSeg->size) {
+        if (blockOff >= curSeg->offset && blockOff < (u32)lastSeg->offset + lastSeg->size) {
             u32 i;
             for (i = 0; i < curCtlBlk->segCount; i++) { // 4A58
-                if (blockOff >= (s32)curSeg->offset && blockOff < (s32)curSeg->offset + curSeg->size)
+                if (blockOff >= curSeg->offset && blockOff < (u32)curSeg->offset + curSeg->size)
                     return curSeg;
                 // 4A94
                 curSeg = &curCtlBlk->segs[curSeg->next];
