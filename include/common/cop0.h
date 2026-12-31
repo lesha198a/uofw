@@ -34,7 +34,7 @@
 static inline int pspCop0StateGet(int reg)
 {
     int ret;
-    asm("mfc0 %0, $%1" : "=r" (ret) : "ri" (reg));
+    asm volatile("mfc0 %0, $%1" : "=r" (ret) : "ri" (reg));
     return ret;
 }
 
@@ -46,7 +46,7 @@ static inline void pspCop0StateSet(int reg, int val)
 static inline int pspCop0CtrlGet(int reg)
 {
     int ret;
-    asm("cfc0 %0, $%1" : "=r" (ret) : "ri" (reg));
+    asm volatile("cfc0 %0, $%1" : "=r" (ret) : "ri" (reg));
     return ret;
 }
 
