@@ -21,7 +21,9 @@ SCE_MODULE_INFO("sceSystemMemoryManager", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_CA
 SCE_MODULE_BOOTSTART("SysMemInit");
 SCE_SDK_VERSION(SDK_VERSION);
 
-extern SceResidentLibraryEntryTable __library_exports[10];
+// The library entries have 4 words, the large libraries 5 (see pspmoduleexport.h).
+extern const u32 __library_exports[];
+#define EXPORT_ENTRY(offset) ((SceResidentLibraryEntryTable *)((u32)__library_exports + (offset)))
 
 // 14608?
 extern char end;
@@ -45,13 +47,6 @@ SceSysmemMemoryBlock memblk_memman;
 u32 SysmemRegSave[12];
 
 typedef struct {
-    u32 addr; // 0
-    u32 size; // 4
-    u32 attr; // 8
-    SceUID partId; // 12
-} SceMemoryProtect;
-
-typedef struct {
     u32 unk0;
     u32 unk4; // 4
     u32 unk8; // 8
@@ -64,7 +59,7 @@ typedef struct {
     u32 dipsHi; // 64
     u32 cpTime; // 68
     u32 nBlocks; // 72
-    SceMemoryProtect *memBlocks; // 76
+    SceLoadCoreProtectInfo *memBlocks; // 76
     void (*debugPutchar)(short*, int); // 80
     u32 unk84;
     SysMemThreadConfig *threadConf; // 88
@@ -101,7 +96,7 @@ int SysMemInit(SceSize argSize __attribute__((unused)), const void *argBlock)
     // 10B54
     u32 i;
     for (i = 0; i < config->nBlocks; i++) {
-        SceMemoryProtect *curBlock = &config->memBlocks[i];
+        SceLoadCoreProtectInfo *curBlock = &config->memBlocks[i];
         if ((curBlock->attr & 0xFFFF) == 0x20) {
             // 10CFC
             CopyGameInfo((void *)curBlock->addr);
@@ -119,17 +114,17 @@ int SysMemInit(SceSize argSize __attribute__((unused)), const void *argBlock)
     SysMemThreadConfig *threadConf = config->threadConf;
     g_1453C = 0xFFFFFFFF;
     gSysmemRandomValue = config->randomValue;
-    threadConf->kernelLibs[2] = &__library_exports[5]; // 0x11EE0 sceSuspendForKernel
-    threadConf->kernelLibs[3] = &__library_exports[4]; // 0x11ED0 sceSysEventForKernel
-    threadConf->kernelLibs[5] = &__library_exports[8]; // 0x11F18 UtilsForKernel
+    threadConf->kernelLibs[2] = EXPORT_ENTRY(0x5C); // 0x11EE0 sceSuspendForKernel
+    threadConf->kernelLibs[3] = EXPORT_ENTRY(0x4C); // 0x11ED0 sceSysEventForKernel
+    threadConf->kernelLibs[5] = EXPORT_ENTRY(0x94); // 0x11F18 UtilsForKernel
     threadConf->numKernelLibs = 6;
-    threadConf->userLibs[0] = &__library_exports[2]; // 0x11EA8 SysMemUserForUser
-    threadConf->userLibs[1] = &__library_exports[6]; // 0x11EF4 sceSuspendForUser
+    threadConf->userLibs[0] = EXPORT_ENTRY(0x24); // 0x11EA8 SysMemUserForUser
+    threadConf->userLibs[1] = EXPORT_ENTRY(0x70); // 0x11EF4 sceSuspendForUser
     threadConf->ResizeMemoryBlock = sceKernelResizeMemoryBlock;
-    threadConf->kernelLibs[4] = &__library_exports[3]; // 0x11EBC SysclibForKernel
-    threadConf->kernelLibs[0] = &__library_exports[1]; // 0x11E94 SysMemForKernel
-    threadConf->kernelLibs[1] = &__library_exports[9]; // 0x11F2C KDebugForKernel
-    threadConf->userLibs[2] = &__library_exports[7]; // 0x11F04 UtilsForUser
+    threadConf->kernelLibs[4] = EXPORT_ENTRY(0x38); // 0x11EBC SysclibForKernel
+    threadConf->kernelLibs[0] = EXPORT_ENTRY(0x10); // 0x11E94 SysMemForKernel
+    threadConf->kernelLibs[1] = EXPORT_ENTRY(0xA8); // 0x11F2C KDebugForKernel
+    threadConf->userLibs[2] = EXPORT_ENTRY(0x80); // 0x11F04 UtilsForUser
     threadConf->numExportLibs = 9;
     threadConf->AllocPartitionMemory = sceKernelAllocPartitionMemory;
     threadConf->GetBlockHeadAddr = sceKernelGetBlockHeadAddr;
@@ -226,7 +221,7 @@ int SysMemPostInit(SceSysmemMemoryPartition *mainPart, SceSysmemPartTable *partT
     kernelPart->addr = mainPart->addr;
     kernelPart->size = mainPart->size;
     SceSysmemPartInfo *info = &partTable->other2;
-    kernelPart->attr = (kernelPart->attr & 0xFFFFFFF0) | (mainPart->addr & 0xF);
+    kernelPart->attr = (kernelPart->attr & 0xFFFFFFF0) | (mainPart->attr & 0xF);
     g_MemInfo.kernel = kernelPart;
     kernelPart->firstCtlBlk = mainPart->firstCtlBlk;
     kernelPart->ctlBlkCount = mainPart->ctlBlkCount;
@@ -370,12 +365,12 @@ void sceKernelGetSysMemoryInfo(s32 mpid, u32 needsInit, SceSysMemoryInfo *info)
             } else if (ctlBlk->next != NULL) {
                 // 11598
                 // 114CC dup
-                info->curSeg = &part->firstCtlBlk->segs[part->firstCtlBlk->firstSeg];
+                info->curSeg = &ctlBlk->next->segs[ctlBlk->next->firstSeg];
             } else
                 info->curSeg = NULL;
         } else {
             info->size = 1;
-            info->info.segAddr = part->addr;
+            info->info.segAddr = part->size; // yes, the size
         }
     } else {
         info->info.segCount = 0;
@@ -401,17 +396,25 @@ void sceKernelGetSysMemoryInfo(s32 mpid, u32 needsInit, SceSysMemoryInfo *info)
 /* Subroutine sceKernelGetSysmemIdList - Address 0x000115B0 */
 s32 sceKernelGetSysmemIdList(s32 id, s32 *uids, s32 maxCount, s32 *totalCount)
 {
+    SceSysmemUidCB *type;
     switch (id) {
     case 0:
-    case 1:
-    case 2:
+        type = g_PartType;
         break;
+
+    case 1:
+        type = g_MemBlockType;
+        break;
+
+    case 2:
+        // 11624
+        type = g_HeapType;
+        break;
+
     default:
         // 115FC
         return SCE_ERROR_KERNEL_ILLEGAL_TYPE;
     }
-    // 11624
-    SceSysmemUidCB *heapUid = g_HeapType;
     // 11628
     s32 oldK1 = pspShiftK1();
     if (!pspK1DynBufOk(uids, maxCount * 4) || !pspK1StaBufOk(totalCount, 4)) {
@@ -422,15 +425,15 @@ s32 sceKernelGetSysmemIdList(s32 id, s32 *uids, s32 maxCount, s32 *totalCount)
     // 11670
     s32 storedIdCount = 0;
     s32 oldIntr = suspendIntr();
-    SceSysmemUidCB *curUid = heapUid->PARENT0;
+    SceSysmemUidCB *curUid = type->PARENT0;
     s32 idCount = 0;
-    if (curUid != heapUid) {
+    if (curUid != type) {
         // 11690
         do {
-            u8 size = curUid->size;
+            u8 attr = curUid->attr;
             if (!pspK1IsUserMode())
-                size = 0xFF;
-            if (size != 0) {
+                attr = 0xFF;
+            if (attr != 0) {
                 // 116C8
                 idCount++;
                 if (storedIdCount < maxCount) {
@@ -440,7 +443,7 @@ s32 sceKernelGetSysmemIdList(s32 id, s32 *uids, s32 maxCount, s32 *totalCount)
             }
             // 116A0
             curUid = curUid->PARENT0;
-        } while (curUid != heapUid);
+        } while (curUid != type);
     }
     // 116AC
     if (totalCount != NULL)
@@ -616,23 +619,24 @@ void SetMemoryPartitionTable(SysMemConfig *config, SceSysmemPartTable *table)
     } else {
         if ((config->dipsLo & 0x400) == 0 || config->realMemSize <= 0x037FFFFF) {
             // 11B9C
-            if ((config->dipsLo & 0x1000) != 0 || config->realMemSize <= 0x03FFFFFF) {
+            if ((config->dipsLo & 0x1000) == 0 || config->realMemSize <= 0x03FFFFFF) {
                 type = 0;
                 // 11C00
                 // 119E0 dup
                 table->memSize = 0x02000000;
-            }
-            table->memSize = 0x04000000;
-            switch (config->unk24) { // jump table at 0x13AE8
-            case 2:
-            case 3:
-                // 11BF0
-                type = 0;
-                break;
-            default:
-                // 11BF8
-                type = 3;
-                break;
+            } else {
+                table->memSize = 0x04000000;
+                switch (config->unk24) { // jump table at 0x13AE8
+                case 2:
+                case 3:
+                    // 11BF0
+                    type = 0;
+                    break;
+                default:
+                    // 11BF8
+                    type = 3;
+                    break;
+                }
             }
         } else {
             type = 1;
@@ -722,6 +726,7 @@ void SetMemoryPartitionTable(SysMemConfig *config, SceSysmemPartTable *table)
     }
 }
 
+/* Subroutine suspendSysmem - Address 0x00011C28 */
 s32 suspendSysmem(s32 unk __attribute__((unused)), void *param __attribute__((unused)))
 {
     SysmemRegSave[0]  = HW(0xBC100040);
@@ -739,6 +744,7 @@ s32 suspendSysmem(s32 unk __attribute__((unused)), void *param __attribute__((un
     return 0;
 }
 
+/* Subroutine resumeSysmem - Address 0x00011D0C */
 s32 resumeSysmem(s32 unk __attribute__((unused)), void *param __attribute__((unused)))
 {
     HW(0xBC100040) = SysmemRegSave[0];

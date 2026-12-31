@@ -8,7 +8,7 @@ PSP_EXPORT_VAR_HASH(module_sdk_version)
 PSP_EXPORT_END
 
 # Randomized NIDs
-PSP_EXPORT_START(SysMemForKernel, 0x0011, 0x0001)
+PSP_EXPORT_START(SysMemForKernel, 0x0011, 0x0001, 0x00040000)
 PSP_EXPORT_FUNC_NID(sceKernelSysMemMaxFreeMemSize, 0x00154B6D)
 PSP_EXPORT_FUNC_NID(sceKernelPartitionTotalFreeMemSize, 0x0115B0F8)
 PSP_EXPORT_FUNC_NID(sceKernelHeapTotalFreeSize, 0x01810023)
@@ -117,7 +117,7 @@ PSP_EXPORT_FUNC_NID(sceKernelIsKindOf, 0xFFC63884)
 PSP_EXPORT_END
 
 # Nonrandomized NIDs
-PSP_EXPORT_START(SysMemUserForUser, 0x0011, 0x4000)
+PSP_EXPORT_START(SysMemUserForUser, 0x0011, 0x4000, 0x00020000)
 # (randomized?)
 PSP_EXPORT_FUNC_NID(sceKernelSetCompiledSdkVersion410_420, 0x057E7380)
 # sceKernelPrintf
@@ -165,7 +165,7 @@ PSP_EXPORT_FUNC_NID(sceKernelAllocMemoryBlock, 0xFE707FDF)
 PSP_EXPORT_END
 
 # Nonrandomized NIDs
-PSP_EXPORT_START(SysclibForKernel, 0x0011, 0x0001)
+PSP_EXPORT_START(SysclibForKernel, 0x0011, 0x0001, 0x00020000)
 PSP_EXPORT_FUNC_NID(bcopy, 0x097049BD)
 PSP_EXPORT_FUNC_NID(strstr, 0x0D188658)
 PSP_EXPORT_FUNC_NID(strpbrk, 0x0DFB7B6C)
@@ -211,7 +211,7 @@ PSP_EXPORT_FUNC_NID(sceKernelUnregisterSysEventHandler, 0xD7D3FDCD)
 PSP_EXPORT_END
 
 # Nonrandomized NIDs
-PSP_EXPORT_START(sceSuspendForKernel, 0x0011, 0x0001)
+PSP_EXPORT_START(sceSuspendForKernel, 0x0011, 0x0001, 0x00020000)
 PSP_EXPORT_FUNC_NID(sceKernelPowerTick, 0x090CCB3F)
 PSP_EXPORT_FUNC_NID(sceKernelDispatchResumeHandlers, 0x0AB0C6F3)
 PSP_EXPORT_FUNC_NID(sceKernelPowerUnlock, 0x3AEE7261)
@@ -241,7 +241,7 @@ PSP_EXPORT_FUNC_NID(sceKernelPowerLockForUser, 0xEADB1BD7)
 PSP_EXPORT_END
 
 # Nonrandomized NIDs
-PSP_EXPORT_START(UtilsForUser, 0x0011, 0x4001)
+PSP_EXPORT_START(UtilsForUser, 0x0011, 0x4001, 0x00020000)
 PSP_EXPORT_FUNC_NID(sceKernelL1DcacheWritebackRange, 0x004D4DEE)
 PSP_EXPORT_FUNC_NID(sceKernelUtilsMt19937UInt, 0x06FB8A63)
 PSP_EXPORT_FUNC_NID(sceKernelL2cacheWritebackAll, 0x0939D45C)
@@ -300,7 +300,7 @@ PSP_EXPORT_FUNC_NID(sceKernelIcacheReadTagForUser, 0xFB05FAD0)
 PSP_EXPORT_END
 
 # Nonrandomized NIDs
-PSP_EXPORT_START(UtilsForKernel, 0x0011, 0x0009)
+PSP_EXPORT_START(UtilsForKernel, 0x0011, 0x0009, 0x00040000)
 PSP_EXPORT_FUNC_NID(sceKernelL1DcacheWritebackRange, 0x004D4DEE)
 PSP_EXPORT_FUNC_NID(sceKernelUtilsMt19937UInt, 0x06FB8A63)
 PSP_EXPORT_FUNC_NID(sceKernelL2cacheWritebackAll, 0x0939D45C)
@@ -380,7 +380,7 @@ PSP_EXPORT_FUNC_NID(sceKernelIcacheReadTag, 0xFB05FAD0)
 PSP_EXPORT_END
 
 # Randomized NIDs
-PSP_EXPORT_START(KDebugForKernel, 0x0011, 0x0001)
+PSP_EXPORT_START(KDebugForKernel, 0x0011, 0x0001, 0x00020000)
 PSP_EXPORT_FUNC_NID(sceKernelRegisterDebugPutchar, 0x01FFE328)
 PSP_EXPORT_FUNC_NID(sceKernelSm1RegisterOperations, 0x02668C61)
 PSP_EXPORT_FUNC_NID(sceKernelRegisterAssertHandler, 0x0C56F87A)
