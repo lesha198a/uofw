@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  █████████████████████████░░░░░░░░░░░░░░░  64.3%  83 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  32.9%  1710 / 5195 KiB
-Matching ██████████████████████░░░░░░░░░░░░░░░░░░  56.2%  3084 / 5491 functions of the measured modules
+Matching ██████████████████████░░░░░░░░░░░░░░░░░░  56.4%  3098 / 5491 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 7 more are incomplete.
@@ -21,7 +21,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | ata |  | 18598 | ⬜ to do | - |
 | audio | [`src/kd/audio`](src/kd/audio) | 15096 | ✅ builds | 6 / 42 |
 | audiocodec | [`src/kd/audiocodec`](src/kd/audiocodec) | 3844 | ✅ builds | 0 / 11 |
-| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 16 / 70 |
+| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 17 / 70 |
 | cert_loader | [`src/kd/cert_loader`](src/kd/cert_loader) | 4636 | ✅ builds | 3 / 6 |
 | chkreg | [`src/kd/chkreg`](src/kd/chkreg) | 3178 | ✅ builds | 10 / 11 |
 | chnnlsv | [`src/kd/chnnlsv`](src/kd/chnnlsv) | 7484 | ✅ builds | 13 / 18 |
@@ -43,7 +43,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | init | [`src/kd/init`](src/kd/init) | 12194 | ✅ builds | 4 / 20 |
 | interruptman | [`src/kd/interruptman`](src/kd/interruptman) | 15884 | ✅ builds | 43 / 83 |
 | iofilemgr | [`src/kd/iofilemgr`](src/kd/iofilemgr) | 30326 | ✅ builds | 80 / 141 |
-| iofilemgr_dnas | [`src/kd/iofilemgr_dnas`](src/kd/iofilemgr_dnas) | 8172 | ✅ builds | 10 / 22 |
+| iofilemgr_dnas | [`src/kd/iofilemgr_dnas`](src/kd/iofilemgr_dnas) | 8172 | ✅ builds | 11 / 22 |
 | irda | [`src/kd/irda`](src/kd/irda) | 6864 | ✅ builds | 23 / 37 |
 | isofs | [`src/kd/isofs`](src/kd/isofs) | 30232 | ✅ builds | 43 / 99 |
 | led | [`src/kd/led`](src/kd/led) | 4312 | ✅ builds | 2 / 8 |
@@ -58,7 +58,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | libgameupdate | [`src/kd/libgameupdate`](src/kd/libgameupdate) | 17378 | ✅ builds | 15 / 28 |
 | libhttp |  | 110470 | ⬜ to do | - |
 | libmp3 | [`src/kd/libmp3`](src/kd/libmp3) | 12748 | ✅ builds | 24 / 45 |
-| libmp4 | [`src/kd/libmp4`](src/kd/libmp4) | 33792 | ✅ builds | 99 / 168 |
+| libmp4 | [`src/kd/libmp4`](src/kd/libmp4) | 33792 | ✅ builds | 102 / 168 |
 | libparse_http | [`src/kd/libparse_http`](src/kd/libparse_http) | 2542 | ✅ builds | 2 / 8 |
 | libparse_uri | [`src/kd/libparse_uri`](src/kd/libparse_uri) | 12096 | ✅ builds | 11 / 32 |
 | libssl |  | 199050 | ⬜ to do | - |
@@ -66,7 +66,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 22 / 87 |
 | loadexec | [`src/kd/loadexec`](src/kd/loadexec) | 56012 | ✅ builds | 32 / 57 |
 | lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 166 / 430 |
-| mcctrl | [`src/kd/mcctrl`](src/kd/mcctrl) | 5462 | ✅ builds | 13 / 22 |
+| mcctrl | [`src/kd/mcctrl`](src/kd/mcctrl) | 5462 | ✅ builds | 15 / 22 |
 | me_wrapper | [`src/kd/me_wrapper`](src/kd/me_wrapper) | 12662 | ✅ builds | 10 / 42 |
 | mediaman | [`src/kd/mediaman`](src/kd/mediaman) | 6016 | ✅ builds | 34 / 49 |
 | mediasync |  | 21770 | ⬜ to do | - |
@@ -79,7 +79,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | mlnbridge_msapp | [`src/kd/mlnbridge_msapp`](src/kd/mlnbridge_msapp) | 2654 | ✅ builds | 7 / 11 |
 | modulemgr | [`src/kd/modulemgr`](src/kd/modulemgr) | 42018 | ✅ builds | 71 / 104 |
 | mp4msv |  | 162470 | ⬜ to do | - |
-| mpeg | [`src/kd/mpeg`](src/kd/mpeg) | 35142 | ✅ builds | 120 / 174 |
+| mpeg | [`src/kd/mpeg`](src/kd/mpeg) | 35142 | ✅ builds | 121 / 174 |
 | mpeg_vsh |  | 46570 | ⬜ to do | - |
 | mpegbase | [`src/kd/mpegbase`](src/kd/mpegbase) | 6756 | ✅ builds | 2 / 18 |
 | msaudio |  | 29536 | ⬜ to do | - |
@@ -104,13 +104,13 @@ Matching: functions whose code is byte-identical to the original when built with
 | pspnet | [`src/kd/pspnet`](src/kd/pspnet) | 51078 | ✅ builds | 162 / 204 |
 | pspnet_adhoc | [`src/kd/pspnet_adhoc`](src/kd/pspnet_adhoc) | 34362 | ✅ builds | 71 / 93 |
 | pspnet_adhoc_auth |  | 20200 | ⬜ to do | - |
-| pspnet_adhoc_discover | [`src/kd/pspnet_adhoc_discover`](src/kd/pspnet_adhoc_discover) | 5528 | ✅ builds | 4 / 11 |
+| pspnet_adhoc_discover | [`src/kd/pspnet_adhoc_discover`](src/kd/pspnet_adhoc_discover) | 5528 | ✅ builds | 5 / 11 |
 | pspnet_adhoc_download | [`src/kd/pspnet_adhoc_download`](src/kd/pspnet_adhoc_download) | 19722 | ✅ builds | 35 / 60 |
 | pspnet_adhoc_matching |  | 21152 | ⬜ to do | - |
 | pspnet_adhoc_transfer_int | [`src/kd/pspnet_adhoc_transfer_int`](src/kd/pspnet_adhoc_transfer_int) | 10620 | ✅ builds | 35 / 45 |
 | pspnet_adhocctl |  | 28858 | ⬜ to do | - |
 | pspnet_apctl |  | 80394 | ⬜ to do | - |
-| pspnet_inet | [`src/kd/pspnet_inet`](src/kd/pspnet_inet) | 222560 | ✅ builds | 383 / 499 |
+| pspnet_inet | [`src/kd/pspnet_inet`](src/kd/pspnet_inet) | 222560 | ✅ builds | 384 / 499 |
 | pspnet_resolver | [`src/kd/pspnet_resolver`](src/kd/pspnet_resolver) | 11780 | ✅ builds | 12 / 32 |
 | pspnet_upnp |  | 43284 | ⬜ to do | - |
 | pspnet_wispr | [`src/kd/pspnet_wispr`](src/kd/pspnet_wispr) | 13520 | ✅ builds | 28 / 48 |
@@ -120,7 +120,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | semawm |  | 32222 | ⬜ to do | - |
 | sircs | [`src/kd/sircs`](src/kd/sircs) | 11404 | ✅ builds | 11 / 38 |
 | syscon | [`src/syscon`](src/syscon) | 22036 | ✅ builds | 121 / 171 |
-| sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 202 / 377 |
+| sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 203 / 377 |
 | systimer | [`src/kd/systimer`](src/kd/systimer) | 3426 | ✅ builds | 7 / 13 |
 | threadman | [`src/kd/threadman`](src/kd/threadman) | 115864 | ✅ builds | 304 / 333 |
 | umd9660 |  | 35754 | ⬜ to do | - |
@@ -132,7 +132,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | usbcam | [`src/kd/usbcam`](src/kd/usbcam) | 41484 | ✅ builds | 32 / 103 |
 | usbdmb |  | 22284 | ⬜ to do | - |
 | usbgps |  | 25176 | ⬜ to do | - |
-| usbmic | [`src/kd/usbmic`](src/kd/usbmic) | 8204 | ✅ builds | 9 / 21 |
+| usbmic | [`src/kd/usbmic`](src/kd/usbmic) | 8204 | ✅ builds | 10 / 21 |
 | usbpspcm |  | 18418 | ⬜ to do | - |
 | usbstor | [`src/kd/usbstor`](src/kd/usbstor) | 10444 | ✅ builds | 14 / 29 |
 | usbstorboot | [`src/kd/usbstorboot`](src/kd/usbstorboot) | 8066 | ✅ builds | 23 / 39 |
@@ -141,9 +141,9 @@ Matching: functions whose code is byte-identical to the original when built with
 | usersystemlib | [`src/kd/usersystemlib`](src/kd/usersystemlib) | 3478 | ✅ builds | 5 / 20 |
 | utility |  | 51958 | ⬜ to do | - |
 | vaudio | [`src/kd/vaudio`](src/kd/vaudio) | 5826 | ✅ builds | 13 / 19 |
-| videocodec | [`src/kd/videocodec`](src/kd/videocodec) | 4612 | ✅ builds | 11 / 21 |
+| videocodec | [`src/kd/videocodec`](src/kd/videocodec) | 4612 | ✅ builds | 12 / 21 |
 | vshbridge |  | 29612 | ⬜ to do | - |
-| vshbridge_msapp | [`src/kd/vshbridge_msapp`](src/kd/vshbridge_msapp) | 8142 | ✅ builds | 33 / 37 |
+| vshbridge_msapp | [`src/kd/vshbridge_msapp`](src/kd/vshbridge_msapp) | 8142 | ✅ builds | 34 / 37 |
 | wlan | [`src/kd/wlan`](src/kd/wlan) | 110520 | 🚧 incomplete | - |
 | wlanfirm | [`src/kd/wlanfirm`](src/kd/wlanfirm) | 89586 | ✅ builds | 0 / 1 |
 
