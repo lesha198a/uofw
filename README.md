@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  █████████████████████████░░░░░░░░░░░░░░░  64.3%  83 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  32.9%  1710 / 5195 KiB
-Matching ██████████████████████░░░░░░░░░░░░░░░░░░  56.4%  3098 / 5491 functions of the measured modules
+Matching ███████████████████████░░░░░░░░░░░░░░░░░  57.5%  3159 / 5491 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 7 more are incomplete.
@@ -19,14 +19,14 @@ Matching: functions whose code is byte-identical to the original when built with
 |---|---|--:|---|--:|
 | amctrl | [`src/kd/amctrl`](src/kd/amctrl) | 8270 | ✅ builds | 7 / 21 |
 | ata |  | 18598 | ⬜ to do | - |
-| audio | [`src/kd/audio`](src/kd/audio) | 15096 | ✅ builds | 6 / 42 |
+| audio | [`src/kd/audio`](src/kd/audio) | 15096 | ✅ builds | 14 / 42 |
 | audiocodec | [`src/kd/audiocodec`](src/kd/audiocodec) | 3844 | ✅ builds | 0 / 11 |
-| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 17 / 70 |
+| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 23 / 70 |
 | cert_loader | [`src/kd/cert_loader`](src/kd/cert_loader) | 4636 | ✅ builds | 3 / 6 |
 | chkreg | [`src/kd/chkreg`](src/kd/chkreg) | 3178 | ✅ builds | 10 / 11 |
 | chnnlsv | [`src/kd/chnnlsv`](src/kd/chnnlsv) | 7484 | ✅ builds | 13 / 18 |
 | clockgen | [`src/kd/clockgen`](src/kd/clockgen) | 2836 | ✅ builds | 8 / 16 |
-| codec | [`src/kd/codec`](src/kd/codec) | 4692 | ✅ builds | 9 / 24 |
+| codec | [`src/kd/codec`](src/kd/codec) | 4692 | ✅ builds | 14 / 24 |
 | codepage | [`src/kd/codepage`](src/kd/codepage) | 14590 | ✅ builds | 41 / 83 |
 | ctrl | [`src/kd/ctrl`](src/kd/ctrl) | 11706 | ✅ builds | 23 / 40 |
 | display | [`src/kd/display`](src/kd/display) | 17192 | 🚧 incomplete | - |
@@ -51,7 +51,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | lflash_fatfmt | [`src/kd/lflash_fatfmt`](src/kd/lflash_fatfmt) | 6588 | ✅ builds | 7 / 9 |
 | libaac | [`src/kd/libaac`](src/kd/libaac) | 6686 | ✅ builds | 1 / 21 |
 | libasfparser |  | 56882 | ⬜ to do | - |
-| libatrac3plus | [`src/kd/libatrac3plus`](src/kd/libatrac3plus) | 17458 | ✅ builds | 5 / 82 |
+| libatrac3plus | [`src/kd/libatrac3plus`](src/kd/libatrac3plus) | 17458 | ✅ builds | 27 / 82 |
 | libaudiocodec2 |  | 20490 | ⬜ to do | - |
 | libdnas |  | 16984 | ⬜ to do | - |
 | libdnas_core | [`src/kd/libdnas_core`](src/kd/libdnas_core) | 14056 | ✅ builds | 1 / 28 |
@@ -63,7 +63,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | libparse_uri | [`src/kd/libparse_uri`](src/kd/libparse_uri) | 12096 | ✅ builds | 11 / 32 |
 | libssl |  | 199050 | ⬜ to do | - |
 | libupdown | [`src/kd/libupdown`](src/kd/libupdown) | 15712 | ✅ builds | 35 / 53 |
-| loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 22 / 87 |
+| loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 33 / 87 |
 | loadexec | [`src/kd/loadexec`](src/kd/loadexec) | 56012 | ✅ builds | 32 / 57 |
 | lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 166 / 430 |
 | mcctrl | [`src/kd/mcctrl`](src/kd/mcctrl) | 5462 | ✅ builds | 15 / 22 |
@@ -81,7 +81,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | mp4msv |  | 162470 | ⬜ to do | - |
 | mpeg | [`src/kd/mpeg`](src/kd/mpeg) | 35142 | ✅ builds | 121 / 174 |
 | mpeg_vsh |  | 46570 | ⬜ to do | - |
-| mpegbase | [`src/kd/mpegbase`](src/kd/mpegbase) | 6756 | ✅ builds | 2 / 18 |
+| mpegbase | [`src/kd/mpegbase`](src/kd/mpegbase) | 6756 | ✅ builds | 5 / 18 |
 | msaudio |  | 29536 | ⬜ to do | - |
 | msstor |  | 67428 | ⬜ to do | - |
 | np | [`src/kd/np`](src/kd/np) | 23432 | ✅ builds | 27 / 60 |
@@ -116,7 +116,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | pspnet_wispr | [`src/kd/pspnet_wispr`](src/kd/pspnet_wispr) | 13520 | ✅ builds | 28 / 48 |
 | registry | [`src/kd/registry`](src/kd/registry) | 30572 | 🚧 incomplete | - |
 | rtc | [`src/kd/rtc`](src/kd/rtc) | 19760 | ✅ builds | 51 / 72 |
-| sc_sascore | [`src/kd/sc_sascore`](src/kd/sc_sascore) | 13006 | ✅ builds | 2 / 37 |
+| sc_sascore | [`src/kd/sc_sascore`](src/kd/sc_sascore) | 13006 | ✅ builds | 8 / 37 |
 | semawm |  | 32222 | ⬜ to do | - |
 | sircs | [`src/kd/sircs`](src/kd/sircs) | 11404 | ✅ builds | 11 / 38 |
 | syscon | [`src/syscon`](src/syscon) | 22036 | ✅ builds | 121 / 171 |

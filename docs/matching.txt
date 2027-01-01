@@ -3,14 +3,14 @@
 # <source directory in src/> <identical functions> <all functions of the original>
 syscon                           121  171
 kd/amctrl                          7   21
-kd/audio                           6   42
+kd/audio                          14   42
 kd/audiocodec                      0   11
-kd/avcodec                        17   70
+kd/avcodec                        23   70
 kd/cert_loader                     3    6
 kd/chkreg                         10   11
 kd/chnnlsv                        13   18
 kd/clockgen                        8   16
-kd/codec                           9   24
+kd/codec                          14   24
 kd/codepage                       41   83
 kd/ctrl                           23   40
 kd/dmacman                         8   29
@@ -30,7 +30,7 @@ kd/isofs                          43   99
 kd/led                             2    8
 kd/lflash_fatfmt                   7    9
 kd/libaac                          1   21
-kd/libatrac3plus                   5   82
+kd/libatrac3plus                  27   82
 kd/libdnas_core                    1   28
 kd/libgameupdate                  15   28
 kd/libmp3                         24   45
@@ -38,7 +38,7 @@ kd/libmp4                        102  168
 kd/libparse_http                   2    8
 kd/libparse_uri                   11   32
 kd/libupdown                      35   53
-kd/loadcore                       22   87
+kd/loadcore                       33   87
 kd/loadexec                       32   57
 kd/lowio                         166  430
 kd/mcctrl                         15   22
@@ -56,7 +56,7 @@ kd/np_core                        16   22
 kd/np_inst                         5   11
 kd/modulemgr                      71  104
 kd/mpeg                          121  174
-kd/mpegbase                        2   18
+kd/mpegbase                        5   18
 kd/power                          92  139
 kd/psheet                         15   30
 kd/pspnet                        162  204
@@ -68,7 +68,7 @@ kd/pspnet_inet                   384  499
 kd/pspnet_resolver                12   32
 kd/pspnet_wispr                   28   48
 kd/rtc                            51   72
-kd/sc_sascore                      2   37
+kd/sc_sascore                      8   37
 kd/sircs                          11   38
 kd/sysmem                        203  377
 kd/systimer                        7   13
