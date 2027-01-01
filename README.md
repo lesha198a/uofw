@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching █████████████████████████░░░░░░░░░░░░░░░  63.1%  3513 / 5568 functions of the measured modules
+Matching █████████████████████████░░░░░░░░░░░░░░░  63.8%  3554 / 5571 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -21,7 +21,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | ata |  | 18598 | ⬜ to do | - |
 | audio | [`src/kd/audio`](src/kd/audio) | 15096 | ✅ builds | 14 / 42 |
 | audiocodec | [`src/kd/audiocodec`](src/kd/audiocodec) | 3844 | ✅ builds | 10 / 11 |
-| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 32 / 70 |
+| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 43 / 70 |
 | cert_loader | [`src/kd/cert_loader`](src/kd/cert_loader) | 4636 | ✅ builds | 3 / 6 |
 | chkreg | [`src/kd/chkreg`](src/kd/chkreg) | 3178 | ✅ builds | 10 / 11 |
 | chnnlsv | [`src/kd/chnnlsv`](src/kd/chnnlsv) | 7484 | ✅ builds | 13 / 18 |
@@ -36,7 +36,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | g729 | [`src/kd/g729`](src/kd/g729) | 4846 | ✅ builds | 0 / 12 |
 | ge | [`src/kd/ge`](src/kd/ge) | 29336 | ✅ builds | 25 / 64 |
 | hpremote | [`src/kd/hpremote`](src/kd/hpremote) | 11146 | ✅ builds | 34 / 48 |
-| http_storage | [`src/kd/http_storage`](src/kd/http_storage) | 2918 | ✅ builds | 4 / 10 |
+| http_storage | [`src/kd/http_storage`](src/kd/http_storage) | 2918 | ✅ builds | 10 / 10 |
 | idstorage | [`src/kd/idstorage`](src/kd/idstorage) | 9454 | ✅ builds | 11 / 27 |
 | ifhandle | [`src/kd/ifhandle`](src/kd/ifhandle) | 17492 | ✅ builds | 41 / 70 |
 | impose |  | 46794 | ⬜ to do | - |
@@ -81,7 +81,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | mp4msv |  | 162470 | ⬜ to do | - |
 | mpeg | [`src/kd/mpeg`](src/kd/mpeg) | 35142 | ✅ builds | 121 / 174 |
 | mpeg_vsh |  | 46570 | ⬜ to do | - |
-| mpegbase | [`src/kd/mpegbase`](src/kd/mpegbase) | 6756 | ✅ builds | 5 / 18 |
+| mpegbase | [`src/kd/mpegbase`](src/kd/mpegbase) | 6756 | ✅ builds | 14 / 18 |
 | msaudio |  | 29536 | ⬜ to do | - |
 | msstor |  | 67428 | ⬜ to do | - |
 | np | [`src/kd/np`](src/kd/np) | 23432 | ✅ builds | 27 / 60 |
@@ -91,7 +91,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | np_commerce2 | [`src/kd/np_commerce2`](src/kd/np_commerce2) | 47526 | ✅ builds | 72 / 159 |
 | np_commerce2_regcam |  | 101608 | ⬜ to do | - |
 | np_commerce2_store |  | 115220 | ⬜ to do | - |
-| np_core | [`src/kd/np_core`](src/kd/np_core) | 4126 | ✅ builds | 16 / 22 |
+| np_core | [`src/kd/np_core`](src/kd/np_core) | 4126 | ✅ builds | 22 / 22 |
 | np_inst | [`src/kd/np_inst`](src/kd/np_inst) | 2926 | ✅ builds | 5 / 11 |
 | np_matching2 |  | 203490 | ⬜ to do | - |
 | np_service |  | 78256 | ⬜ to do | - |
@@ -121,7 +121,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | sircs | [`src/kd/sircs`](src/kd/sircs) | 11404 | ✅ builds | 11 / 38 |
 | syscon | [`src/syscon`](src/syscon) | 22036 | ✅ builds | 121 / 171 |
 | sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 203 / 377 |
-| systimer | [`src/kd/systimer`](src/kd/systimer) | 3426 | ✅ builds | 7 / 13 |
+| systimer | [`src/kd/systimer`](src/kd/systimer) | 3426 | ✅ builds | 16 / 16 |
 | threadman | [`src/kd/threadman`](src/kd/threadman) | 115864 | ✅ builds | 304 / 333 |
 | umd9660 |  | 35754 | ⬜ to do | - |
 | umdcache | [`src/kd/umdcache`](src/kd/umdcache) | 15310 | ✅ builds | 33 / 55 |

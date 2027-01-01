@@ -5,7 +5,7 @@ syscon                           121  171
 kd/amctrl                          7   21
 kd/audio                          14   42
 kd/audiocodec                     10   11
-kd/avcodec                        32   70
+kd/avcodec                        43   70
 kd/cert_loader                     3    6
 kd/chkreg                         10   11
 kd/chnnlsv                        13   18
@@ -18,7 +18,7 @@ kd/exceptionman                   12   25
 kd/g729                            0   12
 kd/ge                             25   64
 kd/hpremote                       34   48
-kd/http_storage                    4   10
+kd/http_storage                   10   10
 kd/idstorage                      11   27
 kd/ifhandle                       41   70
 kd/init                            4   20
@@ -53,11 +53,11 @@ kd/np                             27   60
 kd/np_auth                        24   47
 kd/np_campaign                    15   28
 kd/np_commerce2                   72  159
-kd/np_core                        16   22
+kd/np_core                        22   22
 kd/np_inst                         5   11
 kd/modulemgr                      71  104
 kd/mpeg                          121  174
-kd/mpegbase                        5   18
+kd/mpegbase                       14   18
 kd/openpsid                       28   30
 kd/power                          92  139
 kd/psheet                         15   30
@@ -73,7 +73,7 @@ kd/rtc                            51   72
 kd/sc_sascore                      8   37
 kd/sircs                          11   38
 kd/sysmem                        203  377
-kd/systimer                        7   13
+kd/systimer                       16   16
 kd/threadman                     304  333
 kd/umdcache                       33   55
 kd/usbacc                         14   14
