@@ -462,9 +462,9 @@ SceUID sceKernelLoadModuleDNAS(const char *path, const char *secureInstallId, s3
     }
 
     //0x00000E60 - 0x00001050
-    if ((status = _checkCallConditionUser()) < 0 || (status = _checkPathConditions(path)) < 0
+    if ((status = _checkCallConditionUser()) < 0
             || (status = _checkSecureInstalledIdConditions(secureInstallId)) < 0
-            || (status = _checkLMOptionConditions(pOption)) < 0) {
+            || (status = _checkPathConditions(path)) < 0 || (status = _checkLMOptionConditions(pOption)) < 0) {
         pspSetK1(oldK1);
         return status;
     }
@@ -775,6 +775,9 @@ SceUID sceKernelLoadModuleBufferUsbWlan(SceSize size, void *base, s32 flag, cons
     status = sceIoIoctl(fd, 0x208081, NULL, 0, NULL, 0); // 0x000015C4
     if (status >= SCE_ERROR_OK) // 0x000015CC
         modParams.unk100 = 0x10;
+
+    /* The module comes from the flash: do not look for a replacement again. */
+    modParams.unk124 = 1; // 0x000015E8
 
     // sub_000075B4
     status = _loadModuleByBufferID(&modParams, pOption); // 0x000015E4
@@ -1216,7 +1219,7 @@ SceUID sceKernelLoadModuleForLoadExecVSHMs2(s32 apiType, const char *path, s32 f
     modParams.unk124 = 0;
 
     status = sceIoIoctl(fd, 0x208081, NULL, 0, NULL, 0); // 0x000022D0
-    if (status >= 0x0000225C) // 0x000022C0
+    if (status >= SCE_ERROR_OK) // 0x000022C0
         modParams.unk100 = 0x10;
 
     status = _loadModuleByBufferID(&modParams, pOption); // 0x000022D0

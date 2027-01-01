@@ -56,6 +56,7 @@ s32 sceKernelRebootBeforeForUser(void *arg)
         s32 attr = pMod->moduleRebootBeforeThreadAttr;
         if (attr == SCE_KERNEL_VALUE_UNITIALIZED) //0x00004874
             attr = SCE_KERNEL_TH_DEFAULT_ATTR;
+        attr &= ~0xF0000000;
 
         switch (pMod->attribute & SCE_MODULE_PRIVILEGE_LEVELS) {
         case SCE_MODULE_VSH:

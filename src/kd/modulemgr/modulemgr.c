@@ -1070,7 +1070,7 @@ static s32 _RelocateModule(SceModuleMgrParam *pModParams)
         blkInfo.size = sizeof(SceSysmemMemoryBlockInfo);
         sceKernelQueryMemoryBlockInfo(pModParams->externMemBlockIdUser, &blkInfo); // 0x00006E28
 
-        if ((pExecInfo->modCodeSize + pModParams->memBlockOffset) < blkInfo.memSize) // 0x00006E38
+        if ((pExecInfo->modCodeSize + (u32)pModParams->memBlockOffset) < blkInfo.memSize) // 0x00006E38
             sceKernelMemset((void *)(blkInfo.addr + pExecInfo->modCodeSize + (u32)pModParams->memBlockOffset), 0,
                             blkInfo.memSize - (pExecInfo->modCodeSize + (u32)pModParams->memBlockOffset)); // 0x00006D8C
     } else if (pModParams->externMemBlockIdKernel != 0) { // 0x00006B24
@@ -1530,12 +1530,14 @@ static s32 allocate_module_block(SceModuleMgrParam *pModParams)
     s32 status;
     SceModule *pMod;
     SceLoadCoreExecFileInfo *pExecInfo;
+    SceSysmemPartitionInfo partitionInfo;
 
+    partitionInfo.size = sizeof(SceSysmemPartitionInfo);
     pMod = pModParams->pMod; // 0x00007C54
     pExecInfo = pModParams->pExecInfo; // 0x00007C50
 
 #ifndef INSTALLER
-    status = sceKernelProbeExecutableObject(pModParams->pExecInfo->fileBase, pModParams->pExecInfo); // 0x00007C5C
+    status = sceKernelProbeExecutableObject(pExecInfo->fileBase, pExecInfo); // 0x00007C5C
 #else
     status = installerSceKernelProbeExecutableObject(pModParams->pExecInfo->fileBase, pModParams->pExecInfo); // 0x00007C5C
 #endif
@@ -1547,15 +1549,23 @@ static s32 allocate_module_block(SceModuleMgrParam *pModParams)
     case SCE_EXEC_FILE_TYPE_PRX:
         // 0x00007D0C
         if ((pExecInfo->modInfoAttribute & SCE_MODULE_PRIVILEGE_LEVELS) == SCE_MODULE_KERNEL) { // 0x00007D18
-            status = _CheckKernelOnlyModulePartition(pExecInfo->partitionId); // 0x00007E88 - 0x00007EC40x00007EB0
-			if (status < SCE_ERROR_OK) // 0x00007EBC
-				return status;
-
+            status = sceKernelQueryMemoryPartitionInfo(pExecInfo->partitionId, &partitionInfo); // 0x00007E94
+            if (status >= SCE_ERROR_OK) {
+                if (partitionInfo.attr != 12) // 0x00007EB0
+                    return SCE_ERROR_KERNEL_ILLEGAL_PERMISSION;
+                status = SCE_ERROR_OK;
+            }
         } else {
-            status = _CheckUserModulePartition(pExecInfo->partitionId);
-			if (status < SCE_ERROR_OK)
-				return status;
+            status = sceKernelQueryMemoryPartitionInfo(pExecInfo->partitionId, &partitionInfo); // 0x00007D28
+            if (status >= SCE_ERROR_OK) {
+                if (!(partitionInfo.attr & 3)) // 0x00007D44
+                    return SCE_ERROR_KERNEL_ILLEGAL_PERMISSION;
+                status = SCE_ERROR_OK;
+            }
         }
+        if (status != SCE_ERROR_OK) // 0x00007D50 & 0x00007EBC
+            return status;
+
         if (pExecInfo->isCompressed) { // 0x00007D68
             void *base = pExecInfo->fileBase; // 0x00007E28
             pExecInfo->topAddr = pExecInfo->fileBase; // 0x00007E28 & 0x00007E40
@@ -1588,8 +1598,8 @@ static s32 allocate_module_block(SceModuleMgrParam *pModParams)
             }
             SceUID moduleBlockId = sceKernelAllocPartitionMemory(pExecInfo->partitionId, "SceModmgrModuleBlockAuto",
                 blkAllocType, pExecInfo->modCodeSize, addr); // 0x00007DB0
-			if (moduleBlockId < 0)
-				return status;
+            if (moduleBlockId < 0) // 0x00007DBC
+                return moduleBlockId;
 
             pExecInfo->topAddr = sceKernelGetBlockHeadAddr(moduleBlockId); // 0x00007DC4
             pMod->moduleBlockId = moduleBlockId; // 0x00007DD0
@@ -1611,7 +1621,7 @@ static s32 allocate_module_block(SceModuleMgrParam *pModParams)
         pMod->mpIdText = pExecInfo->partitionId; // 0x00007CCC
         pMod->mpIdData = pExecInfo->partitionId; // 0x00007CD4
 
-        return SCE_ERROR_OK;
+        return status;
     default: // 0x00007ECC
         return SCE_ERROR_KERNEL_ILLEGAL_OBJECT_FORMAT;
     }
@@ -1882,7 +1892,7 @@ static s32 ModuleRegisterLibraries(SceModule *pMod)
             status = sceKernelRegisterLibrary(pCurEntry); // 0x0000853C
 
         /* Unregister the successfully registered resident libraries in case of an error. */
-        if (status < SCE_ERROR_OK) { // 0x000084AC
+        if (status != SCE_ERROR_OK) { // 0x000084AC
             pLastEntry = pCurEntry;
             pCurEntry = pMod->entTop;
             // 0x000084F4
