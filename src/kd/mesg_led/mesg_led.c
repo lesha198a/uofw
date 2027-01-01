@@ -1555,13 +1555,14 @@ s32 sceUtilsGetLoadModuleCLength(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_7F40, g_7F44, 0x5A, psp, pspSize, pNewSize, 0, g_bl8E10, 0, 9, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_7398, g_739C, 0x45, psp, pspSize, pNewSize, 0, g_742C, 0xB10, 8, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_7F40, g_7F44, 0x5A, psp, pspSize, pNewSize, 0, g_bl8E10, 0, 9, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7398, g_739C, 0x45, psp, pspSize, pNewSize, 0, g_742C, 0xB10, 8, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1571,13 +1572,14 @@ s32 sceUtilsGetLoadModuleCLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_7F40, g_7F44, 0x5A, psp, pspSize, pNewSize, 1, g_bl8E10, 0, 9, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_7398, g_739C, 0x45, psp, pspSize, pNewSize, 1, g_742C, 0xB10, 8, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_7F40, g_7F44, 0x5A, psp, pspSize, pNewSize, 1, g_bl8E10, 0, 9, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7398, g_739C, 0x45, psp, pspSize, pNewSize, 1, g_742C, 0xB10, 8, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1587,33 +1589,34 @@ s32 sceUtilsGetLoadModuleDLength(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8160, g_8164, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E40, 0, 9, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8148, g_814C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E3C, 0, 6, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8100, g_8104, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E30, 0, 6, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8130, g_8134, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E38, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8118, g_811C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E34, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_80E8, g_80EC, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E2C, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_80D0, g_80D4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E28, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_80B8, g_80BC, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E24, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_80A0, g_80A4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E20, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8088, g_808C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E1C, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_7FF0, g_7FF4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E18, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_7F58, g_7F5C, 0x46, psp, pspSize, pNewSize, 0, g_bl8E14, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8160, g_8164, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E40, 0, 9, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8148, g_814C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E3C, 0, 6, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8100, g_8104, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E30, 0, 6, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8130, g_8134, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E38, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8118, g_811C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E34, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_80E8, g_80EC, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E2C, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_80D0, g_80D4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E28, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_80B8, g_80BC, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E24, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_80A0, g_80A4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E20, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8088, g_808C, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E1C, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7FF0, g_7FF4, 0x5B, psp, pspSize, pNewSize, 0, g_bl8E18, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7F58, g_7F5C, 0x46, psp, pspSize, pNewSize, 0, g_bl8E14, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1623,33 +1626,34 @@ s32 sceUtilsGetLoadModuleDLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8160, g_8164, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E40, 0, 9, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8148, g_814C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E3C, 0, 6, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8100, g_8104, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E30, 0, 6, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8130, g_8134, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E38, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8118, g_811C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E34, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_80E8, g_80EC, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E2C, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_80D0, g_80D4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E28, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_80B8, g_80BC, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E24, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_80A0, g_80A4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E20, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8088, g_808C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E1C, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_7FF0, g_7FF4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E18, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_7F58, g_7F5C, 0x46, psp, pspSize, pNewSize, 1, g_bl8E14, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8160, g_8164, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E40, 0, 9, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8148, g_814C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E3C, 0, 6, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8100, g_8104, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E30, 0, 6, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8130, g_8134, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E38, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8118, g_811C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E34, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_80E8, g_80EC, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E2C, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_80D0, g_80D4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E28, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_80B8, g_80BC, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E24, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_80A0, g_80A4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E20, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8088, g_808C, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E1C, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7FF0, g_7FF4, 0x5B, psp, pspSize, pNewSize, 1, g_bl8E18, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_7F58, g_7F5C, 0x46, psp, pspSize, pNewSize, 1, g_bl8E14, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1659,11 +1663,12 @@ s32 sceResmapPrepare(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8178, g_817C, 0x47, psp, pspSize, pNewSize, 0, g_bl8E44, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8178, g_817C, 0x47, psp, pspSize, pNewSize, 0, g_bl8E44, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1673,11 +1678,12 @@ s32 sceResmapPrepareByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8178, g_817C, 0x47, psp, pspSize, pNewSize, 1, g_bl8E44, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8178, g_817C, 0x47, psp, pspSize, pNewSize, 1, g_bl8E44, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1687,11 +1693,12 @@ s32 sceDbmanSelect(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8210, g_8214, 0x48, psp, pspSize, pNewSize, 0, g_bl8E48, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8210, g_8214, 0x48, psp, pspSize, pNewSize, 0, g_bl8E48, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1701,11 +1708,12 @@ s32 sceDbmanSelectByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8210, g_8214, 0x48, psp, pspSize, pNewSize, 1, g_bl8E48, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8210, g_8214, 0x48, psp, pspSize, pNewSize, 1, g_bl8E48, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1715,13 +1723,14 @@ s32 sceUpdaterCheckChunkHeader(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8340, g_8344, 0x49, psp, pspSize, pNewSize, 0, g_bl8E50, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_82A8, g_82AC, 0x49, psp, pspSize, pNewSize, 0, g_bl8E4C, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8340, g_8344, 0x49, psp, pspSize, pNewSize, 0, g_bl8E50, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_82A8, g_82AC, 0x49, psp, pspSize, pNewSize, 0, g_bl8E4C, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1827,21 +1836,22 @@ s32 sceUtilsGetLoadModuleJLength(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_84E8, g_84EC, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E6C, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_84D0, g_84D4, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E68, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_84B8, g_84BC, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E64, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_84A0, g_84A4, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E60, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8408, g_840C, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E5C, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8370, g_8374, 0x4C, psp, pspSize, pNewSize, 0, g_bl8E58, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_84E8, g_84EC, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E6C, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_84D0, g_84D4, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E68, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_84B8, g_84BC, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E64, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_84A0, g_84A4, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E60, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8408, g_840C, 0x5E, psp, pspSize, pNewSize, 0, g_bl8E5C, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8370, g_8374, 0x4C, psp, pspSize, pNewSize, 0, g_bl8E58, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1851,21 +1861,22 @@ s32 sceUtilsGetLoadModuleJLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_84E8, g_84EC, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E6C, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_84D0, g_84D4, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E68, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_84B8, g_84BC, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E64, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_84A0, g_84A4, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E60, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8408, g_840C, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E5C, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8370, g_8374, 0x4C, psp, pspSize, pNewSize, 1, g_bl8E58, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_84E8, g_84EC, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E6C, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_84D0, g_84D4, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E68, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_84B8, g_84BC, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E64, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_84A0, g_84A4, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E60, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8408, g_840C, 0x5E, psp, pspSize, pNewSize, 1, g_bl8E5C, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8370, g_8374, 0x4C, psp, pspSize, pNewSize, 1, g_bl8E58, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1875,11 +1886,12 @@ s32 sceUtilsGetLoadModuleKLength(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8500, g_8504, 0x4D, psp, pspSize, pNewSize, 0, g_bl8E70, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8500, g_8504, 0x4D, psp, pspSize, pNewSize, 0, g_bl8E70, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1889,11 +1901,12 @@ s32 sceUtilsGetLoadModuleKLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8500, g_8504, 0x4D, psp, pspSize, pNewSize, 1, g_bl8E70, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8500, g_8504, 0x4D, psp, pspSize, pNewSize, 1, g_bl8E70, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1903,11 +1916,12 @@ s32 sceUtilsGetLoadModuleLLength(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8598, g_859C, 0x4E, psp, pspSize, pNewSize, 0, g_862C, 0x90, 8, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8598, g_859C, 0x4E, psp, pspSize, pNewSize, 0, g_862C, 0x90, 8, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1917,11 +1931,12 @@ s32 sceUtilsGetLoadModuleLLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8598, g_859C, 0x4E, psp, pspSize, pNewSize, 1, g_862C, 0x90, 8, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8598, g_859C, 0x4E, psp, pspSize, pNewSize, 1, g_862C, 0x90, 8, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1931,21 +1946,22 @@ s32 sceUtilsGetLoadModuleMLength(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8838, g_883C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E88, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8820, g_8824, 0x60, psp, pspSize, pNewSize, 0, g_bl8E84, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8808, g_880C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E80, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_87F0, g_87F4, 0x60, psp, pspSize, pNewSize, 0, g_bl8E7C, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8758, g_875C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E78, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_86C0, g_86C4, 0x4F, psp, pspSize, pNewSize, 0, g_bl8E74, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8838, g_883C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E88, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8820, g_8824, 0x60, psp, pspSize, pNewSize, 0, g_bl8E84, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8808, g_880C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E80, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_87F0, g_87F4, 0x60, psp, pspSize, pNewSize, 0, g_bl8E7C, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8758, g_875C, 0x60, psp, pspSize, pNewSize, 0, g_bl8E78, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_86C0, g_86C4, 0x4F, psp, pspSize, pNewSize, 0, g_bl8E74, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1955,21 +1971,22 @@ s32 sceUtilsGetLoadModuleMLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8838, g_883C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E88, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8820, g_8824, 0x60, psp, pspSize, pNewSize, 1, g_bl8E84, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8808, g_880C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E80, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_87F0, g_87F4, 0x60, psp, pspSize, pNewSize, 1, g_bl8E7C, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8758, g_875C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E78, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_86C0, g_86C4, 0x4F, psp, pspSize, pNewSize, 1, g_bl8E74, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8838, g_883C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E88, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8820, g_8824, 0x60, psp, pspSize, pNewSize, 1, g_bl8E84, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8808, g_880C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E80, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_87F0, g_87F4, 0x60, psp, pspSize, pNewSize, 1, g_bl8E7C, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8758, g_875C, 0x60, psp, pspSize, pNewSize, 1, g_bl8E78, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_86C0, g_86C4, 0x4F, psp, pspSize, pNewSize, 1, g_bl8E74, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -1979,21 +1996,22 @@ s32 sceUtilsGetLoadModuleNLength(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_89C8, g_89CC, 0x61, psp, pspSize, pNewSize, 0, g_bl8EA0, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_89B0, g_89B4, 0x61, psp, pspSize, pNewSize, 0, g_bl8E9C, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8998, g_899C, 0x61, psp, pspSize, pNewSize, 0, g_bl8E98, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8980, g_8984, 0x61, psp, pspSize, pNewSize, 0, g_bl8E94, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_88E8, g_88EC, 0x61, psp, pspSize, pNewSize, 0, g_bl8E90, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8850, g_8854, 0x50, psp, pspSize, pNewSize, 0, g_bl8E8C, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_89C8, g_89CC, 0x61, psp, pspSize, pNewSize, 0, g_bl8EA0, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_89B0, g_89B4, 0x61, psp, pspSize, pNewSize, 0, g_bl8E9C, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8998, g_899C, 0x61, psp, pspSize, pNewSize, 0, g_bl8E98, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8980, g_8984, 0x61, psp, pspSize, pNewSize, 0, g_bl8E94, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_88E8, g_88EC, 0x61, psp, pspSize, pNewSize, 0, g_bl8E90, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8850, g_8854, 0x50, psp, pspSize, pNewSize, 0, g_bl8E8C, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2003,21 +2021,22 @@ s32 sceUtilsGetLoadModuleNLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_89C8, g_89CC, 0x61, psp, pspSize, pNewSize, 1, g_bl8EA0, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_89B0, g_89B4, 0x61, psp, pspSize, pNewSize, 1, g_bl8E9C, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8998, g_899C, 0x61, psp, pspSize, pNewSize, 1, g_bl8E98, 0, 4, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8980, g_8984, 0x61, psp, pspSize, pNewSize, 1, g_bl8E94, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_88E8, g_88EC, 0x61, psp, pspSize, pNewSize, 1, g_bl8E90, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8850, g_8854, 0x50, psp, pspSize, pNewSize, 1, g_bl8E8C, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_89C8, g_89CC, 0x61, psp, pspSize, pNewSize, 1, g_bl8EA0, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_89B0, g_89B4, 0x61, psp, pspSize, pNewSize, 1, g_bl8E9C, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8998, g_899C, 0x61, psp, pspSize, pNewSize, 1, g_bl8E98, 0, 4, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8980, g_8984, 0x61, psp, pspSize, pNewSize, 1, g_bl8E94, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_88E8, g_88EC, 0x61, psp, pspSize, pNewSize, 1, g_bl8E90, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8850, g_8854, 0x50, psp, pspSize, pNewSize, 1, g_bl8E8C, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2027,13 +2046,14 @@ s32 sceMesgdCutMessageBody(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8A78, g_8A7C, 0x51, psp, pspSize, pNewSize, 0, g_bl8EA8, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_89E0, g_89E4, 0x51, psp, pspSize, pNewSize, 0, g_bl8EA4, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8A78, g_8A7C, 0x51, psp, pspSize, pNewSize, 0, g_bl8EA8, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_89E0, g_89E4, 0x51, psp, pspSize, pNewSize, 0, g_bl8EA4, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2043,13 +2063,14 @@ s32 sceMesgdCutMessageBodyByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8A78, g_8A7C, 0x51, psp, pspSize, pNewSize, 1, g_bl8EA8, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_89E0, g_89E4, 0x51, psp, pspSize, pNewSize, 1, g_bl8EA4, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8A78, g_8A7C, 0x51, psp, pspSize, pNewSize, 1, g_bl8EA8, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_89E0, g_89E4, 0x51, psp, pspSize, pNewSize, 1, g_bl8EA4, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2059,21 +2080,22 @@ s32 sceWmdGetWmSize(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8C08, g_8C0C, 0x52, psp, pspSize, pNewSize, 0, g_bl8EC0, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8BF0, g_8BF4, 0x52, psp, pspSize, pNewSize, 0, g_bl8EBC, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8BD8, g_8BDC, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB8, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8BC0, g_8BC4, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB4, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8B28, g_8B2C, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB0, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8A90, g_8A94, 0x52, psp, pspSize, pNewSize, 0, g_bl8EAC, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8C08, g_8C0C, 0x52, psp, pspSize, pNewSize, 0, g_bl8EC0, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8BF0, g_8BF4, 0x52, psp, pspSize, pNewSize, 0, g_bl8EBC, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8BD8, g_8BDC, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB8, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8BC0, g_8BC4, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB4, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8B28, g_8B2C, 0x52, psp, pspSize, pNewSize, 0, g_bl8EB0, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8A90, g_8A94, 0x52, psp, pspSize, pNewSize, 0, g_bl8EAC, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2083,21 +2105,22 @@ s32 sceWmdGetWmSizeByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8C08, g_8C0C, 0x52, psp, pspSize, pNewSize, 1, g_bl8EC0, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8BF0, g_8BF4, 0x52, psp, pspSize, pNewSize, 1, g_bl8EBC, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8BD8, g_8BDC, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB8, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8BC0, g_8BC4, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB4, 0, 2, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8B28, g_8B2C, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB0, 0, 1, NULL, NULL);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8A90, g_8A94, 0x52, psp, pspSize, pNewSize, 1, g_bl8EAC, 0, 0, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8C08, g_8C0C, 0x52, psp, pspSize, pNewSize, 1, g_bl8EC0, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8BF0, g_8BF4, 0x52, psp, pspSize, pNewSize, 1, g_bl8EBC, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8BD8, g_8BDC, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB8, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8BC0, g_8BC4, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB4, 0, 2, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8B28, g_8B2C, 0x52, psp, pspSize, pNewSize, 1, g_bl8EB0, 0, 1, NULL, NULL);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8A90, g_8A94, 0x52, psp, pspSize, pNewSize, 1, g_bl8EAC, 0, 0, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2107,13 +2130,14 @@ s32 sceUtilsGetLoadModuleRLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8C48, g_8C4C, 0x65, psp, pspSize, pNewSize, 0, g_bl8EC8, 0, 3, g_8C5C, secureId);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8C20, g_8C24, 0x65, psp, pspSize, pNewSize, 0, g_bl8EC4, 0, 3, g_8C34, secureId);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8C48, g_8C4C, 0x65, psp, pspSize, pNewSize, 0, g_bl8EC8, 0, 3, g_8C5C, secureId);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8C20, g_8C24, 0x65, psp, pspSize, pNewSize, 0, g_bl8EC4, 0, 3, g_8C34, secureId);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2123,13 +2147,14 @@ s32 sceUtilsPrepareGetLoadModuleRLength(u8 *psp, u32 pspSize, const char *secure
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = prepareType3(g_8C48, g_8C5C, psp, pspSize, 0, g_bl8EC8, 0, secureId);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = prepareType3(g_8C20, g_8C34, psp, pspSize, 0, g_bl8EC4, 0, secureId);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = prepareType3(g_8C48, g_8C5C, psp, pspSize, 0, g_bl8EC8, 0, secureId);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = prepareType3(g_8C20, g_8C34, psp, pspSize, 0, g_bl8EC4, 0, secureId);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2139,13 +2164,14 @@ s32 sceUtilsGetLoadModuleSLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8C98, g_8C9C, 0x66, psp, pspSize, pNewSize, 0, g_bl8ED0, 0, 3, g_8CAC, secureId);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = decryptPsp(g_8C70, g_8C74, 0x66, psp, pspSize, pNewSize, 0, g_bl8ECC, 0, 3, g_8C84, secureId);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8C98, g_8C9C, 0x66, psp, pspSize, pNewSize, 0, g_bl8ED0, 0, 3, g_8CAC, secureId);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = decryptPsp(g_8C70, g_8C74, 0x66, psp, pspSize, pNewSize, 0, g_bl8ECC, 0, 3, g_8C84, secureId);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2155,13 +2181,14 @@ s32 sceUtilsPrepareGetLoadModuleSLength(u8 *psp, u32 pspSize, const char *secure
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = prepareType3(g_8C98, g_8CAC, psp, pspSize, 0, g_bl8ED0, 0, secureId);
-        if (ret == MESGLED_ERROR_UNKNOWN_TAG)
-            ret = prepareType3(g_8C70, g_8C84, psp, pspSize, 0, g_bl8ECC, 0, secureId);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = prepareType3(g_8C98, g_8CAC, psp, pspSize, 0, g_bl8ED0, 0, secureId);
+    if (ret == MESGLED_ERROR_UNKNOWN_TAG)
+        ret = prepareType3(g_8C70, g_8C84, psp, pspSize, 0, g_bl8ECC, 0, secureId);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2171,11 +2198,12 @@ s32 sceUtilsGetLoadModuleTLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8CC0, g_8CC4, 0x65, psp, pspSize, pNewSize, 0, g_bl8ED4, 0, 5, g_8CD4, secureId);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8CC0, g_8CC4, 0x65, psp, pspSize, pNewSize, 0, g_bl8ED4, 0, 5, g_8CD4, secureId);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2185,11 +2213,12 @@ s32 sceUtilsGetLoadModuleULength(u8 *psp, u32 pspSize, u32 *pNewSize, const char
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8CE8, g_8CEC, 0x66, psp, pspSize, pNewSize, 0, g_bl8ED8, 0, 5, g_8CFC, secureId);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8CE8, g_8CEC, 0x66, psp, pspSize, pNewSize, 0, g_bl8ED8, 0, 5, g_8CFC, secureId);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2199,11 +2228,12 @@ s32 sceUtilsGetLoadModuleVLength(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_8D10, g_8D14, 0x67, psp, pspSize, pNewSize, 0, g_bl8EDC, 0, 2, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_8D10, g_8D14, 0x67, psp, pspSize, pNewSize, 0, g_bl8EDC, 0, 2, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2213,11 +2243,12 @@ s32 sceUtilsGetLoadModuleVLengthByPolling(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelPollSema(g_sema, 1) == 0) {
-        ret = decryptPsp(g_8D10, g_8D14, 0x67, psp, pspSize, pNewSize, 1, g_bl8EDC, 0, 2, NULL, NULL);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelPollSema(g_sema, 1) != 0)
+        goto end;
+    ret = decryptPsp(g_8D10, g_8D14, 0x67, psp, pspSize, pNewSize, 1, g_bl8EDC, 0, 2, NULL, NULL);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
@@ -2227,11 +2258,12 @@ s32 sceUtilsGetLoadModuleWLength(u8 *psp, u32 pspSize, u32 *pNewSize, const char
     s32 ret;
 
     ret = MESGLED_ERROR_WAIT_SEMA;
-    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-        ret = decryptPsp(g_72F8, g_72FC, 0x6A, psp, pspSize, pNewSize, 0, g_bl8E00, 0, 5, g_730C, secureId);
-        if (sceKernelSignalSema(g_sema, 1) != 0)
-            ret = MESGLED_ERROR_SIGNAL_SEMA;
-    }
+    if (sceKernelWaitSema(g_sema, 1, NULL) != 0)
+        goto end;
+    ret = decryptPsp(g_72F8, g_72FC, 0x6A, psp, pspSize, pNewSize, 0, g_bl8E00, 0, 5, g_730C, secureId);
+    if (sceKernelSignalSema(g_sema, 1) != 0)
+        ret = MESGLED_ERROR_SIGNAL_SEMA;
+end:
     return ret;
 }
 
