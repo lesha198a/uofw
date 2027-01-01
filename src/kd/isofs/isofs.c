@@ -83,7 +83,7 @@ typedef struct __attribute__((packed)) {
 
 /** Represents parsed ISO path record. Most notably it has fixed size name and few additional fields. */
 typedef struct {
-    u8 nameLen;
+    s8 nameLen;
     u8 earLen;
     __attribute__((packed)) u32 lbn; // Only this field is packed, the rest is not to avoid unnecessary unaligned loads.
     u16 parentNum;
@@ -318,12 +318,12 @@ s64 isofsLseek(IsofsFile *file, s64 pos, int whence);
 s32 isofsIoctl(SceIoIob *iob, s32 cmd, void *indata, SceSize inlen, void *outdata, SceSize outlen);
 
 // Rather simple functions to initialize and free file descriptors related structs.
-s32 isofsInitUnitFdw(IsofsUnit *unit, u32 fdwCount, u16 filesCount);
+s32 isofsInitUnitFdw(IsofsUnit *unit, s32 fdwCount, s32 filesCount);
 void isofsFreeUnitFdw(IsofsUnit *unit);
-s32 isofsInitFdw(IsofsFdw *fdw, u32 idx, u16 filesCount);
+s32 isofsInitFdw(IsofsFdw *fdw, u32 idx, s32 filesCount);
 void isofsClearFdwFiles(IsofsFdw *fdw, s32 fdwCount);
 s32 isofsClearUnitFilesFdw(IsofsUnit *unit, s32 fdwCount);
-s32 isofsInitFdFiles(IsofsFd *fd, u16 filesCount);
+s32 isofsInitFdFiles(IsofsFd *fd, s32 filesCount);
 s32 isofsFreeFdFiles(IsofsFd *fd);
 s32 isofsFreeFiles(IsofsFile *files);
 s32 isofsClearFile(IsofsFile *file);
@@ -402,7 +402,7 @@ s32 isofsHandlerReadSectors(IsofsUnit *unit, IsofsFile *file, s32 size, void *ou
 s32 isofsHandlerGetSectorSize(IsofsUnit *unit);
 s32 isofsHandlerGetTotalNumberOfSectors(IsofsUnit *unit);
 s32 isofsHandlerGetCurrentLbn(IsofsUnit *unit);
-s64 isofsHandlerSeek(IsofsUnit *unit, s64 lbn);
+s32 isofsHandlerSeek(IsofsUnit *unit, s64 lbn);
 s32 isofsHandler_unk1c(IsofsUnit *unit, s32 unk0, void *indata, SceSize inlen, s32 unk1, s32 unk2);
 s32 isofsHandlerReadPvd(IsofsUnit *unit, void *indata, SceSize inlen);
 s32 isofsHandlerPrepareIntoCache(IsofsUnit *unit, IsofsFile *file, s32 cacheSize, s32 getStatusFlag);
@@ -541,7 +541,7 @@ static inline void _setUmdId(char *umdId, int value) {
     id[7] = value;
 }
 
-// 00000000
+/* Subroutine isofsInitUnits - Address 0x00000000 */
 s32 isofsInitUnits() {
     IsofsMgr *mgr = isofsGetMgr();
     sceKernelWaitSema(mgr->semaId, 1, NULL);
@@ -590,7 +590,7 @@ s32 isofsInitUnits() {
     return ret;
 }
 
-// 0000019c
+/* Subroutine isofsFreeUnits - Address 0x0000019C */
 s32 isofsFreeUnits() {
     IsofsMgr *mgr = isofsGetMgr();
     sceKernelWaitSema(mgr->semaId, 1, NULL);
@@ -605,7 +605,7 @@ s32 isofsFreeUnits() {
     return SCE_ERROR_OK;
 }
 
-// 00000254
+/* Subroutine isofsGetUnit - Address 0x00000254 */
 IsofsUnit *isofsGetUnit(s32 unitNum) {
     IsofsMgr *mgr = isofsGetMgr();
     if (((u32) unitNum >> 0x1f | (mgr == NULL)) != 0 || unitNum >= mgr->maxUnits) {
@@ -614,14 +614,14 @@ IsofsUnit *isofsGetUnit(s32 unitNum) {
     return &g_isofsUnits[unitNum];
 }
 
-// 000002bc
-s32 isofsInitUnitFdw(IsofsUnit *unit, u32 fdwCount, u16 filesCount) {
+/* Subroutine isofsInitUnitFdw - Address 0x000002BC */
+s32 isofsInitUnitFdw(IsofsUnit *unit, s32 fdwCount, s32 filesCount) {
     unit->fdw = (IsofsFdw *) sceKernelAllocHeapMemory(unit->heapId, fdwCount * sizeof(IsofsFdw));
     if (unit->fdw == NULL) {
         return SCE_ERROR_ERRNO_NO_MEMORY;
     }
     memset(unit->fdw, 0, fdwCount * sizeof(IsofsFdw));
-    for (u32 i = 0; i < fdwCount; i++) {
+    for (s32 i = 0; i < fdwCount; i++) {
         s32 ret = isofsInitFdw(&unit->fdw[i], i, filesCount);
         if (ret != 0) {
             sceKernelFreeHeapMemory(unit->heapId, unit->fdw);
@@ -635,7 +635,7 @@ s32 isofsInitUnitFdw(IsofsUnit *unit, u32 fdwCount, u16 filesCount) {
     return SCE_ERROR_OK;
 }
 
-// 000003c4
+/* Subroutine isofsFreeUnitFdw - Address 0x000003C4 */
 void isofsFreeUnitFdw(IsofsUnit *unit) {
     for (u8 i = 0; i < unit->fdwCount; i++) {
         isofsFreeFdFiles(&unit->fdw[i].fd);
@@ -643,13 +643,13 @@ void isofsFreeUnitFdw(IsofsUnit *unit) {
     sceKernelFreeHeapMemory(unit->heapId, unit->fdw);
 }
 
-// 00000434
+/* Subroutine isofsClearUnitFilesFdw - Address 0x00000434 */
 s32 isofsClearUnitFilesFdw(IsofsUnit *unit, s32 fdwCount) {
     isofsClearFdwFiles(unit->fdw, fdwCount);
     return SCE_ERROR_OK;
 }
 
-// 00000454
+/* Subroutine isofsInitCache - Address 0x00000454 */
 s32 isofsInitCache() {
     IsofsMgr *mgr = isofsGetMgr();
     g_isofsCache = (IsofsCacheEntry *) sceKernelAllocHeapMemory(mgr->heapId,
@@ -682,7 +682,7 @@ s32 isofsInitCache() {
     return SCE_ERROR_OK;
 }
 
-// 00000550
+/* Subroutine isofsFreeCacheData - Address 0x00000550 */
 s32 isofsFreeCacheData() {
     IsofsMgr *mgr = isofsGetMgr();
     for (u32 i = 0; i < ISOFS_CACHE_ENTRIES; i++) {
@@ -694,7 +694,7 @@ s32 isofsFreeCacheData() {
     return SCE_ERROR_OK;
 }
 
-// 000005dc
+/* Subroutine isofsFreeCache - Address 0x000005DC */
 s32 isofsFreeCache() {
     IsofsMgr *mgr = isofsGetMgr();
     isofsFreeCacheData();
@@ -703,22 +703,22 @@ s32 isofsFreeCache() {
     return SCE_ERROR_OK;
 }
 
-// 00000620
-s32 isofsInitFdw(IsofsFdw *fdw, u32 idx, u16 filesCount) {
+/* Subroutine isofsInitFdw - Address 0x00000620 */
+s32 isofsInitFdw(IsofsFdw *fdw, u32 idx, s32 filesCount) {
     fdw->fd.idx = idx;
     fdw->fd.fdw = fdw;
     fdw->fd.filesCount = filesCount;
     return isofsInitFdFiles(&fdw->fd, filesCount);
 }
 
-// 00000650
+/* Subroutine isofsFreeFdFiles - Address 0x00000650 */
 s32 isofsFreeFdFiles(IsofsFd *fd) {
     s32 ret = isofsFreeFiles(fd->files);
     fd->files = NULL;
     return ret;
 }
 
-// 0000067c
+/* Subroutine isofsClearFdwFiles - Address 0x0000067C */
 void isofsClearFdwFiles(IsofsFdw *fdw, s32 fdwCount) {
     IsofsFile *files = fdw->fd.files;
     for (int i = 0; i < fdwCount / 2; i++) {
@@ -739,8 +739,8 @@ void isofsClearFdwFiles(IsofsFdw *fdw, s32 fdwCount) {
     }
 }
 
-// 00000718
-s32 isofsInitFdFiles(IsofsFd *fd, u16 filesCount) {
+/* Subroutine isofsInitFdFiles - Address 0x00000718 */
+s32 isofsInitFdFiles(IsofsFd *fd, s32 filesCount) {
     IsofsMgr *mgr = isofsGetMgr();
 
     fd->heapId = mgr->heapId;
@@ -748,7 +748,7 @@ s32 isofsInitFdFiles(IsofsFd *fd, u16 filesCount) {
     if (fd->files == NULL) {
         return SCE_ERROR_ERRNO_NO_MEMORY;
     }
-    for (u16 i = 0; i < filesCount; i++) {
+    for (s32 i = 0; i < filesCount; i++) {
         IsofsFile *file = &fd->files[i];
         file->openFlags = 0;
         file->flags = 0;
@@ -768,7 +768,7 @@ s32 isofsInitFdFiles(IsofsFd *fd, u16 filesCount) {
     return SCE_ERROR_OK;
 }
 
-// 000007fc
+/* Subroutine isofsOpen - Address 0x000007FC */
 IsofsFile *isofsOpen(IsofsUnit *unit, SceIoIob *iob, IsoDirectory *isoDir, s32 *outRet) {
     if (unit == NULL || iob == NULL) {
         *outRet = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -792,7 +792,7 @@ IsofsFile *isofsOpen(IsofsUnit *unit, SceIoIob *iob, IsoDirectory *isoDir, s32 *
     return file;
 }
 
-// 00000924
+/* Subroutine isofsOpenRaw - Address 0x00000924 */
 IsofsFile *isofsOpenRaw(IsofsUnit *unit, SceIoIob *iob, u32 lbn, u32 size, s32 *outRet) {
     if (unit == NULL || iob == NULL) {
         *outRet = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -816,7 +816,7 @@ IsofsFile *isofsOpenRaw(IsofsUnit *unit, SceIoIob *iob, u32 lbn, u32 size, s32 *
     return file;
 }
 
-// 00000a58
+/* Subroutine isofsSetFileFromDir - Address 0x00000A58 */
 IsofsFile *isofsSetFileFromDir(IsofsFile *file, IsoDirectory *isoDir, SceIoIob *iob, s32 *outRet) {
     if (iob == NULL || file == NULL || isoDir == NULL) {
         *outRet = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -848,7 +848,7 @@ IsofsFile *isofsSetFileFromDir(IsofsFile *file, IsoDirectory *isoDir, SceIoIob *
     return file;
 }
 
-// 00000b74
+/* Subroutine isofsSetFileFromRaw - Address 0x00000B74 */
 IsofsFile *isofsSetFileFromRaw(IsofsFile *file, SceIoIob *iob, u32 lbn, u32 size, s32 *outRet) {
     if (iob == NULL || file == NULL) {
         *outRet = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -879,7 +879,7 @@ IsofsFile *isofsSetFileFromRaw(IsofsFile *file, SceIoIob *iob, u32 lbn, u32 size
     return file;
 }
 
-// 00000c20
+/* Subroutine isofsClearFile - Address 0x00000C20 */
 s32 isofsClearFile(IsofsFile *file) {
     if (file == NULL || file->iob == NULL || file->usedFlag <= 0) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -910,7 +910,7 @@ s32 isofsClearFile(IsofsFile *file) {
     return SCE_ERROR_OK;
 }
 
-// 00000cc0
+/* Subroutine isofsFreeFiles - Address 0x00000CC0 */
 s32 isofsFreeFiles(IsofsFile *files) {
     // bug, files accessed before null check
     // gcc will optimize away the `files == NULL` check
@@ -953,17 +953,17 @@ static inline IsofsFile *_isofsFindUnusedFile(IsofsUnit *unit, u32 lbn, s32 *out
     return NULL;
 }
 
-// 00000d04
+/* Subroutine isofsFindUnusedFile - Address 0x00000D04 */
 IsofsFile *isofsFindUnusedFile(IsofsUnit *unit, IsoDirectory *isoDir, s32 *outRet) {
-    return _isofsFindUnusedFile(unit, isoDir->lbn, outRet);
+    return _isofsFindUnusedFile(unit, (unit != NULL) ? isoDir->lbn : 0, outRet);
 }
 
-// 00000e14
+/* Subroutine isofsFindUnusedFileRaw - Address 0x00000E14 */
 IsofsFile *isofsFindUnusedFileRaw(IsofsUnit *unit, u32 lbn, s32 *outRet) {
     return _isofsFindUnusedFile(unit, lbn, outRet);
 }
 
-// 00000ef4
+/* Subroutine isofsFindIsoDirectory - Address 0x00000EF4 */
 IsoDirectory *isofsFindIsoDirectory(char *path, IsoDirectory *isoDirs, s32 flag, s32 *outRet) {
     if (path == NULL || isoDirs == NULL || flag < 1 || outRet == NULL) {
         *outRet = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1017,7 +1017,7 @@ IsoDirectory *isofsFindIsoDirectory(char *path, IsoDirectory *isoDirs, s32 flag,
     return dir;
 }
 
-// 00001094
+/* Subroutine isofsFindPath - Address 0x00001094 */
 IsofsPath *isofsFindPath(IsofsUnit *unit, char *pathSplit, u32 dirLevel, int pathLen, u32 flag, s32 *outRet) {
     if (outRet == NULL) {
         return NULL;
@@ -1076,12 +1076,12 @@ IsofsPath *isofsFindPath(IsofsUnit *unit, char *pathSplit, u32 dirLevel, int pat
     return NULL;
 }
 
-// 000012e4
+/* Subroutine isofsCreatePaths - Address 0x000012E4 */
 s32 isofsCreatePaths(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     }
-    s32 outRet;
+    s32 outRet = 0;
     IsoPath *pathTable = isofsReadPathTable(unit, &outRet);
     unit->pathTable = pathTable;
     if (pathTable == NULL) {
@@ -1101,7 +1101,7 @@ s32 isofsCreatePaths(IsofsUnit *unit) {
     return outRet;
 }
 
-// 00001388
+/* Subroutine isofsReadPathTable - Address 0x00001388 */
 IsoPath *isofsReadPathTable(IsofsUnit *unit, s32 *outRet) {
     if (outRet == NULL) {
         return NULL;
@@ -1133,7 +1133,7 @@ IsoPath *isofsReadPathTable(IsofsUnit *unit, s32 *outRet) {
     return NULL;
 }
 
-// 00001474
+/* Subroutine isofsCountPathTableEntries - Address 0x00001474 */
 s32 isofsCountPathTableEntries(IsoPath *pathTable, s32 pathTableSize, s32 *outRet) {
     if (pathTable == NULL || pathTableSize < 9) {
         *outRet = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1153,7 +1153,7 @@ s32 isofsCountPathTableEntries(IsoPath *pathTable, s32 pathTableSize, s32 *outRe
     return count;
 }
 
-// 000014e0
+/* Subroutine isofsParsePathTableEntries - Address 0x000014E0 */
 IsofsPath *isofsParsePathTableEntries(IsofsUnit *unit, IsoPath *pathTable, s32 pathTableSize, s32 pathTableEntryCount,
                                       s32 *outRet) {
     if (outRet == NULL) {
@@ -1178,7 +1178,6 @@ IsofsPath *isofsParsePathTableEntries(IsofsUnit *unit, IsoPath *pathTable, s32 p
     u32 dirLevelNext;
     s32 currentPathIndex = 0;
     u32 isoPathLen;
-    const u8 nullByte = 0;
     do {
         IsoPath *isoPath = (IsoPath *) ((u8 *) pathTable + isoOffset);
         u32 nameLen = isoPath->nameLen;
@@ -1213,7 +1212,7 @@ IsofsPath *isofsParsePathTableEntries(IsofsUnit *unit, IsoPath *pathTable, s32 p
         }
 
         if (currentPath->parentNum == prevParentNum) {
-            if (memcmp(currentPath->name, &nullByte, currentPath->nameLen) == 0) {
+            if (memcmp(currentPath->name, "", currentPath->nameLen) == 0) {
                 dirLevelNext = dirLevel + 1;
                 currentPath->dirLevel = dirLevel;
                 currentPath->dirNum = dirNum;
@@ -1223,7 +1222,7 @@ IsofsPath *isofsParsePathTableEntries(IsofsUnit *unit, IsoPath *pathTable, s32 p
         } else {
         hasName:
             if (currentPath->parentNum != prevParentNum || memcmp(
-                    currentPath->name, &nullByte, currentPath->nameLen) == 0) {
+                    currentPath->name, "", currentPath->nameLen) == 0) {
                 dirLevelNext = dirLevel;
                 if (prevParentNum == 0) {
                     goto next;
@@ -1250,7 +1249,7 @@ IsofsPath *isofsParsePathTableEntries(IsofsUnit *unit, IsoPath *pathTable, s32 p
     } while (1);
 }
 
-// 0000177c
+/* Subroutine isofsFreePaths - Address 0x0000177C */
 s32 isofsFreePaths(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1266,16 +1265,13 @@ s32 isofsFreePaths(IsofsUnit *unit) {
     return SCE_ERROR_OK;
 }
 
-// 000017e4
+/* Subroutine isofsCheckPath - Address 0x000017E4 */
 s32 isofsCheckPath(char *name, u32 flag) {
     if (name == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     }
-    s32 ret = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
-    if (flag >= 4) {
-        ret = SCE_ERROR_ERRNO_FILE_NOT_FOUND;
-    }
-    if (flag < 4) {
+    s32 ret = SCE_ERROR_ERRNO_FILE_NOT_FOUND;
+    if (flag >= 1 && flag <= 3) {
         s32 i = 0;
         char c;
         u32 ctype;
@@ -1287,13 +1283,12 @@ s32 isofsCheckPath(char *name, u32 flag) {
             }
             i++;
             ctype = look_ctype_table(c);
-        } while ((ctype & 7) != 0 || c == '_' || c == ';' || c == '/' || (
-                     ret = SCE_ERROR_ERRNO_FILE_NOT_FOUND, c == '.'));
+        } while ((ctype & 7) != 0 || c == '_' || c == ';' || c == '/' || c == '.');
     }
     return ret;
 }
 
-// 00001934
+/* Subroutine isofsIsSceLbnPath - Address 0x00001934 */
 s32 isofsIsSceLbnPath(char *path) {
     if (path == NULL) {
         return 0;
@@ -1308,7 +1303,7 @@ s32 isofsIsSceLbnPath(char *path) {
     return 3;
 }
 
-// 000019a0
+/* Subroutine isofsReadIsoDir - Address 0x000019A0 */
 IsoDirectory *isofsReadIsoDir(IsofsUnit *unit, char *path, char *file, u32 flag, s32 *outRet) {
     *outRet = SCE_ERROR_OK;
     if (unit == NULL || path == NULL || file == NULL) {
@@ -1396,7 +1391,7 @@ IsoDirectory *isofsReadIsoDir(IsofsUnit *unit, char *path, char *file, u32 flag,
         if (noMoreDirSectors == 0 || (s32) (dirSize - dirOffset) >= 0x1000) {
             findFlag = 2;
         } else {
-            memset(g_isofsCurrentDir + 0x200, 0, 0x800);
+            memset(g_isofsCurrentDir + 0x800, 0, 0x800);
             findFlag = 1;
         }
         foundDir = isofsFindIsoDirectory(path, (IsoDirectory *) g_isofsCurrentDir, findFlag, outRet);
@@ -1439,7 +1434,7 @@ IsoDirectory *isofsReadIsoDir(IsofsUnit *unit, char *path, char *file, u32 flag,
     return foundDir;
 }
 
-// 00001dbc
+/* Subroutine isofsParseSceLbnPath - Address 0x00001DBC */
 s32 isofsParseSceLbnPath(char *path, s32 *outLbn, s32 *outSize) {
     if (path == NULL || outLbn == NULL || outSize == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1459,7 +1454,7 @@ s32 isofsParseSceLbnPath(char *path, s32 *outLbn, s32 *outSize) {
     return SCE_ERROR_OK;
 }
 
-// 00002274
+/* Subroutine isofsReadDir - Address 0x00002274 */
 int isofsReadDir(IsofsUnit *unit, u32 lbn, void *outdata) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1472,7 +1467,7 @@ int isofsReadDir(IsofsUnit *unit, u32 lbn, void *outdata) {
     return ret;
 }
 
-// 00001e9c
+/* Subroutine isofsSetDirentFromIsoDirectory - Address 0x00001E9C */
 IsoDirectory *isofsSetDirentFromIsoDirectory(IsofsDir *dir, SceIoDirent *dirent, s32 *outRet) {
     if (dir == NULL) {
         *outRet = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1550,7 +1545,7 @@ IsoDirectory *isofsSetDirentFromIsoDirectory(IsofsDir *dir, SceIoDirent *dirent,
             *outRet = ret;
             if (ret == 0) {
                 if (dateTimeOffset - 0xd1 < 0x2f) {
-                    u64 numMs = (s64) (s32) (0x100 - dateTimeOffset) * 900000000;
+                    u64 numMs = -((s64) (s32) (0x100 - dateTimeOffset) * 900000000);
                     sceRtcTickAddTicks(&tick, &tick, numMs);
                 } else if (dateTimeOffset - 1 < 0x34) {
                     u64 numMs = (s64) (s32) dateTimeOffset * 900000000;
@@ -1594,7 +1589,7 @@ IsoDirectory *isofsSetDirentFromIsoDirectory(IsofsDir *dir, SceIoDirent *dirent,
     return (IsoDirectory *) (&isoDir->recLen + recLen);
 }
 
-// 000022c0
+/* Subroutine isofsFreeUnitPaths - Address 0x000022C0 */
 s32 isofsFreeUnitPaths(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1602,18 +1597,18 @@ s32 isofsFreeUnitPaths(IsofsUnit *unit) {
     return isofsFreePaths(unit);
 }
 
-// 000022f0
+/* Subroutine isofsClearCurrentDirLbn - Address 0x000022F0 */
 void __attribute__ ((noinline)) isofsClearCurrentDirLbn() {
     g_isofsCurrentDirLbn = 0;
 }
 
-// 000022fc
+/* Subroutine isofsSplitPath - Address 0x000022FC */
 char *isofsSplitPath(char *path, u32 *outLen, u32 flag, s32 *outRet) {
     if (path == NULL || outLen == NULL || outRet == NULL) {
         return NULL;
     }
     char *slash;
-    if (flag - 2 < 4) {
+    if (flag == 2 || flag == 3) {
         char *lastSlash = strrchr(path, '/');
         if (lastSlash == NULL || strchr(path + 1, '/') == NULL || (slash = strchr(path, '/'), slash == NULL)) {
             *outRet = SCE_ERROR_OK;
@@ -1648,7 +1643,7 @@ char *isofsSplitPath(char *path, u32 *outLen, u32 flag, s32 *outRet) {
     return path;
 }
 
-// 0000241c
+/* Subroutine isofsUpdatePathsLbnSize - Address 0x0000241C */
 s32 isofsUpdatePathsLbnSize(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1664,7 +1659,7 @@ s32 isofsUpdatePathsLbnSize(IsofsUnit *unit) {
     return SCE_ERROR_OK;
 }
 
-// 00002474
+/* Subroutine isofsDrvInit - Address 0x00002474 */
 int isofsDrvInit(SceIoDeviceEntry *entry) {
     if (entry == NULL) {
         sceKernelSignalSema(g_isofsMgr.semaId, 1);
@@ -1723,7 +1718,7 @@ int isofsDrvInit(SceIoDeviceEntry *entry) {
     return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
 }
 
-// 00002680
+/* Subroutine isofsDrvMount - Address 0x00002680 */
 int isofsDrvMount(SceIoIob *iob, const char *fs, const char *blockDev, int mode, void *outdata, int outlen) {
     if (pspGetK1() <= -1) {
         return SCE_ERROR_PRIV_REQUIRED;
@@ -1782,7 +1777,7 @@ exit:
     return sceUmd_040A7090(ret);
 }
 
-// 000028a4
+/* Subroutine isofsClearUnit - Address 0x000028A4 */
 s32 isofsClearUnit(s32 unitNum) {
     if (unitNum < 0) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1821,7 +1816,7 @@ s32 isofsClearUnit(s32 unitNum) {
     return SCE_ERROR_ERRNO_DEVICE_BUSY;
 }
 
-// 000029c8
+/* Subroutine isofsDrvDopen - Address 0x000029C8 */
 int isofsDrvDopen(SceIoIob *iob, char *path) {
     if (iob == NULL || path == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -1865,18 +1860,18 @@ int isofsDrvDopen(SceIoIob *iob, char *path) {
             }
             sceKernelCpuResumeIntr(intr);
             if (strcmp(path, "/") != 0) {
-                char pathStack[257];
+                char pathStack[256];
                 memset(pathStack, 0, 0x100);
                 if (pathLen < 0x100) {
                     s32 dirLevel = 1;
                     if (strcmp(path + (pathLen - 1), "/") == 0) {
                         memcpy(pathStack, path, pathLen - 1);
-                        pathStack[pathLen] = 0;
+                        pathStack[pathLen - 1] = 0;
                     } else {
                         memcpy(pathStack, path, pathLen);
-                        pathStack[pathLen + 1] = 0;
+                        pathStack[pathLen] = 0;
                     }
-                    char *pathSeg = pathStack + 1;
+                    char *pathSeg = pathStack;
                     do {
                         char *pathSep = strchr(pathSeg, '/');
                         if (pathSep == NULL) {
@@ -1885,7 +1880,7 @@ int isofsDrvDopen(SceIoIob *iob, char *path) {
                         dirLevel = dirLevel + 1;
                         pathSeg = pathSep + 1;
                     } while (1);
-                    IsofsPath *paths = isofsFindPath(unit, pathStack, dirLevel, strlen(pathStack + 1), 1, &ret);
+                    IsofsPath *paths = isofsFindPath(unit, pathStack, dirLevel, strlen(pathStack), 1, &ret);
                     if (paths != NULL) {
                         dir->paths = paths;
                         dir->lbnSize = paths->lbnSize;
@@ -1928,7 +1923,7 @@ int isofsDrvDopen(SceIoIob *iob, char *path) {
     return sceUmd_040A7090(ret);
 }
 
-// 	00002d4c
+/* Subroutine isofsDrvDread - Address 0x00002D4C */
 int isofsDrvDread(SceIoIob *iob, SceIoDirent *dirent) {
     if (iob == NULL || iob->i_private == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2069,7 +2064,7 @@ exit:
     return sceUmd_040A7090(ret);
 }
 
-// 00003084
+/* Subroutine isofsDrvClose - Address 0x00003084 */
 int isofsDrvClose(SceIoIob *iob) {
     if (iob == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2091,7 +2086,7 @@ int isofsDrvClose(SceIoIob *iob) {
     return ret;
 }
 
-// 00003134
+/* Subroutine isofsDrvDclose - Address 0x00003134 */
 int isofsDrvDclose(SceIoIob *iob) {
     if (iob == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2112,7 +2107,7 @@ int isofsDrvDclose(SceIoIob *iob) {
     return ret;
 }
 
-// 000031f4
+/* Subroutine isofsDrvUmount - Address 0x000031F4 */
 int isofsDrvUmount(SceIoIob *iob, __attribute__((unused)) char *blockDev) {
     if (iob == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2141,7 +2136,7 @@ exit:
     return ret;
 }
 
-// 000032d8
+/* Subroutine isofsDrvExit - Address 0x000032D8 */
 int isofsDrvExit(SceIoDeviceEntry *entry) {
     if (entry == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2160,7 +2155,7 @@ int isofsDrvExit(SceIoDeviceEntry *entry) {
     return SCE_ERROR_OK;
 }
 
-// 00003348
+/* Subroutine isofsDrvGetstat - Address 0x00003348 */
 int isofsDrvGetstat(SceIoIob *iob, char *name, SceIoStat *stat) {
     if (iob == NULL || name == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2227,7 +2222,7 @@ int isofsDrvGetstat(SceIoIob *iob, char *name, SceIoStat *stat) {
         u64 tick = 0;
         if (dateTimeOffset != 0 && (ret = sceRtcGetTick((pspTime *) &stat->st_ctime, &tick), ret == 0)) {
             if (dateTimeOffset - 0xd1 < 0x2f) {
-                u64 numMs = (s64) (s32) (0x100 - dateTimeOffset) * 900000000;
+                u64 numMs = -((s64) (s32) (0x100 - dateTimeOffset) * 900000000);
                 sceRtcTickAddTicks(&tick, &tick, numMs);
             } else if (dateTimeOffset - 1 < 0x34) {
                 u64 numMs = (s64) (s32) dateTimeOffset * 900000000;
@@ -2269,7 +2264,7 @@ int isofsDrvGetstat(SceIoIob *iob, char *name, SceIoStat *stat) {
     return sceUmd_040A7090(ret);
 }
 
-// 000036e0
+/* Subroutine isofsCheckUnitMounted - Address 0x000036E0 */
 s32 isofsCheckUnitMounted(IsofsUnit *unit, s32 unitNum) {
     if (unit->primaryVolumeDescriptor != NULL || unit->unitNum == unitNum || unit->unk44 != 0
         || (unit->mountFlags & 0x10) != 0) {
@@ -2278,7 +2273,7 @@ s32 isofsCheckUnitMounted(IsofsUnit *unit, s32 unitNum) {
     return SCE_ERROR_OK;
 }
 
-// 00003720
+/* Subroutine isofsCheckMode - Address 0x00003720 */
 s32 __attribute__ ((noinline)) isofsCheckMode(SceMode mode) {
     if ((mode & 0xf02U) != 0) {
         return SCE_ERROR_ERRNO_INVALID_FLAG;
@@ -2286,7 +2281,7 @@ s32 __attribute__ ((noinline)) isofsCheckMode(SceMode mode) {
     return SCE_ERROR_OK;
 }
 
-// 00003734
+/* Subroutine isofsDrvOpen - Address 0x00003734 */
 int isofsDrvOpen(SceIoIob *iob, char *path, int flags, __attribute__((unused)) SceMode mode) {
     if (iob == NULL || path == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2345,7 +2340,7 @@ int isofsDrvOpen(SceIoIob *iob, char *path, int flags, __attribute__((unused)) S
             }
         } else if (openMode == 3) {
             s32 lbn = 0;
-            s32 size = 0;
+            u32 size = 0;
             pathLen = strlen(path);
             if (pathLen > 0xff) {
                 ret = SCE_ERROR_ERRNO_NAME_TOO_LONG;
@@ -2353,7 +2348,7 @@ int isofsDrvOpen(SceIoIob *iob, char *path, int flags, __attribute__((unused)) S
                 sceKernelSignalSema(unit->semaId, 1);
                 return sceUmd_040A7090(ret);
             }
-            ret = isofsParseSceLbnPath(path, &lbn, &size);
+            ret = isofsParseSceLbnPath(path, &lbn, (s32 *) &size);
             if (ret == 0) {
                 u32 currentLbn = unit->currentLbn;
                 if (currentLbn < (u32) lbn) {
@@ -2394,7 +2389,7 @@ int isofsDrvOpen(SceIoIob *iob, char *path, int flags, __attribute__((unused)) S
     return sceUmd_040A7090(ret);
 }
 
-// 00003a1c
+/* Subroutine isofsDrvRead - Address 0x00003A1C */
 s32 isofsDrvRead(SceIoIob *iob, void *outdata, SceSize size) {
     if (iob == NULL || outdata == 0) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2447,7 +2442,7 @@ exit:
     return sceUmd_040A7090(ret);
 }
 
-// 00003bd4
+/* Subroutine isofsDrvLseek - Address 0x00003BD4 */
 SceOff isofsDrvLseek(SceIoIob *iob, SceOff ofs, int whence) {
     if (iob == NULL) {
         return (s32) SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2477,7 +2472,7 @@ SceOff isofsDrvLseek(SceIoIob *iob, SceOff ofs, int whence) {
     return seekRet;
 }
 
-// 00003d0c
+/* Subroutine isofsDrvIoctl - Address 0x00003D0C */
 int isofsDrvIoctl(SceIoIob *iob, int cmd, void *indata, SceSize inlen, void *outdata, SceSize outlen) {
     if (iob == NULL || 0 >= cmd) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2507,9 +2502,9 @@ exit:
     return sceUmd_040A7090(ret);
 }
 
-// 00003e4c
+/* Subroutine isofsDrvDevctl - Address 0x00003E4C */
 int isofsDrvDevctl(SceIoIob *iob, char *dev, int cmd, void *indata, SceSize inlen, void *outdata, SceSize outlen) {
-    if (iob == NULL || dev == NULL || cmd <= 1) {
+    if (iob == NULL || dev == NULL || cmd < 1) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     }
     IsofsUnit *unit = isofsGetUnit(iob->i_unit);
@@ -2525,14 +2520,14 @@ int isofsDrvDevctl(SceIoIob *iob, char *dev, int cmd, void *indata, SceSize inle
         return ret;
     }
     ret = 0;
-    if (cmd > 0x208811) {
+    if (cmd != 0x208810 && cmd != 0x208811) {
         ret = sceIoDevctl(dev, cmd, indata, inlen, outdata, outlen);
     }
     sceKernelSignalSema(unit->semaId, 1);
     return sceUmd_040A7090(ret);
 }
 
-// 00003f8c
+/* Subroutine isofsUmdMountedCb - Address 0x00003F8C */
 s32 isofsUmdMountedCb(int id, IsofsUnit *unit, int unk) {
     s32 ret = SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     if (id == 0x20 && (ret = SCE_ERROR_ERRNO_INVALID_ARGUMENT, unit != NULL) &&
@@ -2629,7 +2624,7 @@ tryInitPaths:
     return ret;
 }
 
-// 000042c8
+/* Subroutine isofsInit - Address 0x000042C8 */
 s32 isofsInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused))) {
     s32 driveType = sceUmdMan_driver_65E2B3E0();
     if (driveType == 0) {
@@ -2644,7 +2639,7 @@ s32 isofsInit(SceSize argSize __attribute__((unused)), const void *argBlock __at
     return sceIoAddDrv(&g_isofsDrv) < 0;
 }
 
-// 00004330
+/* Subroutine isofsRebootBefore - Address 0x00004330 */
 s32 isofsRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused))) {
     for (s32 i = 0; i < g_isofsMgr.maxUnits; i++) {
         IsofsUnit *unit = isofsGetUnit(i);
@@ -2658,12 +2653,12 @@ s32 isofsRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__
     return SCE_ERROR_OK;
 }
 
-// 000043c8
+/* Subroutine isofsGetMgr - Address 0x000043C8 */
 IsofsMgr * __attribute__ ((noinline)) isofsGetMgr() {
     return &g_isofsMgr;
 }
 
-// 000043d4
+/* Subroutine isofsHandlerReadSectorsArgs - Address 0x000043D4 */
 s32 isofsHandlerReadSectorsArgs(void *args) {
     IsofsReadSectorsArgs *a = args;
     if (a == NULL) {
@@ -2672,12 +2667,12 @@ s32 isofsHandlerReadSectorsArgs(void *args) {
     return isofsHandlerReadSectors(a->unit, a->file, a->outsize, a->outdata, a->outsize, a->flags, 0);
 }
 
-// 00004418
+/* Subroutine isofsDrvChdir - Address 0x00004418 */
 int isofsDrvChdir(__attribute__((unused)) SceIoIob *iob, __attribute__((unused)) char *path) {
     return SCE_ERROR_OK;
 }
 
-// 00004420
+/* Subroutine isofsUnlinkOpenedDir - Address 0x00004420 */
 void isofsUnlinkOpenedDir(IsofsDir *dir) {
     IsofsDir *prev = dir->prevDir;
     IsofsDir *next = dir->nextDir;
@@ -2694,7 +2689,7 @@ void isofsUnlinkOpenedDir(IsofsDir *dir) {
     }
 }
 
-// 00004454
+/* Subroutine isofsReadPvd - Address 0x00004454 */
 s32 isofsReadPvd(char *blockDev, s32 unitNum) {
     if ((unitNum >> 0x1f | (u32) (blockDev == NULL)) != 0) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2707,7 +2702,7 @@ s32 isofsReadPvd(char *blockDev, s32 unitNum) {
     return isofsHandlerReadPvd(unit, NULL, 0);
 }
 
-// 000044bc
+/* Subroutine isofsUnitSetLbns - Address 0x000044BC */
 s32 isofsUnitSetLbns(char *blockDev, s32 unitNum) {
     if (((u32) (blockDev == NULL) | unitNum >> 0x1f) != 0) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2727,7 +2722,7 @@ s32 isofsUnitSetLbns(char *blockDev, s32 unitNum) {
     return ret;
 }
 
-// 00004574
+/* Subroutine isofsIoctl - Address 0x00004574 */
 s32 isofsIoctl(SceIoIob *iob, s32 cmd, void *indata, SceSize inlen, void *outdata, SceSize outlen) {
     if (iob == NULL || cmd < 1) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2783,7 +2778,7 @@ s32 isofsIoctl(SceIoIob *iob, s32 cmd, void *indata, SceSize inlen, void *outdat
                         return pos;
                     }
                     u32 unk = 0;
-                    if (pos >= 0x800) {
+                    if ((u32) pos >= 0x800) {
                         s64 unk1 = pos + (u64) ((u32) (pos >> 0x3f) >> 0x15);
                         unk = (u32) unk1 >> 0xb | (s32) ((u64) unk1 >> 0x20) * 0x200000;
                     }
@@ -2950,7 +2945,7 @@ s32 isofsIoctl(SceIoIob *iob, s32 cmd, void *indata, SceSize inlen, void *outdat
                         args.outdata = outdata;
                         args.outsize = *(s32 *) indata;
                         if (outlen < (u32) args.outsize) {
-                            return sceKernelExtendKernelStack(0x1800, isofsHandlerReadSectorsArgs, &unit);
+                            return sceKernelExtendKernelStack(0x1800, isofsHandlerReadSectorsArgs, &args);
                         }
                         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
                     }
@@ -2962,7 +2957,7 @@ s32 isofsIoctl(SceIoIob *iob, s32 cmd, void *indata, SceSize inlen, void *outdat
     return SCE_ERROR_ERRNO_NOT_SUPPORTED;
 }
 
-// 00004c8c
+/* Subroutine isofsLseek - Address 0x00004C8C */
 SceOff isofsLseek(IsofsFile *file, SceOff pos, int whence) {
     if (file == NULL) {
         return (s32) SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -2984,7 +2979,7 @@ SceOff isofsLseek(IsofsFile *file, SceOff pos, int whence) {
     return newPos;
 }
 
-// 00004d84
+/* Subroutine isofsRegisterOnUmdMounted - Address 0x00004D84 */
 s32 isofsRegisterOnUmdMounted(IsofsUnit *unit) {
     s32 ret = sceUmdManRegisterInsertEjectUMDCallBack(0x20, isofsUmdMountedCb, unit);
     if (ret > 0) {
@@ -2993,13 +2988,13 @@ s32 isofsRegisterOnUmdMounted(IsofsUnit *unit) {
     return ret;
 }
 
-// 00004db4
+/* Subroutine isofsUmdManUnRegisterInsertEjectUMDCallBack - Address 0x00004DB4 */
 s32 __attribute__ ((noinline)) isofsUmdManUnRegisterInsertEjectUMDCallBack() {
     sceUmdManUnRegisterInsertEjectUMDCallBack(0x20);
     return SCE_ERROR_OK;
 }
 
-// 00004dd4
+/* Subroutine isofsSetBlockDevHandler - Address 0x00004DD4 */
 s32 isofsSetBlockDevHandler(IsofsUnit *unit) {
     if (unit == NULL || unit == (IsofsUnit *) 0xffffffe0) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3040,7 +3035,7 @@ s32 isofsSetBlockDevHandler(IsofsUnit *unit) {
     return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
 }
 
-// 00005048
+/* Subroutine isofsUmd_1f100a6_1f100a7 - Address 0x00005048 */
 s32 isofsUmd_1f100a6_1f100a7(IsofsUnit *unit, IsofsFile *file, s32 flag) {
     if (unit == NULL || file == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3053,7 +3048,7 @@ s32 isofsUmd_1f100a6_1f100a7(IsofsUnit *unit, IsofsFile *file, s32 flag) {
     return sceIoDevctl(unit->blockDev, cmd, &indata, sizeof(indata), NULL, 0);
 }
 
-// 00004f04
+/* Subroutine isofsUmdPrepareIntoCache - Address 0x00004F04 */
 s32 isofsUmdPrepareIntoCache(IsofsUnit *unit, IsofsFile *file, s32 cacheSize, s32 getStatusFlag) {
     if (unit == NULL || file == NULL || cacheSize < 1) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3093,7 +3088,7 @@ s32 isofsUmdPrepareIntoCache(IsofsUnit *unit, IsofsFile *file, s32 cacheSize, s3
     return ret;
 }
 
-// 000050c4
+/* Subroutine isofsUmdReadDirSectors - Address 0x000050C4 */
 s32 isofsUmdReadDirSectors(IsofsUnit *unit, s64 lbn, s32 size, void *outdata, s32 outlen, u32 cmd) {
     if (unit == NULL || outdata == NULL || outlen < size) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3139,7 +3134,7 @@ doRead:
     return sceIoDevctl(unit->blockDev, DEVCTL_READ_SECTORS, &params, sizeof(LbnParams), outdata, params.size);
 }
 
-// 000051d8
+/* Subroutine isofsUmdReadSectors - Address 0x000051D8 */
 s32 isofsUmdReadSectors(IsofsUnit *unit, IsofsFile *file, s32 size, void *outdata, s32 outlen, u32 cmd) {
     if (unit == NULL || file == NULL || outdata == NULL || outlen < size) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3201,7 +3196,7 @@ s32 isofsUmdReadSectors(IsofsUnit *unit, IsofsFile *file, s32 size, void *outdat
     return size;
 }
 
-// 000053fc
+/* Subroutine isofsReadParamsZero - Address 0x000053FC */
 s32 isofsReadParamsZero(IsofsUnit *unit, IsofsFile *file, void *outdata, s32 size, LbnParams *params) {
     if (unit == NULL || file == NULL || params == NULL || size == 0) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3361,7 +3356,7 @@ s32 isofsReadParamsZero(IsofsUnit *unit, IsofsFile *file, void *outdata, s32 siz
     return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
 }
 
-// 000057c8
+/* Subroutine isofsReadParamsInitial - Address 0x000057C4 */
 s32 isofsReadParamsInitial(IsofsUnit *unit, IsofsFile *file, __attribute__((unused)) void *outdata, s32 size,
                            LbnParams *params) {
     if (unit == NULL || file == NULL || params == NULL || size == 0) {
@@ -3453,7 +3448,7 @@ s32 isofsReadParamsInitial(IsofsUnit *unit, IsofsFile *file, __attribute__((unus
     return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
 }
 
-// 00005b14
+/* Subroutine isofsReadParams - Address 0x00005B14 */
 s32 isofsReadParams(IsofsUnit *unit, IsofsFile *file, void *outdata, s32 size, LbnParams *params) {
     if (unit == NULL || file == NULL || params == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3639,7 +3634,7 @@ s32 isofsReadParams(IsofsUnit *unit, IsofsFile *file, void *outdata, s32 size, L
     return SCE_ERROR_OK;
 }
 
-// 00005fcc
+/* Subroutine isofsUmd_1e180d3 - Address 0x00005FCC */
 s32 isofsUmd_1e180d3(IsofsUnit *unit, s32 unk, void *indata, SceSize inlen, __attribute__((unused)) s32 unk0,
                      __attribute__((unused)) s32 unk1) {
     if (unit == NULL || indata == NULL) {
@@ -3654,7 +3649,7 @@ s32 isofsUmd_1e180d3(IsofsUnit *unit, s32 unk, void *indata, SceSize inlen, __at
     return sceIoDevctl(unit->blockDev, DEVCTL_UNKNOWN_1E180D3, indata, 0x18, NULL, 0);
 }
 
-// 00006040
+/* Subroutine isofsClearBlockDevHandler - Address 0x00006040 */
 s32 isofsClearBlockDevHandler(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3663,7 +3658,7 @@ s32 isofsClearBlockDevHandler(IsofsUnit *unit) {
     return SCE_ERROR_OK;
 }
 
-// 00006060
+/* Subroutine isofsHandlerReadDirSectors - Address 0x00006060 */
 s32 isofsHandlerReadDirSectors(IsofsUnit *unit, s64 lbn, s32 size, void *outdata, s32 outlen, s32 cmd,
                                __attribute__((unused)) u32 unkUnused) {
     if (unit == NULL || outdata == NULL) {
@@ -3672,7 +3667,7 @@ s32 isofsHandlerReadDirSectors(IsofsUnit *unit, s64 lbn, s32 size, void *outdata
     return g_isofsHandlers[unit->handlerIdx].funcs->readDirSectors(unit, lbn, size, outdata, outlen, cmd);
 }
 
-// 000060c0
+/* Subroutine isofsHandlerReadSectors - Address 0x000060C0 */
 s32 isofsHandlerReadSectors(IsofsUnit *unit, IsofsFile *file, s32 size, void *outdata, s32 outlen, u32 unkFlags,
                             __attribute__((unused)) s32 unkUnused) {
     if (unit == NULL || file == NULL || outdata == NULL) {
@@ -3681,7 +3676,7 @@ s32 isofsHandlerReadSectors(IsofsUnit *unit, IsofsFile *file, s32 size, void *ou
     return g_isofsHandlers[unit->handlerIdx].funcs->readSectors(unit, file, size, outdata, outlen, unkFlags);
 }
 
-// 00006124
+/* Subroutine isofsHandlerGetCurrentLbn - Address 0x00006124 */
 s32 isofsHandlerGetCurrentLbn(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3689,7 +3684,7 @@ s32 isofsHandlerGetCurrentLbn(IsofsUnit *unit) {
     return g_isofsHandlers[unit->handlerIdx].funcs->getCurrentLbn(unit);
 }
 
-// 00006170
+/* Subroutine isofsHandlerGetSectorSize - Address 0x00006170 */
 s32 isofsHandlerGetSectorSize(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3697,7 +3692,7 @@ s32 isofsHandlerGetSectorSize(IsofsUnit *unit) {
     return g_isofsHandlers[unit->handlerIdx].funcs->getSectorSize(unit);
 }
 
-// 000061bc
+/* Subroutine isofsHandlerGetTotalNumberOfSectors - Address 0x000061BC */
 s32 isofsHandlerGetTotalNumberOfSectors(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3705,15 +3700,15 @@ s32 isofsHandlerGetTotalNumberOfSectors(IsofsUnit *unit) {
     return g_isofsHandlers[unit->handlerIdx].funcs->getTotalNumberOfSectors(unit);
 }
 
-// 00006208
-s64 isofsHandlerSeek(IsofsUnit *unit, s64 lbn) {
+/* Subroutine isofsHandlerSeek - Address 0x00006208 */
+s32 isofsHandlerSeek(IsofsUnit *unit, s64 lbn) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     }
     return g_isofsHandlers[unit->handlerIdx].funcs->seek(unit, lbn);
 }
 
-// 00006254
+/* Subroutine isofsHandler_unk1c - Address 0x00006254 */
 s32 isofsHandler_unk1c(IsofsUnit *unit, s32 unk0, void *indata, SceSize inlen, s32 unk1, s32 unk2) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3721,7 +3716,7 @@ s32 isofsHandler_unk1c(IsofsUnit *unit, s32 unk0, void *indata, SceSize inlen, s
     return g_isofsHandlers[unit->handlerIdx].funcs->unk1C(unit, unk0, indata, inlen, unk1, unk2);
 }
 
-// 000062a0
+/* Subroutine isofsHandlerReadPvd - Address 0x000062A0 */
 s32 isofsHandlerReadPvd(IsofsUnit *unit, void *indata, SceSize inlen) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3729,7 +3724,7 @@ s32 isofsHandlerReadPvd(IsofsUnit *unit, void *indata, SceSize inlen) {
     return g_isofsHandlers[unit->handlerIdx].funcs->readPvd(unit, indata, inlen);
 }
 
-// 000062ec
+/* Subroutine isofsHandlerPrepareIntoCache - Address 0x000062EC */
 s32 isofsHandlerPrepareIntoCache(IsofsUnit *unit, IsofsFile *file, s32 cacheSize, s32 getStatusFlag) {
     if (unit == NULL || file == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3737,7 +3732,7 @@ s32 isofsHandlerPrepareIntoCache(IsofsUnit *unit, IsofsFile *file, s32 cacheSize
     return g_isofsHandlers[unit->handlerIdx].funcs->prepareIntoCache(unit, file, cacheSize, getStatusFlag);
 }
 
-// 00006344
+/* Subroutine isofsHandler_unk30 - Address 0x00006344 */
 s32 isofsHandler_unk30(IsofsUnit *unit, IsofsFile *file, s32 flag, __attribute__((unused)) void *outdata) {
     if (unit == NULL || file == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3745,7 +3740,7 @@ s32 isofsHandler_unk30(IsofsUnit *unit, IsofsFile *file, s32 flag, __attribute__
     return g_isofsHandlers[unit->handlerIdx].funcs->unk30(unit, file, flag);
 }
 
-// 0000639c
+/* Subroutine isofsHandler_unk34 - Address 0x0000639C */
 s32 isofsHandler_unk34(IsofsUnit *unit, IsofsFile *file) {
     if (unit == NULL || file == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3753,7 +3748,7 @@ s32 isofsHandler_unk34(IsofsUnit *unit, IsofsFile *file) {
     return g_isofsHandlers[unit->handlerIdx].funcs->unk34(unit, file);
 }
 
-// 000063f4
+/* Subroutine isofsHandler_unk38 - Address 0x000063F4 */
 s32 isofsHandler_unk38(IsofsUnit *unit, IsofsFile *file) {
     if (unit == NULL || file == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3761,7 +3756,7 @@ s32 isofsHandler_unk38(IsofsUnit *unit, IsofsFile *file) {
     return g_isofsHandlers[unit->handlerIdx].funcs->unk38(unit, file);
 }
 
-// 0000644c
+/* Subroutine isofsUmdGetSectorSize - Address 0x0000644C */
 s32 isofsUmdGetSectorSize(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3770,7 +3765,7 @@ s32 isofsUmdGetSectorSize(IsofsUnit *unit) {
                        sizeof(unit->sectorSize));
 }
 
-// 0000649c
+/* Subroutine isofsUmdGetTotalNumberOfSectors - Address 0x0000649C */
 s32 isofsUmdGetTotalNumberOfSectors(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3779,7 +3774,7 @@ s32 isofsUmdGetTotalNumberOfSectors(IsofsUnit *unit) {
                        sizeof(unit->totalSectors));
 }
 
-// 000064ec
+/* Subroutine isofsUmdGetCurrentLbn - Address 0x000064EC */
 s32 isofsUmdGetCurrentLbn(IsofsUnit *unit) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3788,12 +3783,12 @@ s32 isofsUmdGetCurrentLbn(IsofsUnit *unit) {
                        sizeof(unit->currentLbn));
 }
 
-// 0000653c
+/* Subroutine isofsUmd_unkNotSupported - Address 0x0000653C */
 s32 isofsUmd_unkNotSupported() {
     return SCE_ERROR_ERRNO_NOT_SUPPORTED;
 }
 
-// 00006548
+/* Subroutine isofsUmdReadPvd - Address 0x00006548 */
 s32 isofsUmdReadPvd(IsofsUnit *unit, void *indata, SceSize inlen) {
     u8 *outdata;
     sceIoDevctl(unit->blockDev, DEVCTL_GET_PVD, indata, inlen, &outdata, sizeof(outdata));
@@ -3806,7 +3801,7 @@ s32 isofsUmdReadPvd(IsofsUnit *unit, void *indata, SceSize inlen) {
     return SCE_ERROR_OK;
 }
 
-// 000066c4
+/* Subroutine isofsUmdSeek - Address 0x000066C4 */
 s64 isofsUmdSeek(IsofsUnit *unit, s64 lbn) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3814,7 +3809,7 @@ s64 isofsUmdSeek(IsofsUnit *unit, s64 lbn) {
     return sceIoDevctl(unit->blockDev, DEVCTL_SEEK_DISC_RAW, &lbn, sizeof(lbn), NULL, 0);
 }
 
-// 00006734
+/* Subroutine isofsUmdGetUnitNum - Address 0x00006734 */
 s32 isofsUmdGetUnitNum(IsofsUnit *unit, void *indata, SceSize inlen) {
     if (unit == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
@@ -3822,18 +3817,18 @@ s32 isofsUmdGetUnitNum(IsofsUnit *unit, void *indata, SceSize inlen) {
     return sceIoDevctl(unit->blockDev, DEVCTL_GET_UNIT_NUM, indata, inlen, &unit->unitNum, sizeof(unit->unitNum));
 }
 
-//00006788
+/* Subroutine isofsUmd_1f100a8 - Address 0x00006788 */
 s32 isofsUmd_1f100a8(IsofsUnit *unit, IsofsFile *file) {
-    if (unit == NULL) {
+    if (unit == NULL || file == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     }
     s32 indata = file->unkA;
     return sceIoDevctl(unit->blockDev, DEVCTL_UNKNOWN_1F100A8, &indata, sizeof(indata), NULL, 0);
 }
 
-// 000067ec
+/* Subroutine isofsUmd_1f100a9 - Address 0x000067EC */
 s32 isofsUmd_1f100a9(IsofsUnit *unit, IsofsFile *file) {
-    if (unit == NULL) {
+    if (unit == NULL || file == NULL) {
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
     }
     s32 indata = file->unkA;
