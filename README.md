@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching █████████████████████████░░░░░░░░░░░░░░░  63.8%  3554 / 5571 functions of the measured modules
+Matching █████████████████████████░░░░░░░░░░░░░░░  63.9%  3561 / 5572 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -25,7 +25,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | cert_loader | [`src/kd/cert_loader`](src/kd/cert_loader) | 4636 | ✅ builds | 3 / 6 |
 | chkreg | [`src/kd/chkreg`](src/kd/chkreg) | 3178 | ✅ builds | 10 / 11 |
 | chnnlsv | [`src/kd/chnnlsv`](src/kd/chnnlsv) | 7484 | ✅ builds | 13 / 18 |
-| clockgen | [`src/kd/clockgen`](src/kd/clockgen) | 2836 | ✅ builds | 8 / 16 |
+| clockgen | [`src/kd/clockgen`](src/kd/clockgen) | 2836 | ✅ builds | 15 / 17 |
 | codec | [`src/kd/codec`](src/kd/codec) | 4692 | ✅ builds | 14 / 24 |
 | codepage | [`src/kd/codepage`](src/kd/codepage) | 14590 | ✅ builds | 41 / 83 |
 | ctrl | [`src/kd/ctrl`](src/kd/ctrl) | 11706 | ✅ builds | 23 / 40 |

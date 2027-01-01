@@ -9,7 +9,7 @@ kd/avcodec                        43   70
 kd/cert_loader                     3    6
 kd/chkreg                         10   11
 kd/chnnlsv                        13   18
-kd/clockgen                        8   16
+kd/clockgen                       15   17
 kd/codec                          14   24
 kd/codepage                       41   83
 kd/ctrl                           23   40
