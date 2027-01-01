@@ -16,7 +16,10 @@
 typedef struct {
     s32 id;             /* 0x00 */
     f32 pixelClock;     /* 0x04 */
-    u8 clk[2];          /* 0x08 */
+    union {             /* 0x08 */
+        u8 clk[2];
+        u16 clkPair;    /* both clock bytes, to compare them at once */
+    };
     u8 syncDiff;        /* 0x0A */
     u8 flags;           /* 0x0B */
     u16 x[4];           /* 0x0C: front porch, sync, back porch, resolution */
@@ -46,8 +49,24 @@ typedef struct {
     s32 unk50;              /* 0x50 */
     s32 unk54;              /* 0x54 */
     s32 unk58;              /* 0x58 */
-    s32 hwData[7];          /* 0x5C: registers 0xBE140180-0xBE140198 */
+    vs32 hwData[7];         /* 0x5C: registers 0xBE140180-0xBE140198 */
 } SceLcdc;
+
+/* APB timer 0. */
+typedef struct {
+    vu32 ctrl;          /* 0x00 */
+    vu32 count;         /* 0x04 */
+    vu32 unk8;          /* 0x08 */
+    vu32 unkC;          /* 0x0C */
+    vu32 unk10;         /* 0x10 */
+    vu32 unk14;         /* 0x14 */
+    vu32 unk18;         /* 0x18 */
+    vu32 unk1C;         /* 0x1C */
+    vu32 status;        /* 0x20 */
+    vu32 unk24;         /* 0x24 */
+} SceApbTimerRegs;
+
+#define g_apbTimer0Regs     ((SceApbTimerRegs *)0xBE700000)
 
 s32 sceLcdc_driver_5DF2F52A(void);
 s32 sceLcdc_driver_BAF165CE(s32 dispId, s32 xres, s32 yres, u32 format);
@@ -57,19 +76,19 @@ static s32 lcdcResetApbTimer(void);
 
 /* 0xC2B4: id, pixel clock, clock ctrl, syncDiff, flags, x[], y[] */
 static SceLcdcDispMode g_lcdcDispModes[13] = {
-    { 0, 9000000.0f, { 0, 3 }, 0, 0, { 2, 41, 2, 480 }, { 10, 2, 2, 272 } },
-    { 1, 27000000.0f, { 0, 1 }, 1, 0, { 16, 61, 61, 720 }, { 9, 6, 30, 480 } },
-    { 2, 25175000.0f, { 1, 1 }, 1, 0, { 32, 96, 32, 640 }, { 10, 2, 33, 480 } },
-    { 3, 27000000.0f, { 0, 1 }, 1, 0, { 61, 96, 61, 640 }, { 10, 2, 33, 480 } },
-    { 4, 13500000.0f, { 0, 2 }, 1, 0, { 16, 61, 61, 720 }, { 5, 3, 14, 240 } },
-    { 5, 13500000.0f, { 0, 2 }, 1, 0, { 16, 61, 61, 720 }, { 6, 3, 14, 240 } },
-    { 6, 13500000.0f, { 0, 2 }, 1, 0, { 16, 61, 61, 720 }, { 3, 3, 14, 505 } },
-    { 11, 9000000.0f, { 0, 3 }, 0, 0, { 3, 41, 2, 480 }, { 10, 2, 2, 272 } },
-    { 12, 27000000.0f, { 0, 1 }, 1, 0, { 16, 61, 61, 720 }, { 10, 6, 30, 480 } },
-    { 14, 9000000.0f, { 0, 2 }, 0, 0, { 10, 51, 4, 320 }, { 5, 5, 5, 180 } },
-    { 15, 18000000.0f, { 1, 1 }, 0, 0, { 2, 41, 2, 480 }, { 10, 2, 2, 272 } },
-    { 16, 18000000.0f, { 1, 1 }, 0, 0, { 3, 41, 2, 480 }, { 10, 2, 2, 272 } },
-    { 17, 13500000.0f, { 2, 4 }, 1, 7, { 16, 61, 61, 720 }, { 10, 6, 30, 479 } }
+    { 0, 9000000.0f, { { 0, 3 } }, 0, 0, { 2, 41, 2, 480 }, { 10, 2, 2, 272 } },
+    { 1, 27000000.0f, { { 0, 1 } }, 1, 0, { 16, 61, 61, 720 }, { 9, 6, 30, 480 } },
+    { 2, 25175000.0f, { { 1, 1 } }, 1, 0, { 32, 96, 32, 640 }, { 10, 2, 33, 480 } },
+    { 3, 27000000.0f, { { 0, 1 } }, 1, 0, { 61, 96, 61, 640 }, { 10, 2, 33, 480 } },
+    { 4, 13500000.0f, { { 0, 2 } }, 1, 0, { 16, 61, 61, 720 }, { 5, 3, 14, 240 } },
+    { 5, 13500000.0f, { { 0, 2 } }, 1, 0, { 16, 61, 61, 720 }, { 6, 3, 14, 240 } },
+    { 6, 13500000.0f, { { 0, 2 } }, 1, 0, { 16, 61, 61, 720 }, { 3, 3, 14, 505 } },
+    { 11, 9000000.0f, { { 0, 3 } }, 0, 0, { 3, 41, 2, 480 }, { 10, 2, 2, 272 } },
+    { 12, 27000000.0f, { { 0, 1 } }, 1, 0, { 16, 61, 61, 720 }, { 10, 6, 30, 480 } },
+    { 14, 9000000.0f, { { 0, 2 } }, 0, 0, { 10, 51, 4, 320 }, { 5, 5, 5, 180 } },
+    { 15, 18000000.0f, { { 1, 1 } }, 0, 0, { 2, 41, 2, 480 }, { 10, 2, 2, 272 } },
+    { 16, 18000000.0f, { { 1, 1 } }, 0, 0, { 3, 41, 2, 480 }, { 10, 2, 2, 272 } },
+    { 17, 13500000.0f, { { 2, 4 } }, 1, 7, { 16, 61, 61, 720 }, { 10, 6, 30, 479 } }
 };
 
 /* 0xC420 */
@@ -103,7 +122,7 @@ static inline SceLcdcDispMode *lcdcFindDispMode(s32 dispId)
 }
 
 /* The part of the register setup shared by lcdcHwResume and sceLcdc_driver_E9DBD35F. */
-static inline void lcdcSetRegs(vu32 *hw)
+static __attribute__((always_inline)) inline void lcdcSetRegs(vu32 *hw)
 {
     hw[1] = g_lcdc.mode.syncDiff;
     if (g_lcdc.tachyon > 0x7FFFFF) {
@@ -152,13 +171,11 @@ static s32 lcdcHwInit(void)
     } else if (g_lcdc.tachyon <= 0x7FFFFF) {
         g_lcdc.scale = 3;
         g_lcdc.unk8 = 1;
-        g_lcdcDispModes[3].id = -1;
-        g_lcdcDispModes[8].clk[1] = 1;
-        HW(0xBE140070) = 1;
         g_lcdcDispModes[0].clk[1] = 1;
         g_lcdcDispModes[1].clk[0] = 1;
         g_lcdcDispModes[1].clk[1] = 1;
         g_lcdcDispModes[2].id = -1;
+        g_lcdcDispModes[3].id = -1;
         g_lcdcDispModes[4].clk[0] = 1;
         g_lcdcDispModes[4].clk[1] = 1;
         g_lcdcDispModes[5].clk[0] = 1;
@@ -167,26 +184,28 @@ static s32 lcdcHwInit(void)
         g_lcdcDispModes[6].clk[1] = 1;
         g_lcdcDispModes[7].clk[1] = 1;
         g_lcdcDispModes[8].clk[0] = 1;
+        g_lcdcDispModes[8].clk[1] = 1;
+        HW(0xBE140070) = 1;
     } else {
         if (clkWasSet == 0) {
             HW(0xBE140000) = 0;
             HW(0xBE140200) = 1;
         }
         hw = (vu32 *)0xBE140100;
-        g_lcdcDispModes[8].clk[1] = 2;
-        g_lcdc.unk8 = 1;
-        g_lcdcDispModes[3].id = -1;
-        g_lcdcDispModes[6].clk[1] = 4;
         g_lcdc.scale = 1;
+        g_lcdc.unk8 = 1;
         g_lcdcDispModes[1].clk[0] = 2;
         g_lcdcDispModes[1].clk[1] = 2;
         g_lcdcDispModes[2].id = -1;
+        g_lcdcDispModes[3].id = -1;
         g_lcdcDispModes[4].clk[0] = 2;
         g_lcdcDispModes[4].clk[1] = 4;
         g_lcdcDispModes[5].clk[0] = 2;
         g_lcdcDispModes[5].clk[1] = 4;
         g_lcdcDispModes[6].clk[0] = 2;
+        g_lcdcDispModes[6].clk[1] = 4;
         g_lcdcDispModes[8].clk[0] = 2;
+        g_lcdcDispModes[8].clk[1] = 2;
         HW(0xBE140170) = 1;
     }
     g_lcdc.hw = hw;
@@ -348,32 +367,32 @@ static s32 lcdcResetApbTimer(void)
     sceSysregApbTimerClkDisable(0);
     sceSysregApbTimerClkSelect(0, 4);
     sceSysregApbTimerClkEnable(0);
-    while (HW(0xBE700020) & 4)
+    while (g_apbTimer0Regs->status & 4)
         ;
-    HW(0xBE700000) = 0;
-    while (HW(0xBE700020) & 4)
+    g_apbTimer0Regs->ctrl = 0;
+    while (g_apbTimer0Regs->status & 4)
         ;
-    while (HW(0xBE700020) & 2)
+    while (g_apbTimer0Regs->status & 2)
         ;
-    HW(0xBE700004) = 0;
-    while (HW(0xBE700020) & 8)
+    g_apbTimer0Regs->count = 0;
+    while (g_apbTimer0Regs->status & 8)
         ;
-    HW(0xBE70000C) = 0xFFFFFFFF;
-    while (HW(0xBE700020) & 0x10)
+    g_apbTimer0Regs->unkC = 0xFFFFFFFF;
+    while (g_apbTimer0Regs->status & 0x10)
         ;
-    HW(0xBE700010) = 0;
-    while (HW(0xBE700020) & 0x20)
+    g_apbTimer0Regs->unk10 = 0;
+    while (g_apbTimer0Regs->status & 0x20)
         ;
-    HW(0xBE700014) = 0;
-    while (HW(0xBE700020) & 0x3A)
+    g_apbTimer0Regs->unk14 = 0;
+    while (g_apbTimer0Regs->status & 0x3A)
         ;
-    HW(0xBE700000) = 1;
-    while (HW(0xBE700020) & 4)
+    g_apbTimer0Regs->ctrl = 1;
+    while (g_apbTimer0Regs->status & 4)
         ;
     sceSysregApbTimerClkDisable(0);
     sceSysregApbTimerClkSelect(0, 6);
     sceSysregApbTimerClkEnable(0);
-    HW(0xBE700024) = 1;
+    g_apbTimer0Regs->unk24 = 1;
     return 0;
 }
 /* Subroutine sceLcdc_driver_BAF165CE - Address 0x00007EF8 */
@@ -407,22 +426,20 @@ s32 sceLcdc_driver_E9DBD35F(s32 dispId, s32 xres, s32 yres, u32 format)
 {
     SceLcdcDispMode *mode;
     vu32 *hw;
-    s32 scaledXres;
     s32 intr;
     s32 ret;
 
     ret = sceLcdc_driver_BAF165CE(dispId, xres, yres, format);
     if (ret < 0)
         return ret;
-    scaledXres = xres * g_lcdc.scale;
+    xres *= g_lcdc.scale;
     mode = lcdcFindDispMode(dispId);
     intr = sceKernelCpuSuspendIntr();
-    g_lcdc.scaledXres = scaledXres;
+    g_lcdc.scaledXres = xres;
     g_lcdc.yres = yres;
     g_lcdc.unk1C = format;
     g_lcdc.dispId = dispId;
-    /* Both clock bytes are compared at once. */
-    if (*(u16 *)g_lcdc.mode.clk != *(u16 *)mode->clk) {
+    if (g_lcdc.mode.clkPair != mode->clkPair) {
         sysregLcdcClkDisable();
         if (g_lcdc.tachyon <= 0x7FFFFF) {
             sceSysreg_driver_9746F3B2(mode->clk[0], mode->clk[1]);
@@ -450,16 +467,12 @@ s32 sceLcdc_driver_E9DBD35F(s32 dispId, s32 xres, s32 yres, u32 format)
 
         g_lcdc.unk48 = 0;
         g_lcdc.unk44 = 0;
-        offset = 0;
-        if (g_lcdc.dispId != 0)
-            offset = g_lcdc.unk40 * g_lcdc.scale;
+        offset = (g_lcdc.dispId != 0) ? g_lcdc.unk40 * g_lcdc.scale : 0;
         g_lcdc.mode.x[2] += offset;
         g_lcdc.mode.x[0] -= offset;
         if (g_lcdc.yres < g_lcdc.mode.y[3]) {
-            s32 diff = g_lcdc.mode.y[3] - g_lcdc.yres;
-
+            g_lcdc.mode.y[0] += g_lcdc.mode.y[3] - g_lcdc.yres;
             g_lcdc.mode.y[3] = g_lcdc.yres;
-            g_lcdc.mode.y[0] += diff;
         }
     } else if (g_lcdc.mode.x[3] > 480 && g_lcdc.unk54 != 0) {
         SceLcdcTvParam *tv = &g_lcdcTvTable[g_lcdc.unk54 - 1];
@@ -594,15 +607,15 @@ s32 sceLcdc_driver_525E7EB1(void)
     s32 i;
 
     intr = sceKernelCpuSuspendIntr();
-    ret = -1;
-    for (i = 0; i < 100; i++) {
-        s32 val = hw[12];
-
-        if (val == (s32)hw[12]) {
-            ret = val;
+    i = 0;
+    do {
+        i++;
+        if (i > 100) {
+            ret = -1;
             break;
         }
-    }
+        ret = hw[12];
+    } while ((s32)hw[12] != ret);
     sceKernelCpuResumeIntr(intr);
     return ret;
 }
@@ -616,15 +629,15 @@ s32 sceLcdc_driver_35F45B50(void)
     s32 i;
 
     intr = sceKernelCpuSuspendIntr();
-    ret = -1;
-    for (i = 0; i < 3; i++) {
-        s32 val = hw[13];
-
-        if (val == (s32)hw[13]) {
-            ret = val;
+    i = 0;
+    do {
+        i++;
+        if (i > 3) {
+            ret = -1;
             break;
         }
-    }
+        ret = hw[13];
+    } while ((s32)hw[13] != ret);
     sceKernelCpuResumeIntr(intr);
     return ret;
 }
@@ -679,13 +692,13 @@ s32 sceLcdc_driver_A3DCEF64(u32 mode)
 s32 sceLcdc_driver_94F83F74(s32 arg0 __attribute__((unused)), s32 offset)
 {
     s32 intr;
-    s32 diff;
+    s32 oldOffset;
 
     intr = sceKernelCpuSuspendIntr();
-    diff = offset - g_lcdc.unk40;
+    oldOffset = g_lcdc.unk40;
     g_lcdc.unk40 = offset;
     if (g_lcdc.dispId != 0 && g_lcdc.mode.syncDiff == 0) {
-        s32 shift = diff * g_lcdc.scale;
+        s32 shift = (offset - oldOffset) * g_lcdc.scale;
 
         g_lcdc.mode.x[0] -= shift;
         g_lcdc.mode.x[2] += shift;

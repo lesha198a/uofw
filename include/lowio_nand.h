@@ -54,7 +54,7 @@ s32 sceNandReadAccess(u32 ppn, void *user, void *spare, u32 len, SceNandEccMode_
 s32 sceNandIsBadBlock(u32 ppn);
 s32 sceNandWriteAccess(u32 ppn, void *user, void *spare, u32 len, SceNandEccMode_t mode);
 s32 sceNandSetScramble(u32 scramble);
-s32 sceNandVerifyEcc(u8 *buf, u16 ecc);
+s32 sceNandVerifyEcc(u8 *buf, u32 ecc);
 s32 sceNandEraseAllBlock(void);
 s32 sceNandDetectChipMakersBBM(u32 ppn);
 s32 sceNandDoChcekAllBlock(void);
@@ -65,7 +65,7 @@ s32 sceNandWriteBlock(u32 ppn, void *user, void *spare);
 //s32 sceNandReadAccess();
 //s32 sceNandReset();
 //s32 sceNandSetWriteProtect();
-s32 sceNandCorrectEcc(u8 *buf, u16 ecc);
+s32 sceNandCorrectEcc(u8 *buf, u32 ecc);
 s32 sceNandWritePagesRawExtra(u32 ppn, void *user, void *spare, u32 len);
 s32 sceNandEraseBlockWithRetry(u32 ppn);
 s32 sceNandReadPages(u32 ppn, void *user, void *spare, u32 len);

@@ -57,40 +57,37 @@ s32 ddrEnd(SceSize argSize __attribute__((unused)))
 /* Subroutine sceDdrChangePllClock - Address 0x0000B088 */
 s32 sceDdrChangePllClock(u32 pllOutSelect)
 {
-    s32 ret = SCE_ERROR_INVALID_VALUE;
     s32 oldIntr;
     s32 param;
     s32 prot;
-    s32 mask;
 
-    if ((pllOutSelect | 8) < 14) {
-        oldIntr = sceKernelCpuSuspendIntr();
+    if ((pllOutSelect | 8) >= 14)
+        return SCE_ERROR_INVALID_VALUE;
 
-        if (g_ddrPllOutSelect >= 0)
-            g_ddrPllParam[g_ddrPllOutSelect] = sceDdr_driver_95B9A692();
+    oldIntr = sceKernelCpuSuspendIntr();
 
-        g_ddrPllOutSelect = pllOutSelect;
-        param = g_ddrPllParam[pllOutSelect];
-        sceKernelDcacheWritebackAll();
+    if (g_ddrPllOutSelect >= 0)
+        g_ddrPllParam[g_ddrPllOutSelect] = sceDdr_driver_95B9A692();
 
-        prot = HW(0xBC000044);
-        HW(0xBC000044) = prot & 0xC000FFFF;
+    g_ddrPllOutSelect = pllOutSelect;
+    param = g_ddrPllParam[pllOutSelect];
+    sceKernelDcacheWritebackAll();
 
-        HW(0xBC100068); /* read and discarded */
-        mask = 0xF;
-        if (HW(0xBC10004C) & 4)
-            mask = 5;
-        sceDdrFlush(mask);
+    prot = HW(0xBC000044);
+    HW(0xBC000044) = prot & 0xC000FFFF;
 
-        ((DdrChangePllFunc)DDR_PLL_STUB_ADDR)(pllOutSelect, 3, param, 8, 10, g_ddrPllPattern);
+    HW(0xBC100068); /* read and discarded */
+    if (!(HW(0xBC10004C) & 4))
+        sceDdrFlush(0xF);
+    else
+        sceDdrFlush(5);
 
-        HW(0xBC000044) = prot;
-        sceSysregPllUpdateFrequency();
-        sceKernelCpuResumeIntrWithSync(oldIntr);
-        ret = 0;
-    }
+    ((DdrChangePllFunc)DDR_PLL_STUB_ADDR)(pllOutSelect, 3, param, 8, 10, g_ddrPllPattern);
 
-    return ret;
+    HW(0xBC000044) = prot;
+    sceSysregPllUpdateFrequency();
+    sceKernelCpuResumeIntrWithSync(oldIntr);
+    return 0;
 }
 
 /* 0x0000B2CC is the import stub sceKernelUnregisterSysEventHandler: nothing to write. */

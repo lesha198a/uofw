@@ -80,7 +80,7 @@ static s32 nandSysEventHandler(s32 eventId, char *eventName, void *param, s32 *r
 static s32 nandReadFromFifo(u32 mode, u32 ppn, u8 *user, u8 *spare);
 static s32 nandWriteToFifo(u32 mode, u32 ppn, u8 *user, u8 *spare);
 static s32 nandWaitReady(void);
-static s32 nandEccDecode(u8 *buf, u16 ecc, s32 correct);
+static s32 nandEccDecode(u8 *buf, u32 ecc, s32 correct);
 
 static SceNand g_nand;                                          /* 0xD9C4 */
 static u8 g_nandVerifyUser[0x200];                              /* 0xDA04 */
@@ -160,7 +160,62 @@ static s32 nandHwInit(void)
 /* Subroutine nandIsReady - Address 0x00008C88 */
 static s32 nandIsReady(void)
 {
-    return HW(HW_NAND_STATUS) & 1;
+    if (HW(HW_NAND_STATUS) & 1)
+        return 1;
+    return 0;
+}
+
+/*
+ * Returns 1 if the chip is ready. Otherwise the ready interrupt is enabled and 0 returned, or 1 if the chip got ready
+ * in the meantime.
+ */
+static inline s32 nandReadyOrWaitIntr(void)
+{
+    s32 ready = 0;
+
+    if (nandIsReady()) {
+        ready = 1;
+    } else {
+        HW(HW_NAND_INTR_STATUS) &= ~0x203;
+        if (nandIsReady()) {
+            HW(HW_NAND_INTR_STATUS) = (HW(HW_NAND_INTR_STATUS) & ~1) | 0x202;
+            ready = 1;
+        }
+    }
+    return ready;
+}
+
+/* Start to read the page 'ppn' into the FIFO. */
+static inline void nandStartRead(u32 ppn, u32 mode)
+{
+    g_nand.state = NAND_STATE_READ;
+    if (mode & NO_AUTO_USER_ECC)
+        HW(HW_NAND_CONTROL) &= ~0x10000;
+    else
+        HW(HW_NAND_CONTROL) |= 0x10000;
+    HW(HW_NAND_DMA_ADDRESS) = ppn << 10;
+    HW(HW_NAND_INTR_STATUS) &= ~0x103;
+    HW(HW_NAND_DMA_CONTROL) = 0x301;
+}
+
+static inline void nandStartWrite(u32 mode, u32 ppn, u8 *user, u8 *spare)
+{
+    g_nand.state = NAND_STATE_WRITE;
+    nandWriteToFifo(mode, ppn, user, spare);
+}
+
+/* Go on to the next page. */
+static inline void nandNextPage(void)
+{
+    g_nand.ppn++;
+    if (g_nand.user != NULL)
+        g_nand.user += 0x200;
+    if (g_nand.spare != NULL) {
+        if (g_nand.mode & USER_ECC_IN_SPARE)
+            g_nand.spare += 0x10;
+        else
+            g_nand.spare += 0xC;
+    }
 }
 
 /* Subroutine nandIntrHandler - Address 0x00008C98 */
@@ -172,74 +227,38 @@ static s32 nandIntrHandler(void)
     pspSync();
     switch (g_nand.state) {
     case NAND_STATE_WAIT:
-        break;
     case NAND_STATE_READ_START:
-        g_nand.state = NAND_STATE_READ;
-        if (g_nand.mode & 0x10)
-            HW(HW_NAND_CONTROL) &= ~0x10000;
-        else
-            HW(HW_NAND_CONTROL) |= 0x10000;
-        HW(HW_NAND_DMA_ADDRESS) = g_nand.ppn << 10;
-        HW(HW_NAND_INTR_STATUS) &= ~0x103;
-        HW(HW_NAND_DMA_CONTROL) = 0x301;
-        break;
     case NAND_STATE_WRITE_START:
-        g_nand.state = NAND_STATE_WRITE;
-        nandWriteToFifo(g_nand.mode, g_nand.ppn, g_nand.user, g_nand.spare);
+        switch (g_nand.state) {
+        case NAND_STATE_READ_START:
+            nandStartRead(g_nand.ppn, g_nand.mode);
+            break;
+        case NAND_STATE_WRITE_START:
+            nandStartWrite(g_nand.mode, g_nand.ppn, g_nand.user, g_nand.spare);
+            break;
+        }
         break;
     case NAND_STATE_READ:
         g_nand.status |= nandReadFromFifo(g_nand.mode, g_nand.ppn, g_nand.user, g_nand.spare);
-        g_nand.ppn++;
-        if (g_nand.user != NULL)
-            g_nand.user += 0x200;
-        if (g_nand.spare != NULL) {
-            if (g_nand.mode & 1)
-                g_nand.spare += 0x10;
-            else
-                g_nand.spare += 0xC;
-        }
+        nandNextPage();
         if (--g_nand.len <= 0)
             break;
-        if (!nandIsReady()) {
-            HW(HW_NAND_INTR_STATUS) &= ~0x203;
-            if (!nandIsReady()) {
-                g_nand.state = NAND_STATE_READ_START;
-                break;
-            }
-            HW(HW_NAND_INTR_STATUS) = (HW(HW_NAND_INTR_STATUS) & ~1) | 0x202;
+        if (!nandReadyOrWaitIntr()) {
+            g_nand.state = NAND_STATE_READ_START;
+            break;
         }
-        g_nand.state = NAND_STATE_READ;
-        if (g_nand.mode & 0x10)
-            HW(HW_NAND_CONTROL) &= ~0x10000;
-        else
-            HW(HW_NAND_CONTROL) |= 0x10000;
-        HW(HW_NAND_DMA_ADDRESS) = g_nand.ppn << 10;
-        HW(HW_NAND_INTR_STATUS) &= ~0x103;
-        HW(HW_NAND_DMA_CONTROL) = 0x301;
+        nandStartRead(g_nand.ppn, g_nand.mode);
         break;
     case NAND_STATE_WRITE:
         g_nand.status |= HW(HW_NAND_DMA_STATUS) != 0;
-        g_nand.ppn++;
-        if (g_nand.user != NULL)
-            g_nand.user += 0x200;
-        if (g_nand.spare != NULL) {
-            if (g_nand.mode & 1)
-                g_nand.spare += 0x10;
-            else
-                g_nand.spare += 0xC;
-        }
+        nandNextPage();
         if (--g_nand.len <= 0)
             break;
-        if (!nandIsReady()) {
-            HW(HW_NAND_INTR_STATUS) &= ~0x203;
-            if (!nandIsReady()) {
-                g_nand.state = NAND_STATE_WRITE_START;
-                break;
-            }
-            HW(HW_NAND_INTR_STATUS) = (HW(HW_NAND_INTR_STATUS) & ~1) | 0x202;
+        if (!nandReadyOrWaitIntr()) {
+            g_nand.state = NAND_STATE_WRITE_START;
+            break;
         }
-        g_nand.state = NAND_STATE_WRITE;
-        nandWriteToFifo(g_nand.mode, g_nand.ppn, g_nand.user, g_nand.spare);
+        nandStartWrite(g_nand.mode, g_nand.ppn, g_nand.user, g_nand.spare);
         break;
     default:
         Kprintf("PANIC: EMC_SM interrupt occured!! (%08X, %08X)\n", g_nand.state, intr);
@@ -281,7 +300,10 @@ s32 sceNandLock(s32 writeFlag)
         g_nand.clockEnabled = 1;
         sceSysregEmcsmBusClockEnable();
     }
-    sceNandSetWriteProtect(writeFlag == 0);
+    if (writeFlag)
+        sceNandSetWriteProtect(0);
+    else
+        sceNandSetWriteProtect(1);
     return 0;
 }
 
@@ -327,7 +349,7 @@ s32 sceNandReadId(u8 *id, s32 len)
     HW(HW_NAND_COMMAND) = 0x90;
     HW(HW_NAND_ADDRESS) = 0;
     for (i = 0; i < len; i++) {
-        u32 data = HW(HW_NAND_DATA);
+        u8 data = HW(HW_NAND_DATA);
 
         if (id != NULL)
             id[i] = data;
@@ -355,23 +377,10 @@ s32 sceNandReadAccess(u32 ppn, void *user, void *spare, u32 len, SceNandEccMode_
     g_nand.status = 0;
     g_nand.ppn = ppn;
     g_nand.mode = mode;
-    if (!nandIsReady()) {
-        HW(HW_NAND_INTR_STATUS) &= ~0x203;
-        if (!nandIsReady()) {
-            g_nand.state = NAND_STATE_READ_START;
-            goto resume;
-        }
-        HW(HW_NAND_INTR_STATUS) = (HW(HW_NAND_INTR_STATUS) & ~1) | 0x202;
-    }
-    g_nand.state = NAND_STATE_READ;
-    if (mode & 0x10)
-        HW(HW_NAND_CONTROL) &= ~0x10000;
+    if (!nandReadyOrWaitIntr())
+        g_nand.state = NAND_STATE_READ_START;
     else
-        HW(HW_NAND_CONTROL) |= 0x10000;
-    HW(HW_NAND_DMA_ADDRESS) = ppn << 10;
-    HW(HW_NAND_INTR_STATUS) &= ~0x103;
-    HW(HW_NAND_DMA_CONTROL) = 0x301;
-resume:
+        nandStartRead(ppn, mode);
     sceKernelCpuResumeIntrWithSync(intr);
     ret = sceKernelWaitEventFlag(g_nand.eventId, 1, SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_PAT, NULL, NULL);
     if (ret < 0)
@@ -409,17 +418,10 @@ s32 sceNandWriteAccess(u32 ppn, void *user, void *spare, u32 len, SceNandEccMode
     g_nand.user = user;
     g_nand.spare = spare;
     g_nand.mode = mode;
-    if (!nandIsReady()) {
-        HW(HW_NAND_INTR_STATUS) &= ~0x203;
-        if (!nandIsReady()) {
-            g_nand.state = NAND_STATE_WRITE_START;
-            goto resume;
-        }
-        HW(HW_NAND_INTR_STATUS) = (HW(HW_NAND_INTR_STATUS) & ~1) | 0x202;
-    }
-    g_nand.state = NAND_STATE_WRITE;
-    nandWriteToFifo(mode, ppn, user, spare);
-resume:
+    if (!nandReadyOrWaitIntr())
+        g_nand.state = NAND_STATE_WRITE_START;
+    else
+        nandStartWrite(mode, ppn, user, spare);
     sceKernelCpuResumeIntrWithSync(intr);
     ret = sceKernelWaitEventFlag(g_nand.eventId, 1, SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_PAT, NULL, NULL);
     if (ret < 0)
@@ -433,7 +435,7 @@ resume:
 s32 sceNandEraseBlock(u32 ppn)
 {
     s32 ret;
-    s8 status;
+    u8 status;
 
     ret = nandWaitReady();
     if (ret < 0)
@@ -454,11 +456,13 @@ s32 sceNandEraseBlock(u32 ppn)
     HW(HW_NAND_COMMAND) = 0x70;
     status = HW(HW_NAND_DATA);
     HW(HW_NAND_RESET) = 1;
-    if (status >= 0)
-        return SCE_ERROR_NAND_WRITE_PROTECTED;
-    if (status & 1)
-        return SCE_ERROR_NAND_ERASE_FAILED;
-    return 0;
+    ret = SCE_ERROR_NAND_WRITE_PROTECTED;
+    if ((s8)status < 0) {
+        ret = SCE_ERROR_NAND_ERASE_FAILED;
+        if (!(status & 1))
+            ret = 0;
+    }
+    return ret;
 }
 
 /* Subroutine sceNandReadExtraOnly - Address 0x0000970C */
@@ -819,27 +823,22 @@ static s32 nandWaitReady(void)
         return 0;
     if (sceKernelIsIntrContext()) {
         while (!nandIsReady()) {
-            for (i = 999; i >= 0; i--)
-                asm volatile ("");
+            for (i = 0; i < 1000; i++)
+                ;
         }
         return 0;
     }
     intr = sceKernelCpuSuspendIntr();
     g_nand.state = NAND_STATE_WAIT;
     g_nand.len = 0;
-    if (!nandIsReady()) {
-        HW(HW_NAND_INTR_STATUS) &= ~0x203;
-        if (!nandIsReady()) {
-            sceKernelCpuResumeIntrWithSync(intr);
-            ret = sceKernelWaitEventFlag(g_nand.eventId, 1, SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_PAT,
-                NULL, NULL);
-            return pspMin(ret, 0);
-        }
-        HW(HW_NAND_INTR_STATUS) = (HW(HW_NAND_INTR_STATUS) & ~1) | 0x202;
+    if (nandReadyOrWaitIntr()) {
+        g_nand.state = NAND_STATE_IDLE;
+        sceKernelCpuResumeIntrWithSync(intr);
+        return 0;
     }
-    g_nand.state = NAND_STATE_IDLE;
     sceKernelCpuResumeIntrWithSync(intr);
-    return 0;
+    ret = sceKernelWaitEventFlag(g_nand.eventId, 1, SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_PAT, NULL, NULL);
+    return (ret > 0) ? 0 : ret;
 }
 
 /* Subroutine sceNandDetectChip - Address 0x0000A010 */
@@ -883,21 +882,24 @@ s32 sceNandDetectChip(void)
 s32 sceNandWriteBlockWithVerify(u32 ppn, void *user, void *spare)
 {
     s32 ret;
-    s32 i = 0;
+    s32 i;
 
+    i = 0;
     do {
         ret = sceNandEraseBlockWithRetry(ppn);
-        i++;
         if (ret >= 0) {
             ret = sceNandWritePages(ppn, user, spare, g_nandProp.pagesPerBlock);
             if (ret > 0)
                 ret = 0;
         }
+        i++;
         if (ret < 0)
-            return ret;
+            break;
         ret = sceNandVerifyBlockWithRetry(ppn, user, spare);
-        if (ret >= 0)
-            return 0;
+        if (ret >= 0) {
+            ret = 0;
+            break;
+        }
     } while (i < 4);
     return ret;
 }
@@ -906,15 +908,18 @@ s32 sceNandWriteBlockWithVerify(u32 ppn, void *user, void *spare)
 s32 sceNandReadBlockWithRetry(u32 ppn, void *user, void *spare)
 {
     s32 ret;
-    s32 i = 0;
+    s32 i;
 
+    i = 0;
     do {
         ret = sceNandReadPages(ppn, user, spare, g_nandProp.pagesPerBlock);
-        i++;
-        if (ret >= 0)
-            return 0;
-    } while (i < 4);
-    return ret;
+        if (ret < 0) {
+            i++;
+            if (i >= 4)
+                return ret;
+        }
+    } while (ret < 0);
+    return 0;
 }
 
 /* Subroutine sceNandVerifyBlockWithRetry - Address 0x0000A26C */
@@ -945,16 +950,15 @@ s32 sceNandVerifyBlockWithRetry(u32 ppn, void *user, void *spare)
 /* Subroutine sceNandEraseBlockWithRetry - Address 0x0000A3BC */
 s32 sceNandEraseBlockWithRetry(u32 ppn)
 {
-    s32 ret = SCE_ERROR_NAND_INVALID_PAGE;
-    s32 i = 0;
+    s32 ret;
+    s32 i;
 
-    if (ppn % g_nandProp.pagesPerBlock == 0) {
-        do {
-            ret = sceNandEraseBlock(ppn);
-            i++;
-            if (ret >= 0)
-                return 0;
-        } while (i < 4);
+    if (ppn % g_nandProp.pagesPerBlock != 0)
+        return SCE_ERROR_NAND_INVALID_PAGE;
+    for (i = 0; i < 4; i++) {
+        ret = sceNandEraseBlock(ppn);
+        if (ret >= 0)
+            return 0;
     }
     return ret;
 }
@@ -963,18 +967,21 @@ s32 sceNandEraseBlockWithRetry(u32 ppn)
 s32 sceNandIsBadBlock(u32 ppn)
 {
     SceNandSpare_t spare;
-    s32 ret = SCE_ERROR_NAND_INVALID_PAGE;
-    s32 i = 0;
+    s32 ret;
+    s32 i;
 
-    if (ppn % g_nandProp.pagesPerBlock == 0) {
-        do {
-            ret = sceNandReadPagesRawAll(ppn, NULL, &spare, 1);
+    if (ppn % g_nandProp.pagesPerBlock != 0)
+        return SCE_ERROR_NAND_INVALID_PAGE;
+    i = 0;
+    do {
+        ret = sceNandReadPagesRawAll(ppn, NULL, &spare, 1);
+        if (ret < 0) {
             i++;
-            if (ret >= 0)
-                return spare.block_stat != 0xFF;
-        } while (i < 4);
-    }
-    return ret;
+            if (i >= 4)
+                return ret;
+        }
+    } while (ret < 0);
+    return spare.block_stat != 0xFF;
 }
 
 /* Subroutine sceNandDoMarkAsBadBlock - Address 0x0000A4BC */
@@ -1035,7 +1042,8 @@ s32 sceNandCountChipMakersBBM(void)
 
     for (i = 0; i < g_nandProp.totalBlocks; i++) {
         ret = sceNandDetectChipMakersBBM(i * g_nandProp.pagesPerBlock);
-        count += (ret == 1);
+        if (ret == 1)
+            count++;
         if (ret < 0)
             return ret;
     }
@@ -1054,10 +1062,12 @@ s32 sceNandDetectChipMakersBBM(u32 ppn)
         retry = 0;
         do {
             ret = sceNandReadPagesRawAll(ppn + i, g_nandBbmUser, &g_nandBbmSpare, 1);
-            retry++;
-        } while (ret < 0 && retry < 4);
-        if (ret < 0)
-            return ret;
+            if (ret < 0) {
+                retry++;
+                if (retry >= 4)
+                    return ret;
+            }
+        } while (ret < 0);
         if (g_nandBbmSpare.block_stat != 0xFF)
             bad = 1;
         if (bad)
@@ -1104,7 +1114,7 @@ s32 sceNandTestBlock(u32 ppn)
         return ret;
     for (i = 0; i < g_nandProp.pagesPerBlock; i++) {
         for (j = 0; j < 0x200; j += 4) {
-            if (*(u32 *)&user[i * 0x200 + j] != 0xFFFFFFFF)
+            if (*(u32 *)(user + i * 0x200 + j) != 0xFFFFFFFF)
                 return SCE_ERROR_NAND_ERASE_FAILED;
         }
         for (j = 4; j < 16; j++) {
@@ -1112,8 +1122,7 @@ s32 sceNandTestBlock(u32 ppn)
                 return SCE_ERROR_NAND_ERASE_FAILED;
         }
     }
-    i = 0;
-    do {
+    for (i = 0; i < 2; i++) {
         switch (i) {
         case 0:
             memset(user, 0, sizeof(user));
@@ -1125,8 +1134,9 @@ s32 sceNandTestBlock(u32 ppn)
             break;
         }
         ret = sceNandWriteBlockWithVerify(ppn, user, spare);
-        i++;
-    } while (ret >= 0 && i < 2);
+        if (ret < 0)
+            break;
+    }
     sceNandEraseBlockWithRetry(ppn);
     return ret;
 }
@@ -1199,18 +1209,18 @@ s32 sceNandCalcEcc(u8 *buf)
 }
 
 /* Subroutine sceNandVerifyEcc - Address 0x0000AD38 */
-s32 sceNandVerifyEcc(u8 *buf, u16 ecc)
+s32 sceNandVerifyEcc(u8 *buf, u32 ecc)
 {
     return nandEccDecode(buf, ecc, 0);
 }
 
 /* Subroutine sceNandCorrectEcc - Address 0x0000AD54 */
-s32 sceNandCorrectEcc(u8 *buf, u16 ecc)
+s32 sceNandCorrectEcc(u8 *buf, u32 ecc)
 {
     return nandEccDecode(buf, ecc, 1);
 }
 
-s32 sceNandCollectEcc(u8 *buf, u16 ecc) __attribute__((alias("sceNandCorrectEcc")));
+s32 sceNandCollectEcc(u8 *buf, u32 ecc) __attribute__((alias("sceNandCorrectEcc")));
 
 /*
  * Subroutine nandEccDecode - Address 0x0000AD70
@@ -1218,7 +1228,7 @@ s32 sceNandCollectEcc(u8 *buf, u16 ecc) __attribute__((alias("sceNandCorrectEcc"
  * Returns 0 if the ECC matches, -1 for a single bit error in the data, -2 for a single bit error in the ECC and
  * -3 for an error which can't be corrected.
  */
-static s32 nandEccDecode(u8 *buf, u16 ecc, s32 correct)
+static s32 nandEccDecode(u8 *buf, u32 ecc, s32 correct)
 {
     u32 diff = nandComputeEcc(buf) ^ ecc;
     u32 syndrome;

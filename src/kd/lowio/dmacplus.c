@@ -83,10 +83,61 @@ inline static u32 pspGetCop0Reg24(void)
     return ret;
 }
 
-/* Address checks: the segments allowed are KU0, KU1 (0x35 mask over the top 3 bits) and K0, K1. */
-#define IS_VRAM_ADDR(a)         ((((u32)(a) & 0x1FFFFFFF) >> 23) == 8 && ((0x35 >> ((u32)(a) >> 29)) & 1))
-#define IS_RAM_ADDR(a)          ((0x220202 >> ((u32)(a) >> 27)) & 1)
-#define IS_SCRATCHPAD_ADDR(a)   ((((u32)(a) & 0x1FFFFFFF) >> 14) == 4 && ((0x35 >> ((u32)(a) >> 29)) & 1))
+/* The parts of an address the checks below look at. */
+typedef union {
+    u32 addr;
+    struct {
+        u32 physical    : 29;
+        u32 segment     : 3;
+    } phys;
+    struct {
+        u32 offset      : 23;
+        u32 block       : 6;
+        u32 segment     : 3;
+    } vram;
+    struct {
+        u32 offset      : 14;
+        u32 block       : 15;
+        u32 segment     : 3;
+    } scratchpad;
+    struct {
+        u32 offset      : 27;
+        u32 block       : 5;
+    } ram;
+} SceDmacplusAddr;
+
+static inline u32 dmacplusPhysAddr(u32 addr)
+{
+    SceDmacplusAddr a;
+
+    a.addr = addr;
+    return a.phys.physical;
+}
+
+/* The segments allowed are KU0, KU1, K0 and K1 (the 0x35 mask over the top 3 bits of the address). */
+static inline s32 dmacplusIsVramAddr(u32 addr)
+{
+    SceDmacplusAddr a;
+
+    a.addr = addr;
+    return a.vram.block == 8 && ((0x35 >> a.vram.segment) & 1);
+}
+
+static inline s32 dmacplusIsRamAddr(u32 addr)
+{
+    SceDmacplusAddr a;
+
+    a.addr = addr;
+    return (0x220202 >> a.ram.block) & 1;
+}
+
+static inline s32 dmacplusIsScratchpadAddr(u32 addr)
+{
+    SceDmacplusAddr a;
+
+    a.addr = addr;
+    return a.scratchpad.block == 4 && ((0x35 >> a.scratchpad.segment) & 1);
+}
 
 static SceDmacplusLcdc g_dmacplusLcdc;                                                  /* 0xC86C */
 static u8 g_dmacplusLcdcBuf[0x1000] __attribute__((aligned(64)));                       /* 0xC8C0 */
@@ -217,24 +268,31 @@ static s32 dmacplusSc128GetIntrStatus(s32 intr)
 /* Subroutine dmacplusSc128AcquireIntr - Address 0x0000508C */
 static s32 dmacplusSc128AcquireIntr(s32 intr)
 {
-    s32 ret = 0;
+    s32 ret;
     s32 oldIntr;
+    s32 set;
 
-    if (intr != 0) {
+    if (intr == 0) {
+        ret = 0;
+        goto end;
+    }
+    if ((u32)intr >= 10) {
         ret = SCE_ERROR_INVALID_INDEX;
-        if ((u32)intr < 10) {
-            oldIntr = sceKernelCpuSuspendIntr();
-            if ((intr & 1) == 0) {
-                ret = ((u32)HW(0xBC800004) >> (intr / 2)) & 1;
-                HW(0xBC800008) = ret << (intr / 2);
-            } else {
-                ret = ((u32)HW(0xBC80000C) >> (intr / 2)) & 1;
-                HW(0xBC800010) = ret << (intr / 2);
-            }
-            sceKernelCpuResumeIntrWithSync(oldIntr);
-        }
+        goto end;
     }
 
+    oldIntr = sceKernelCpuSuspendIntr();
+    if ((intr & 1) == 0) {
+        set = ((u32)HW(0xBC800004) >> (intr / 2)) & 1;
+        HW(0xBC800008) = set << (intr / 2);
+    } else {
+        set = ((u32)HW(0xBC80000C) >> (intr / 2)) & 1;
+        HW(0xBC800010) = set << (intr / 2);
+    }
+    sceKernelCpuResumeIntrWithSync(oldIntr);
+    ret = set;
+
+end:
     return ret;
 }
 
@@ -310,7 +368,8 @@ static s32 dmacplusQuerySuspend(void)
     if (ret < 0)
         return ret;
 
-    return pspMin(dmacplusSc128QuerySuspend(), 0);
+    ret = dmacplusSc128QuerySuspend();
+    return (ret > 0) ? 0 : ret;
 }
 
 /* Subroutine dmacplusSubIntrEnable - Address 0x00005370 */
@@ -367,10 +426,10 @@ static s32 dmacplusLcdcResume(s32 flag)
         HW(0xBC80010C) = g_dmacplusLcdc.unk10;
         HW(0xBC800104) = g_dmacplusLcdc.unk14;
         if (g_dmacplusLcdc.addr == 0) {
-            HW(0xBC800100) = (u32)UCACHED(g_dmacplusLcdcBuf);
+            HW(0xBC800100) = dmacplusPhysAddr((u32)g_dmacplusLcdcBuf);
             HW(0xBC80010C) = 0;
         } else {
-            HW(0xBC800100) = (u32)UCACHED(g_dmacplusLcdc.addr);
+            HW(0xBC800100) = dmacplusPhysAddr(g_dmacplusLcdc.addr);
             HW(0xBC80010C) = g_dmacplusLcdc.unk10;
         }
         if (g_dmacplusLcdc.unk0 == 0 && (g_dmacplusStatus.flags & 0x1))
@@ -392,7 +451,7 @@ s32 sceDmacplus_driver_A3AA8D00(u32 addr)
     if (addr != 0) {
         if (addr & 0xF)
             return SCE_ERROR_INVALID_POINTER;
-        if (!IS_VRAM_ADDR(addr) && !IS_RAM_ADDR(addr) && !IS_SCRATCHPAD_ADDR(addr))
+        if (!dmacplusIsVramAddr(addr) && !dmacplusIsRamAddr(addr) && !dmacplusIsScratchpadAddr(addr))
             return SCE_ERROR_INVALID_POINTER;
     }
 
@@ -402,16 +461,16 @@ s32 sceDmacplus_driver_A3AA8D00(u32 addr)
             ctrl = HW(0xBC800110);
             g_dmacplusLcdc.unk4 = 1;
             HW(0xBC800110) = ctrl & ~0x1;
-            HW(0xBC800100) = (u32)UCACHED(g_dmacplusLcdcBuf);
+            HW(0xBC800100) = dmacplusPhysAddr((u32)g_dmacplusLcdcBuf);
             HW(0xBC80010C) = 0;
             HW(0xBC800110) = ctrl;
         }
-    } else if (IS_SCRATCHPAD_ADDR(addr)) {
+    } else if (dmacplusIsScratchpadAddr(addr)) {
         if (g_dmacplusLcdc.unk4 != 2) {
             ctrl = HW(0xBC800110);
             g_dmacplusLcdc.unk4 = 2;
             HW(0xBC800110) = ctrl & ~0x1;
-            HW(0xBC800100) = (u32)UCACHED(addr);
+            HW(0xBC800100) = dmacplusPhysAddr(addr);
             HW(0xBC80010C) = 0;
             HW(0xBC800110) = ctrl;
         }
@@ -419,12 +478,12 @@ s32 sceDmacplus_driver_A3AA8D00(u32 addr)
         if (g_dmacplusLcdc.unk4 != 0) {
             ctrl = HW(0xBC800110);
             HW(0xBC800110) = ctrl & ~0x1;
-            HW(0xBC800100) = (u32)UCACHED(addr);
+            HW(0xBC800100) = dmacplusPhysAddr(addr);
             HW(0xBC80010C) = g_dmacplusLcdc.unk10;
             HW(0xBC800110) = ctrl;
             g_dmacplusLcdc.unk4 = 0;
         } else {
-            HW(0xBC800100) = (u32)UCACHED(addr);
+            HW(0xBC800100) = dmacplusPhysAddr(addr);
         }
     }
 
@@ -446,12 +505,12 @@ s32 sceDmacplus_driver_88ACB6F1(u32 arg0, u32 arg1, u32 arg2)
     if (g_dmacplusLcdc.unk0 == 0 && (g_dmacplusStatus.flags & 0x1))
         return SCE_ERROR_BUSY;
 
-    g_dmacplusLcdc.unk14 = arg2;
-    g_dmacplusLcdc.unkC = arg0;
-    g_dmacplusLcdc.unk10 = arg1;
     HW(0xBC800108) = arg0;
     HW(0xBC80010C) = arg1;
     HW(0xBC800104) = arg2;
+    g_dmacplusLcdc.unkC = arg0;
+    g_dmacplusLcdc.unk10 = arg1;
+    g_dmacplusLcdc.unk14 = arg2;
     return 0;
 }
 
@@ -481,13 +540,13 @@ s32 sceDmacplus_driver_ED849260(void)
         g_dmacplusLcdc.unk0 = 0;
         addr = g_dmacplusLcdc.addr;
         if (addr == 0) {
-            HW(0xBC800100) = (u32)UCACHED(g_dmacplusLcdcBuf);
+            HW(0xBC800100) = dmacplusPhysAddr((u32)g_dmacplusLcdcBuf);
             HW(0xBC80010C) = 0;
-        } else if (IS_SCRATCHPAD_ADDR(addr)) {
-            HW(0xBC800100) = (u32)UCACHED(addr);
+        } else if (dmacplusIsScratchpadAddr(addr)) {
+            HW(0xBC800100) = dmacplusPhysAddr(addr);
             HW(0xBC80010C) = 0;
         } else {
-            HW(0xBC800100) = (u32)UCACHED(g_dmacplusLcdc.addr);
+            HW(0xBC800100) = dmacplusPhysAddr(g_dmacplusLcdc.addr);
             HW(0xBC80010C) = g_dmacplusLcdc.unk10;
         }
         HW(0xBC800110) |= 0x1;
@@ -640,20 +699,20 @@ s32 sceDmacplus_driver_BF0DB45E(s32 mode, u32 *errRegs)
     s32 ret;
     u32 bits;
 
-    switch (mode) {
-    case 0:
-        ret = sceKernelWaitEventFlag(g_dmacplusAvc.eventId, 0x3, SCE_KERNEL_EW_OR, &bits, NULL);
-        break;
-    case 1:
+    if (mode != 0) {
+        if (mode != 1)
+            return SCE_ERROR_INVALID_MODE;
         ret = sceKernelPollEventFlag(g_dmacplusAvc.eventId, 0x3, SCE_KERNEL_EW_OR, &bits);
         if (ret == (s32)SCE_ERROR_KERNEL_EVENT_FLAG_POLL_FAILED)
             return 1;
-        break;
-    default:
-        return SCE_ERROR_INVALID_MODE;
+    } else {
+        ret = sceKernelWaitEventFlag(g_dmacplusAvc.eventId, 0x3, SCE_KERNEL_EW_OR, &bits, NULL);
     }
 
-    if (ret >= 0 && (bits & 0x2)) {
+    if (ret < 0)
+        return ret;
+
+    if (bits & 0x2) {
         if (errRegs != NULL) {
             errRegs[0] = g_dmacplusAvc.errRegs[0];
             errRegs[1] = g_dmacplusAvc.errRegs[1];
@@ -797,24 +856,31 @@ static s32 dmacplusAvcEndIntrHandler(void)
 s32 sceDmacplus_driver_9EBF7D3E(u32 dst, u32 src, u32 size)
 {
     s32 oldIntr;
+    s32 ret;
 
-    if (size >= 0x1000)
-        return SCE_ERROR_INVALID_SIZE;
+    if (size >= 0x1000) {
+        ret = SCE_ERROR_INVALID_SIZE;
+        goto end;
+    }
 
     oldIntr = sceKernelCpuSuspendIntr();
-    if ((g_dmacplusStatus.flags & 0xC) == 0) {
-        g_dmacplusStatus.flags |= 0x4;
-        HW(0xBC800180) = src & 0x1FFFFFFF;
-        HW(0xBC800184) = dst & 0x1FFFFFFF;
-        HW(0xBC800188) = 0;
-        HW(0xBC80018C) = size | 0x82909000;
-        HW(0xBC800190) = 0xC001;
-        sceKernelClearEventFlag(g_dmacplusSc2Me.eventId, ~0x3);
-        sceKernelCpuResumeIntrWithSync(oldIntr);
-        return 0;
+    if ((g_dmacplusStatus.flags & 0xC) != 0) {
+        sceKernelCpuResumeIntr(oldIntr);
+        ret = SCE_ERROR_BUSY;
+        goto end;
     }
-    sceKernelCpuResumeIntr(oldIntr);
-    return SCE_ERROR_BUSY;
+    g_dmacplusStatus.flags |= 0x4;
+    HW(0xBC800180) = dmacplusPhysAddr(src);
+    HW(0xBC800184) = dmacplusPhysAddr(dst);
+    HW(0xBC800188) = 0;
+    HW(0xBC80018C) = size | 0x82909000;
+    HW(0xBC800190) = 0xC001;
+    sceKernelClearEventFlag(g_dmacplusSc2Me.eventId, ~0x3);
+    sceKernelCpuResumeIntrWithSync(oldIntr);
+    ret = 0;
+
+end:
+    return ret;
 }
 
 /* Subroutine sceDmacplus_driver_282CA0D7 - Address 0x00006508 */
@@ -847,20 +913,20 @@ s32 sceDmacplus_driver_47D400CB(s32 mode, u32 *errRegs)
     s32 ret;
     u32 bits;
 
-    switch (mode) {
-    case 0:
-        ret = sceKernelWaitEventFlag(g_dmacplusSc2Me.eventId, 0x3, SCE_KERNEL_EW_OR, &bits, NULL);
-        break;
-    case 1:
+    if (mode != 0) {
+        if (mode != 1)
+            return SCE_ERROR_INVALID_MODE;
         ret = sceKernelPollEventFlag(g_dmacplusSc2Me.eventId, 0x3, SCE_KERNEL_EW_OR, &bits);
         if (ret == (s32)SCE_ERROR_KERNEL_EVENT_FLAG_POLL_FAILED)
             return 1;
-        break;
-    default:
-        return SCE_ERROR_INVALID_MODE;
+    } else {
+        ret = sceKernelWaitEventFlag(g_dmacplusSc2Me.eventId, 0x3, SCE_KERNEL_EW_OR, &bits, NULL);
     }
 
-    if (ret >= 0 && (bits & 0x2)) {
+    if (ret < 0)
+        return ret;
+
+    if (bits & 0x2) {
         if (errRegs != NULL) {
             errRegs[0] = g_dmacplusSc2Me.errRegs[0];
             errRegs[1] = g_dmacplusSc2Me.errRegs[1];
@@ -946,24 +1012,31 @@ static s32 dmacplusSc2MeEndIntrHandler(void)
 s32 sceDmacplus_driver_DBD8526F(u32 dst, u32 src, u32 size)
 {
     s32 oldIntr;
+    s32 ret;
 
-    if (size >= 0x1000)
-        return SCE_ERROR_INVALID_SIZE;
+    if (size >= 0x1000) {
+        ret = SCE_ERROR_INVALID_SIZE;
+        goto end;
+    }
 
     oldIntr = sceKernelCpuSuspendIntr();
-    if ((g_dmacplusStatus.flags & 0xE) == 0) {
-        g_dmacplusStatus.flags |= 0x8;
-        HW(0xBC8001A0) = src & 0x1FFFFFFF;
-        HW(0xBC8001A4) = dst & 0x1FFFFFFF;
-        HW(0xBC8001A8) = 0;
-        HW(0xBC8001AC) = size | 0x81909000;
-        HW(0xBC8001B0) = 0xC001;
-        sceKernelClearEventFlag(g_dmacplusMe2Sc.eventId, ~0x3);
-        sceKernelCpuResumeIntrWithSync(oldIntr);
-        return 0;
+    if ((g_dmacplusStatus.flags & 0xE) != 0) {
+        sceKernelCpuResumeIntr(oldIntr);
+        ret = SCE_ERROR_BUSY;
+        goto end;
     }
-    sceKernelCpuResumeIntr(oldIntr);
-    return SCE_ERROR_BUSY;
+    g_dmacplusStatus.flags |= 0x8;
+    HW(0xBC8001A0) = dmacplusPhysAddr(src);
+    HW(0xBC8001A4) = dmacplusPhysAddr(dst);
+    HW(0xBC8001A8) = 0;
+    HW(0xBC8001AC) = size | 0x81909000;
+    HW(0xBC8001B0) = 0xC001;
+    sceKernelClearEventFlag(g_dmacplusMe2Sc.eventId, ~0x3);
+    sceKernelCpuResumeIntrWithSync(oldIntr);
+    ret = 0;
+
+end:
+    return ret;
 }
 
 /* Subroutine sceDmacplus_driver_5FCF43BD - Address 0x000069C4 */
@@ -972,20 +1045,20 @@ s32 sceDmacplus_driver_5FCF43BD(s32 mode, u32 *errRegs)
     s32 ret;
     u32 bits;
 
-    switch (mode) {
-    case 0:
-        ret = sceKernelWaitEventFlag(g_dmacplusMe2Sc.eventId, 0x3, SCE_KERNEL_EW_OR, &bits, NULL);
-        break;
-    case 1:
+    if (mode != 0) {
+        if (mode != 1)
+            return SCE_ERROR_INVALID_MODE;
         ret = sceKernelPollEventFlag(g_dmacplusMe2Sc.eventId, 0x3, SCE_KERNEL_EW_OR, &bits);
         if (ret == (s32)SCE_ERROR_KERNEL_EVENT_FLAG_POLL_FAILED)
             return 1;
-        break;
-    default:
-        return SCE_ERROR_INVALID_MODE;
+    } else {
+        ret = sceKernelWaitEventFlag(g_dmacplusMe2Sc.eventId, 0x3, SCE_KERNEL_EW_OR, &bits, NULL);
     }
 
-    if (ret >= 0 && (bits & 0x2)) {
+    if (ret < 0)
+        return ret;
+
+    if (bits & 0x2) {
         if (errRegs != NULL) {
             errRegs[0] = g_dmacplusMe2Sc.errRegs[0];
             errRegs[1] = g_dmacplusMe2Sc.errRegs[1];
