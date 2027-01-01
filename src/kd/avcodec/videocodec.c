@@ -159,7 +159,7 @@ s32 sceVideocodecInit(SceVideocodecCodec *info, u32 type)
         sceKernelDcacheWritebackInvalidateRange(info->unk28, info->unk32);
         ret = videocodecMeError(sceMeVideo_driver_E8CD3C75(type, info));
         if (ret >= 0)
-            sceKernelSetEventFlag(g_mpegBaseEvf, AVCODEC_EVF_AVC);
+            sceKernelSetEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC);
     }
     pspSetK1(oldK1);
     return ret;
@@ -350,7 +350,7 @@ s32 sceVideocodecDelete(SceVideocodecCodec *info, u32 type)
     ret = (videocodecCheckDelete(info, type) != SCE_ERROR_OK);
     if (ret == 0) {
         sceKernelDcacheWritebackInvalidateRange(info->unk16, VIDEOCODEC_UNK16_SIZE(type));
-        sceKernelPollEventFlag(g_mpegBaseEvf, AVCODEC_EVF_AVC, SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_PAT, NULL);
+        sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC, SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_PAT, NULL);
         ret = videocodecMeError(sceMeVideo_driver_8DD56014(type, info));
     }
     pspSetK1(oldK1);

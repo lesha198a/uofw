@@ -65,10 +65,10 @@ typedef struct {
     s32 width; // 4
     s32 height; // 8
     s32 state; // 12
-    SceVideocodecCodec codec; // 16
 } SceJpegState;
 
 static SceJpegState g_jpeg; // 0x4A80
+static SceVideocodecCodec g_jpegCodec; // 0x4A90
 
 /* The DHT mode argument of the decode functions, as the ME takes it. */
 static inline s32 jpegDhtMode(u32 dhtMode)
@@ -95,14 +95,14 @@ s32 sceJpegInitMJpeg(void)
     oldK1 = pspShiftK1();
     ret = sceKernelWaitSema(g_jpeg.sema, 1, NULL);
     if (ret >= 0) {
-        g_jpeg.codec.magic = JPEG_MAGIC;
-        ret = sceMeVideo_driver_E8CD3C75(3, &g_jpeg.codec);
+        g_jpegCodec.magic = JPEG_MAGIC;
+        ret = sceMeVideo_driver_E8CD3C75(3, &g_jpegCodec);
         if (ret < 0) {
             if (ret >= -9)
                 ret = SCE_JPEG_ERROR_INIT_FAILED;
         } else {
             g_jpeg.state = JPEG_STATE_INIT;
-            sceKernelSetEventFlag(g_mpegBaseEvf, AVCODEC_EVF_MJPEG);
+            sceKernelSetEventFlag(g_mpegBase.evf, AVCODEC_EVF_MJPEG);
         }
         sceKernelSignalSema(g_jpeg.sema, 1);
     }
@@ -113,38 +113,50 @@ s32 sceJpegInitMJpeg(void)
 /* Subroutine sceJpegCreateMJpeg - Address 0x00002684 */
 s32 sceJpegCreateMJpeg(s32 width, s32 height)
 {
+    s32 oldK1;
     s32 ret;
 
     if (width > JPEG_MAX_WIDTH)
         return SCE_JPEG_ERROR_INVALID_SIZE;
+    oldK1 = pspShiftK1();
     ret = sceKernelWaitSema(g_jpeg.sema, 1, NULL);
-    if (ret < 0)
+    if (ret < 0) {
+        pspSetK1(oldK1);
         return ret;
+    }
     if (g_jpeg.state != JPEG_STATE_INIT) {
         sceKernelSignalSema(g_jpeg.sema, 1);
+        pspSetK1(oldK1);
         return SCE_JPEG_ERROR_INVALID_STATE;
     }
     g_jpeg.state = JPEG_STATE_CREATED;
-    g_jpeg.width = width;
     g_jpeg.height = height;
+    g_jpeg.width = width;
     sceKernelSignalSema(g_jpeg.sema, 1);
+    pspSetK1(oldK1);
     return ret;
 }
 
 /* Subroutine sceJpegDeleteMJpeg - Address 0x00002764 */
 s32 sceJpegDeleteMJpeg(void)
 {
+    s32 oldK1;
     s32 ret;
 
+    oldK1 = pspShiftK1();
     ret = sceKernelWaitSema(g_jpeg.sema, 1, NULL);
-    if (ret < 0)
+    if (ret < 0) {
+        pspSetK1(oldK1);
         return ret;
+    }
     if (g_jpeg.state != JPEG_STATE_CREATED) {
         sceKernelSignalSema(g_jpeg.sema, 1);
+        pspSetK1(oldK1);
         return SCE_JPEG_ERROR_INVALID_STATE;
     }
     g_jpeg.state = JPEG_STATE_INIT;
     sceKernelSignalSema(g_jpeg.sema, 1);
+    pspSetK1(oldK1);
     return SCE_ERROR_OK;
 }
 
@@ -162,9 +174,9 @@ s32 sceJpegFinishMJpeg(void)
             pspSetK1(oldK1);
             return SCE_JPEG_ERROR_INVALID_STATE;
         }
-        sceKernelPollEventFlag(g_mpegBaseEvf, AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_PAT, NULL);
-        g_jpeg.codec.magic = JPEG_MAGIC;
-        ret = sceMeVideo_driver_8DD56014(3, &g_jpeg.codec);
+        sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR | SCE_KERNEL_EW_CLEAR_PAT, NULL);
+        g_jpegCodec.magic = JPEG_MAGIC;
+        ret = sceMeVideo_driver_8DD56014(3, &g_jpegCodec);
         if (ret < 0) {
             if (ret >= -9)
                 ret = SCE_JPEG_ERROR_FINISH_FAILED;
@@ -238,7 +250,7 @@ s32 sceJpegMJpegCscWithColorOption(void *rgba, u8 *yCbCr, s32 widthHeight, s32 b
     mpegBaseCscSetup(mode, bufferWidth,
         ((s32)colorOption >> 4) == 0 ? &g_mpegBaseMatrixFullRange : &g_mpegBaseMatrixVideoRange);
     ret = mpegBaseCscVme(rgba, (u8 *)rgba + bufferWidth * height, &src);
-    sceKernelUnlockMutex(g_mpegBaseCscMutex, 1);
+    sceKernelUnlockMutex(g_mpegBase.cscMutex, 1);
     pspSetK1(oldK1);
     return ret;
 }

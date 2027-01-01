@@ -9,15 +9,30 @@
 
 #include <avcodec_mpegbase.h>
 
-/*
- * Event flag of sceMpegbase (mpegbase.c), telling the color space conversion that a decoder whose output it
- * converts is running.
- */
-extern SceUID g_mpegBaseEvf;
+/* One entry of a DMACplus transfer list. Addresses are physical, with bit 30 set for a user mode caller. */
+typedef struct {
+    u32 src;
+    u32 dst;
+    u32 next;
+    u32 ctrl; // bits 0-11: number of 16-byte units, bit 31: interrupt at the end of the list
+} SceMpegBaseLLI;
+
+#define MPEGBASE_LLI_COUNT          100
+
+/* The state of mpegbase.c. */
+typedef struct {
+    SceMpegBaseLLI lli[MPEGBASE_LLI_COUNT + 1]; // 0, the last one is never used
+    SceMpegBaseCscMatrix cscMatrix; // 0x650
+    s16 cscMode; // 0x666
+    s32 frameWidth; // 0x668
+    SceUID cscMutex; // 0x66C: held while the CSC is used
+    SceUID lliSema; // 0x670
+    SceUID evf; // 0x674: a decoder is running
+} SceMpegBaseState;
+
+extern SceMpegBaseState g_mpegBase;
 
 /* Held from mpegBaseCscSetup() to the end of a conversion. */
-extern SceUID g_mpegBaseCscMutex;
-
 /* The YCbCr to RGB matrices of sceJpeg (full range) and sceMpegBaseCscInit() (video range). */
 extern const SceMpegBaseCscMatrix g_mpegBaseMatrixFullRange;
 extern const SceMpegBaseCscMatrix g_mpegBaseMatrixVideoRange;
