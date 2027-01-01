@@ -1186,7 +1186,12 @@ int sceMeCore_driver_635397BB(int cmd, ...)
     va_list ap;
     va_start(ap, cmd);
 	sceKernelDcacheWritebackInvalidateAll();
-	int ret = sceMeCore_driver_FA398D71(cmd, va_arg(ap, int), va_arg(ap, int), va_arg(ap, int), va_arg(ap, int), va_arg(ap, int), va_arg(ap, int), va_arg(ap, int), va_arg(ap, int));
+	/* the order in which the arguments of a call are evaluated is not defined */
+	int args[8];
+	int i;
+	for (i = 0; i < 8; i++)
+		args[i] = va_arg(ap, int);
+	int ret = sceMeCore_driver_FA398D71(cmd, args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
 	va_end(ap);
 	return ret;
 }
