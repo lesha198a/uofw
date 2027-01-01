@@ -365,7 +365,7 @@ int sceKernelCreateUIDtypeInherit(const char *parentName, const char *name, int 
 }
 
 /* Subroutine sceKernelCreateUID - Address 0x0000B1BC */
-int sceKernelCreateUID(SceSysmemUidCB *type, const char *name, u16 attr, SceSysmemUidCB **outUid)
+int sceKernelCreateUID(SceSysmemUidCB *type, const char *name, u8 attr, SceSysmemUidCB **outUid)
 {
     if (type == NULL || name == NULL)
         return SCE_ERROR_KERNEL_ERROR;
