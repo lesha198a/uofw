@@ -47,6 +47,10 @@ static SceSysEventHandler g_sysregSysEvent = { /* 0xC600 */
     .handler = sysregSysEventHandler
 };
 
+/* The original copies the frequency as an integer. */
+#define PLL_UPDATE_FREQUENCY() \
+    (*(u32 *)&g_pllFrequency = *(const u32 *)&g_pllFrequencyTable[HW(0xBC100068) & 0xF])
+
 static s32 g_tachyonVersion = -1;                           /* 0xC640 */
 static u8 g_usbIoUsers;                                     /* 0xC810 */
 static f32 g_pllFrequency;                                  /* 0xC814 */
@@ -56,7 +60,7 @@ static struct {
 } g_sysregSubIntr;
 
 /* Subroutine sysregInit - Address 0x00001718 */
-s32 sysregInit(void)
+s32 sysregInit(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
 {
     sceKernelUnregisterSysEventHandler(&g_sysregSysEvent);
     sceSysregIntrInit();
@@ -66,7 +70,7 @@ s32 sysregInit(void)
 }
 
 /* Subroutine sysregEnd - Address 0x00001760 */
-s32 sysregEnd(void)
+s32 sysregEnd(SceSize argSize __attribute__((unused)))
 {
     sceSysregIntrEnd();
     return 0;
@@ -143,10 +147,9 @@ s32 sceSysregSetAwEdramSize(s32 size)
     val = HW(0xBC100040);
     oldSize = (val >> 8) & 0x1;
     if (size)
-        val |= 0x100;
+        HW(0xBC100040) = val | 0x100;
     else
-        val &= ~0x100;
-    HW(0xBC100040) = val;
+        HW(0xBC100040) = val & ~0x100;
     sceKernelCpuResumeIntrWithSync(oldIntr);
     return oldSize;
 }
@@ -227,10 +230,17 @@ s32 sceSysregSetMasterPriv(s32 bits, s32 set)
 /* Subroutine sceSysregGetFuseId - Address 0x00001AF4 */
 u64 sceSysregGetFuseId(void)
 {
-    u32 low = HW(0xBC100090);
-    u32 high = HW(0xBC100094);
+    union {
+        u64 id;
+        struct {
+            u32 low;
+            u32 high;
+        } words;
+    } fuse;
 
-    return ((u64)high << 32) | low;
+    fuse.words.low = HW(0xBC100090);
+    fuse.words.high = HW(0xBC100094);
+    return fuse.id;
 }
 
 /* Subroutine sceSysregGetFuseConfig - Address 0x00001B18 */
@@ -290,7 +300,7 @@ f32 sceSysregPllGetBaseFrequency(void)
 /* Subroutine sceSysregPllUpdateFrequency - Address 0x00001CC4 */
 s32 sceSysregPllUpdateFrequency(void)
 {
-    g_pllFrequency = g_pllFrequencyTable[HW(0xBC100068) & 0xF];
+    PLL_UPDATE_FREQUENCY();
     return 0;
 }
 
@@ -320,7 +330,7 @@ s32 sceSysregPllSetOutSelect(s32 sel)
     val = HW(0xBC100068);
     oldSel = val & 0xF;
     HW(0xBC100068) = (val & ~0xF) | sel | 0x80;
-    g_pllFrequency = g_pllFrequencyTable[HW(0xBC100068) & 0xF];
+    PLL_UPDATE_FREQUENCY();
     sceKernelCpuResumeIntr(oldIntr);
     return oldSel;
 }

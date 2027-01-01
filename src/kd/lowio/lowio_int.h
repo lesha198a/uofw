@@ -10,22 +10,22 @@
 #include <common_header.h>
 
 /* Called by module_start / module_reboot_before (lowio.c), in this order. */
-s32 sysregInit(void);       /* sysreg_misc.c 0x1718 */
-s32 sysregEnd(void);        /* sysreg_misc.c 0x1760 */
-s32 gpioInit(void);         /* gpio.c 0x31B8 */
-s32 gpioEnd(void);          /* gpio.c 0x31D8 */
-s32 pwmInit(void);          /* pwm.c 0x3BFC */
-s32 pwmEnd(void);           /* pwm.c 0x3C1C */
-s32 i2cInit(void);          /* i2c.c 0x4B50 */
-s32 i2cEnd(void);           /* i2c.c 0x4C20 */
-s32 dmacplusInit(void);     /* dmacplus.c 0x5234 */
-s32 dmacplusEnd(void);      /* dmacplus.c 0x52B8 */
-s32 lcdcInit(void);         /* lcdc.c 0x887C */
-s32 lcdcEnd(void);          /* lcdc.c 0x889C */
-s32 nandInit(void);         /* nand.c 0x9814 */
-s32 nandEnd(void);          /* nand.c 0x9834 */
-s32 ddrInit(void);          /* ddr_pll.c 0xB014 */
-s32 ddrEnd(void);           /* ddr_pll.c 0xB060 */
+s32 sysregInit(SceSize argSize, const void *argp); /* sysreg_misc.c 0x1718 */
+s32 sysregEnd(SceSize argSize); /* sysreg_misc.c 0x1760 */
+s32 gpioInit(SceSize argSize, const void *argp); /* gpio.c 0x31B8 */
+s32 gpioEnd(SceSize argSize); /* gpio.c 0x31D8 */
+s32 pwmInit(SceSize argSize, const void *argp); /* pwm.c 0x3BFC */
+s32 pwmEnd(SceSize argSize); /* pwm.c 0x3C1C */
+s32 i2cInit(SceSize argSize, const void *argp); /* i2c.c 0x4B50 */
+s32 i2cEnd(SceSize argSize); /* i2c.c 0x4C20 */
+s32 dmacplusInit(SceSize argSize, const void *argp); /* dmacplus.c 0x5234 */
+s32 dmacplusEnd(SceSize argSize); /* dmacplus.c 0x52B8 */
+s32 lcdcInit(SceSize argSize, const void *argp); /* lcdc.c 0x887C */
+s32 lcdcEnd(SceSize argSize); /* lcdc.c 0x889C */
+s32 nandInit(SceSize argSize, const void *argp); /* nand.c 0x9814 */
+s32 nandEnd(SceSize argSize); /* nand.c 0x9834 */
+s32 ddrInit(SceSize argSize, const void *argp); /* ddr_pll.c 0xB014 */
+s32 ddrEnd(SceSize argSize); /* ddr_pll.c 0xB060 */
 
 /* sysreg.c: register bits without an export in 6.60 (clock enable 0xBC100058, I/O enable 0xBC100078). */
 s32 sysregDmacplusBusClockEnable(void);     /* 0x0280: bus clock bit 0x10 */

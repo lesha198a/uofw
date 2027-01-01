@@ -261,7 +261,7 @@ static s32 dmacplusIntrHandler(s32 intrNum, void *arg __attribute__((unused)), s
 }
 
 /* Subroutine dmacplusInit - Address 0x00005234 */
-s32 dmacplusInit(void)
+s32 dmacplusInit(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
 {
     sysregDmacplusBusClockEnable();
     g_dmacplusStatus.subIntrEnabled = 0;
@@ -277,7 +277,7 @@ s32 dmacplusInit(void)
 }
 
 /* Subroutine dmacplusEnd - Address 0x000052B8 */
-s32 dmacplusEnd(void)
+s32 dmacplusEnd(SceSize argSize __attribute__((unused)))
 {
     sceKernelUnregisterSysEventHandler(&g_dmacplusSysEvent);
     dmacplusSc128End();

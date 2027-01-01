@@ -629,14 +629,14 @@ s32 sceLcdc_driver_35F45B50(void)
     return ret;
 }
 /* Subroutine lcdcInit - Address 0x0000887C */
-s32 lcdcInit(void)
+s32 lcdcInit(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
 {
     lcdcHwInit();
     return 0;
 }
 
 /* Subroutine lcdcEnd - Address 0x0000889C */
-s32 lcdcEnd(void)
+s32 lcdcEnd(SceSize argSize __attribute__((unused)))
 {
     sceKernelUnregisterSysEventHandler(&g_lcdcSysEvent);
     return 0;

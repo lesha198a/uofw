@@ -14,7 +14,7 @@
 /* Subroutine sceClkcSetCpuGear - Address 0x00002A9C */
 s32 sceClkcSetCpuGear(u32 numerator, u32 denominator)
 {
-    if ((s32)numerator >= 512 || (s32)numerator > (s32)denominator || denominator == 0)
+    if ((s32)numerator > (s32)denominator || (s32)numerator >= 512 || denominator == 0)
         return SCE_ERROR_INVALID_VALUE;
 
     HW_CLKC_CPU_GEAR = ((numerator & 0x1FF) << 16) | (denominator & 0x1FF);
@@ -35,7 +35,7 @@ s32 sceClkcGetCpuGear(u32 *pNumerator, u32 *pDenominator)
 /* Subroutine sceClkcSetBusGear - Address 0x00002B1C */
 s32 sceClkcSetBusGear(u32 numerator, u32 denominator)
 {
-    if ((s32)numerator >= 512 || (s32)numerator > (s32)denominator || denominator == 0)
+    if ((s32)numerator > (s32)denominator || (s32)numerator >= 512 || denominator == 0)
         return SCE_ERROR_INVALID_VALUE;
 
     HW_CLKC_BUS_GEAR = ((numerator & 0x1FF) << 16) | (denominator & 0x1FF);
@@ -56,9 +56,13 @@ s32 sceClkcGetBusGear(u32 *pNumerator, u32 *pDenominator)
 /* Subroutine sceClkcSetCpuFrequency - Address 0x00002B9C */
 s32 sceClkcSetCpuFrequency(float cpuFrequency)
 {
-    s32 numerator = (s32)((cpuFrequency * 511.0f) / sceSysregPllGetFrequency());
+    f32 pllFrequency = sceSysregPllGetFrequency();
+    s32 numerator = (s32)((cpuFrequency * 511.0f) / pllFrequency);
 
-    numerator = pspMin(pspMax(numerator, 1), 0x1FF);
+    if (numerator < 1)
+        numerator = 1;
+    if (numerator > 0x1FF)
+        numerator = 0x1FF;
     HW_CLKC_CPU_GEAR = ((numerator & 0x1FF) << 16) | 0x1FF;
     pspSync();
     return SCE_ERROR_OK;
@@ -76,9 +80,13 @@ float sceClkcGetCpuFrequency(void)
 /* Subroutine sceClkcSetBusFrequency - Address 0x00002C48 */
 s32 sceClkcSetBusFrequency(float busFrequency)
 {
-    s32 numerator = (s32)((busFrequency * 1022.0f) / sceSysregPllGetFrequency());
+    f32 pllFrequency = sceSysregPllGetFrequency();
+    s32 numerator = (s32)((busFrequency * 1022.0f) / pllFrequency);
 
-    numerator = pspMin(pspMax(numerator, 1), 0x1FF);
+    if (numerator < 1)
+        numerator = 1;
+    if (numerator > 0x1FF)
+        numerator = 0x1FF;
     HW_CLKC_BUS_GEAR = ((numerator & 0x1FF) << 16) | 0x1FF;
     pspSync();
     return SCE_ERROR_OK;

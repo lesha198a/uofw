@@ -38,7 +38,7 @@ static s32 g_ddrPllParam[16] = { /* 0xC7C8 */
 };
 
 /* Subroutine ddrInit - Address 0x0000B014 */
-s32 ddrInit(void)
+s32 ddrInit(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
 {
     ddrSetup();
     memcpy((void *)DDR_PLL_STUB_ADDR, ddrChangePllStub, ddrChangePllStubEnd - ddrChangePllStub);
@@ -47,7 +47,7 @@ s32 ddrInit(void)
 }
 
 /* Subroutine ddrEnd - Address 0x0000B060 */
-s32 ddrEnd(void)
+s32 ddrEnd(SceSize argSize __attribute__((unused)))
 {
     sceKernelDmaRegisterDdrFlush(NULL);
     ddrRelease();

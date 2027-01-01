@@ -12,29 +12,29 @@
 #include "lowio_int.h"
 
 /* Subroutine module_start - Address 0x00001630 */
-s32 module_start(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
+s32 module_start(SceSize argSize, const void *argp)
 {
-    sysregInit();
-    gpioInit();
-    pwmInit();
-    i2cInit();
-    dmacplusInit();
-    lcdcInit();
-    nandInit();
-    ddrInit();
+    sysregInit(argSize, argp);
+    gpioInit(argSize, argp);
+    pwmInit(argSize, argp);
+    i2cInit(argSize, argp);
+    dmacplusInit(argSize, argp);
+    lcdcInit(argSize, argp);
+    nandInit(argSize, argp);
+    ddrInit(argSize, argp);
     return SCE_KERNEL_RESIDENT;
 }
 
 /* Subroutine module_reboot_before - Address 0x000016B8 */
-s32 module_reboot_before(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
+s32 module_reboot_before(SceSize argSize, const void *argp __attribute__((unused)))
 {
-    ddrEnd();
-    nandEnd();
-    lcdcEnd();
-    dmacplusEnd();
-    i2cEnd();
-    pwmEnd();
-    gpioEnd();
-    sysregEnd();
+    ddrEnd(argSize);
+    nandEnd(argSize);
+    lcdcEnd(argSize);
+    dmacplusEnd(argSize);
+    i2cEnd(argSize);
+    pwmEnd(argSize);
+    gpioEnd(argSize);
+    sysregEnd(argSize);
     return SCE_KERNEL_STOP_SUCCESS;
 }

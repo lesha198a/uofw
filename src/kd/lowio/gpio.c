@@ -101,6 +101,19 @@ static s32 gpioHwInit(void)
     return 0;
 }
 
+static inline s32 gpioGetPortMode(s32 port)
+{
+    s32 mode;
+
+    if (g_gpio.portMode & (1 << port))
+        mode = 0;
+    else if (g_gpio.reg40 & (1 << port))
+        mode = 1;
+    else
+        mode = 2;
+    return mode;
+}
+
 /* Subroutine sceGpioSetPortMode - Address 0x00002E24 */
 s32 sceGpioSetPortMode(s32 port, s32 mode)
 {
@@ -131,13 +144,7 @@ s32 sceGpioSetPortMode(s32 port, s32 mode)
 
     oldIntr = sceKernelCpuSuspendIntr();
 
-    oldMode = 0;
-    if (!(g_gpio.portMode & (1 << port))) {
-        oldMode = 1;
-        if (!(g_gpio.reg40 & (1 << port)))
-            oldMode = 2;
-    }
-
+    oldMode = gpioGetPortMode(port);
     g_gpio.portMode = (g_gpio.portMode & ~(1 << port)) | (outputBit << port);
     g_gpio.reg40 = (g_gpio.reg40 & ~(1 << port)) | (inputBit << port);
     HW_GPIO_PORT_MODE = g_gpio.portMode;
@@ -155,18 +162,10 @@ s32 sceGpioSetPortMode(s32 port, s32 mode)
 /* Subroutine sceGpioGetPortMode - Address 0x00002F80 */
 s32 sceGpioGetPortMode(s32 port)
 {
-    s32 mode;
-
     if ((u32)port >= 32)
         return SCE_ERROR_INVALID_INDEX;
 
-    mode = 0;
-    if (!(g_gpio.portMode & (1 << port))) {
-        mode = 1;
-        if (!(g_gpio.reg40 & (1 << port)))
-            mode = 2;
-    }
-    return mode;
+    return gpioGetPortMode(port);
 }
 
 /* Subroutine sceGpioSetIntrMode - Address 0x00002FD0 */
@@ -243,14 +242,14 @@ s32 sceGpioGetIntrMode(s32 port)
 }
 
 /* Subroutine gpioInit - Address 0x000031B8 */
-s32 gpioInit(void)
+s32 gpioInit(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
 {
     gpioHwInit();
     return 0;
 }
 
 /* Subroutine gpioEnd - Address 0x000031D8 */
-s32 gpioEnd(void)
+s32 gpioEnd(SceSize argSize __attribute__((unused)))
 {
     sceKernelUnregisterSysEventHandler(&g_gpioSysEvent);
     sceKernelReleaseIntrHandler(SCE_GPIO_INT);
@@ -296,16 +295,18 @@ s32 sceGpioEnableIntr(s32 port)
 {
     s32 oldIntr;
     u32 oldEnabled;
+    s32 wasEnabled;
 
     if ((u32)port >= 32)
         return SCE_ERROR_INVALID_INDEX;
 
     oldIntr = sceKernelCpuSuspendIntr();
     oldEnabled = g_gpio.intrEnabled;
+    wasEnabled = (oldEnabled >> port) & 1;
     g_gpio.intrEnabled = oldEnabled | (1 << port);
     HW_GPIO_INTR_ENABLE = (HW_GPIO_INTR_ENABLE & g_gpio.allowedMask) | g_gpio.intrEnabled;
     sceKernelCpuResumeIntr(oldIntr);
-    return (oldEnabled >> port) & 1;
+    return wasEnabled;
 }
 
 /* Subroutine sceGpioDisableIntr - Address 0x00003338 */
@@ -313,16 +314,18 @@ s32 sceGpioDisableIntr(s32 port)
 {
     s32 oldIntr;
     u32 oldEnabled;
+    s32 wasEnabled;
 
     if ((u32)port >= 32)
         return SCE_ERROR_INVALID_INDEX;
 
     oldIntr = sceKernelCpuSuspendIntr();
     oldEnabled = g_gpio.intrEnabled;
+    wasEnabled = (oldEnabled >> port) & 1;
     g_gpio.intrEnabled = oldEnabled & ~(1 << port);
     HW_GPIO_INTR_ENABLE = (HW_GPIO_INTR_ENABLE & g_gpio.allowedMask) | g_gpio.intrEnabled;
     sceKernelCpuResumeIntr(oldIntr);
-    return (oldEnabled >> port) & 1;
+    return wasEnabled;
 }
 
 /* Subroutine sceGpioQueryIntr - Address 0x000033C8 */
@@ -364,6 +367,7 @@ s32 sceGpioSetCapturePort(s32 no, s32 port)
 {
     s32 oldIntr;
     u32 oldCapture;
+    s32 oldPort;
 
     if ((u32)no >= 4 || port < 0 || port >= 32)
         return SCE_ERROR_INVALID_INDEX;
@@ -372,8 +376,9 @@ s32 sceGpioSetCapturePort(s32 no, s32 port)
     oldCapture = g_gpio.capturePort;
     g_gpio.capturePort = (oldCapture & ~(0x1F << (no << 3))) | (port << (no << 3));
     HW_GPIO_CAPTURE_PORT = g_gpio.capturePort;
+    oldPort = (oldCapture >> (no << 3)) & 0x1F;
     sceKernelCpuResumeIntrWithSync(oldIntr);
-    return (oldCapture >> (no << 3)) & 0x1F;
+    return oldPort;
 }
 
 /* Subroutine sceGpioEnableTimerCapture - Address 0x00003538 */
@@ -381,6 +386,7 @@ s32 sceGpioEnableTimerCapture(s32 no)
 {
     s32 oldIntr;
     u32 oldCapture;
+    s32 wasEnabled;
 
     if ((u32)no >= 4)
         return SCE_ERROR_INVALID_INDEX;
@@ -389,8 +395,9 @@ s32 sceGpioEnableTimerCapture(s32 no)
     oldCapture = g_gpio.timerCapture;
     g_gpio.timerCapture = oldCapture | (1 << no);
     HW_GPIO_TIMER_CAPTURE = g_gpio.timerCapture;
+    wasEnabled = (oldCapture >> no) & 1;
     sceKernelCpuResumeIntrWithSync(oldIntr);
-    return (oldCapture >> no) & 1;
+    return wasEnabled;
 }
 
 /* Subroutine sceGpioDisableTimerCapture - Address 0x000035AC */
@@ -398,6 +405,7 @@ s32 sceGpioDisableTimerCapture(s32 no)
 {
     s32 oldIntr;
     u32 oldCapture;
+    s32 wasEnabled;
 
     if ((u32)no >= 4)
         return SCE_ERROR_INVALID_INDEX;
@@ -406,8 +414,9 @@ s32 sceGpioDisableTimerCapture(s32 no)
     oldCapture = g_gpio.timerCapture;
     g_gpio.timerCapture = oldCapture & ~(1 << no);
     HW_GPIO_TIMER_CAPTURE = g_gpio.timerCapture;
+    wasEnabled = (oldCapture >> no) & 1;
     sceKernelCpuResumeIntrWithSync(oldIntr);
-    return (oldCapture >> no) & 1;
+    return wasEnabled;
 }
 
 /* Subroutine gpioSysEventHandler - Address 0x00003628 */
@@ -421,12 +430,12 @@ static s32 gpioSysEventHandler(s32 eventId, char *eventName __attribute__((unuse
         sceSysregGpioClkEnable();
         g_gpio.portMode = HW_GPIO_PORT_MODE;
         g_gpio.reg40 = HW_GPIO_INPUT_MODE;
-        g_gpio.timerCapture = 0;
         g_gpio.intrEnabled = 0;
         g_gpio.reg10 = 0;
         g_gpio.reg14 = 0;
         g_gpio.reg18 = 0;
         g_gpio.capturePort = 0;
+        g_gpio.timerCapture = 0;
         HW_GPIO_INTR_ENABLE = 0;
         break;
     }

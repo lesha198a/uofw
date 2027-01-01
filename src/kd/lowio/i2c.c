@@ -94,16 +94,16 @@ static s32 i2cSysEventHandler(s32 eventId, char *eventName __attribute__((unused
         if (g_i2c.busy != 0)
             return -1;
         return 0;
-    case SCE_SYSTEM_RESUME_EVENT_MELT:
-        g_i2c.pollingMode = 0;
+    case SCE_SYSTEM_SUSPEND_EVENT_PHASE0_15:
+        g_i2c.pollingMode = 1;
         break;
     case SCE_SYSTEM_RESUME_EVENT_PHASE0_4:
         sysregI2cClkEnable();
         sysregI2cIoEnable();
         sceI2cSetClock(g_i2c.clock1, g_i2c.clock2);
         break;
-    case SCE_SYSTEM_SUSPEND_EVENT_PHASE0_15:
-        g_i2c.pollingMode = 1;
+    case SCE_SYSTEM_RESUME_EVENT_MELT:
+        g_i2c.pollingMode = 0;
         break;
     }
     return 0;
@@ -339,9 +339,16 @@ s32 sceI2cMasterTransmitReceive(u32 txAddr, u8 *txData, s32 txSize, u32 rxAddr, 
 }
 
 /* Subroutine i2cInit - Address 0x00004B50 */
-s32 i2cInit(void)
+s32 i2cInit(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
 {
-    __builtin_memset(&g_i2c, 0, sizeof(g_i2c));
+    g_i2c.eventId = 0;
+    g_i2c.mutexId = 0;
+    g_i2c.pollingMode = 0;
+    g_i2c.busy = 0;
+    g_i2c.debugHandlers = NULL;
+    g_i2c.clock1 = 0;
+    g_i2c.clock2 = 0;
+    *(u32 *)&g_i2c.status = 0;  /* and the padding behind it */
 
     sysregI2cClkEnable();
     sysregI2cIoEnable();
@@ -355,7 +362,7 @@ s32 i2cInit(void)
 }
 
 /* Subroutine i2cEnd - Address 0x00004C20 */
-s32 i2cEnd(void)
+s32 i2cEnd(SceSize argSize __attribute__((unused)))
 {
     sceKernelUnregisterSysEventHandler(&g_i2cSysEvent);
     sceKernelReleaseIntrHandler(SCE_I2C_INT);

@@ -498,14 +498,14 @@ s32 sceNandReadExtraOnly(u32 ppn, void *spare, u32 len)
 }
 
 /* Subroutine nandInit - Address 0x00009814 */
-s32 nandInit(void)
+s32 nandInit(SceSize argSize __attribute__((unused)), const void *argp __attribute__((unused)))
 {
     nandHwInit();
     return 0;
 }
 
 /* Subroutine nandEnd - Address 0x00009834 */
-s32 nandEnd(void)
+s32 nandEnd(SceSize argSize __attribute__((unused)))
 {
     sceNandLock(0);
     sceKernelUnregisterSysEventHandler(&g_nandSysEvent);
