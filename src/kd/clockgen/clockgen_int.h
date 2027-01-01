@@ -50,4 +50,4 @@ static s32 _sceClockgenSetControl1(s32 bus, SceBool mode);
  *
  * @return SCE_ERROR_OK, otherwise <0 on error.
  */
-static s32 _cy27040_write_register(u8 idx, u8 val);
+static s32 _cy27040_write_register(u32 idx, s32 val);
