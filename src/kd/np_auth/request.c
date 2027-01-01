@@ -227,22 +227,29 @@ s32 npAuthRequestSetLogin(NpAuthRequest *req, const char *loginId, const char *p
     SceSize passwordLen;
     s32 ret;
 
-    loginIdLen = 0;
     if (loginId != NULL)
         loginIdLen = sceNetStrlen(loginId);
+    else
+        loginIdLen = 0;
     passwordLen = 0;
     if (password != NULL)
         passwordLen = sceNetStrlen(password);
 
-    if (req == NULL)
-        return SCE_NP_AUTH_ERROR_INVALID_ARGUMENT;
-    if (loginIdLen == 0 || passwordLen == 0)
-        return SCE_NP_AUTH_ERROR_INVALID_CREDENTIAL;
+    if (req == NULL) {
+        ret = SCE_NP_AUTH_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    if (loginIdLen == 0 || passwordLen == 0) {
+        ret = SCE_NP_AUTH_ERROR_INVALID_CREDENTIAL;
+        goto end;
+    }
 
     ret = npAuthRequestAddParam(req, NP_AUTH_PARAM_LOGIN_ID, loginId, loginIdLen);
     if (ret < 0)
-        return ret;
-    return npAuthRequestAddParam(req, NP_AUTH_PARAM_PASSWORD, password, passwordLen);
+        goto end;
+    ret = npAuthRequestAddParam(req, NP_AUTH_PARAM_PASSWORD, password, passwordLen);
+end:
+    return ret;
 }
 
 /* Subroutine npAuthRequestSetEntitlement - Address 0x000012AC */
@@ -256,17 +263,23 @@ s32 npAuthRequestSetEntitlement(NpAuthRequest *req, const char *entitlementId, u
     if (entitlementId != NULL)
         len = sceNetStrlen(entitlementId);
 
-    if (req == NULL)
-        return SCE_NP_AUTH_ERROR_INVALID_ARGUMENT;
-    if (len - 1 >= SCE_NP_AUTH_ENTITLEMENT_ID_SIZE)
-        return SCE_NP_AUTH_ERROR_INVALID_ENTITLEMENT_ID;
+    if (req == NULL) {
+        ret = SCE_NP_AUTH_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    if (len - 1 >= SCE_NP_AUTH_ENTITLEMENT_ID_SIZE) {
+        ret = SCE_NP_AUTH_ERROR_INVALID_ENTITLEMENT_ID;
+        goto end;
+    }
 
     req->hasEntitlement = 1;
     ret = npAuthRequestAddParam(req, NP_AUTH_PARAM_ENTITLEMENT_ID, entitlementId, len);
     if (ret < 0)
-        return ret;
+        goto end;
     sceNetSprintf(str, "%u", consumedCount);
-    return npAuthRequestAddParam(req, NP_AUTH_PARAM_CONSUMED_COUNT, str, sceNetStrlen(str));
+    ret = npAuthRequestAddParam(req, NP_AUTH_PARAM_CONSUMED_COUNT, str, sceNetStrlen(str));
+end:
+    return ret;
 }
 
 /* Subroutine npAuthRequestSetCookie - Address 0x0000136C */

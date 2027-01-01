@@ -1063,8 +1063,10 @@ u32 tcp_mss_to_advertise(const struct ifnet *ifp, s32 af, struct tcpcb *tp)
         mss -= hdrsiz;
 
     usermss = tp->t_usermss;
-    if (usermss != 0 && usermss < mss)
-        return usermss;
+    if (usermss != 0) {
+        if (usermss < mss)
+            return usermss;
+    }
     return max(tcp_mssdflt, mss);
 }
 

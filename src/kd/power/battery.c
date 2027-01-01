@@ -1780,17 +1780,15 @@ s32 scePowerGetBatteryChargingStatus(void)
     oldK1 = pspShiftK1(); // 0x000057A0
 
     /* If no battery is equipped we return with an error. */
-    if (g_Battery.batteryAvailabilityStatus == BATTERY_AVAILABILITY_STATUS_BATTERY_NOT_INSTALLED) // 0x0000579C
-    {
-        pspSetK1(oldK1);
-        return SCE_POWER_ERROR_NO_BATTERY;
+    if (g_Battery.batteryAvailabilityStatus == BATTERY_AVAILABILITY_STATUS_BATTERY_NOT_INSTALLED) { // 0x0000579C
+        batteryChargingStatus = SCE_POWER_ERROR_NO_BATTERY;
+        goto end;
     }
 
     /* If the power service is currently busy detecting the battery status we return with an error. */
-    if (g_Battery.batteryAvailabilityStatus == BATTERY_AVAILABILITY_STATUS_BATTERY_IS_BEING_DETECTED) // 0x000057AC
-    {
-        pspSetK1(oldK1);
-        return SCE_POWER_ERROR_DETECTING;
+    if (g_Battery.batteryAvailabilityStatus == BATTERY_AVAILABILITY_STATUS_BATTERY_IS_BEING_DETECTED) { // 0x000057AC
+        batteryChargingStatus = SCE_POWER_ERROR_DETECTING;
+        goto end;
     }
 
     /* 
@@ -1799,43 +1797,32 @@ s32 scePowerGetBatteryChargingStatus(void)
      */
 
     /* Check if the PSP system is connected to an external power source with an AC adapter. */
-    if (sceSysconIsAcSupplied()) // 0x000057BC
-    {
+    if (sceSysconIsAcSupplied()) { // 0x000057BC
         /* We are connected via an AC adapter. Check if battery charging is forbidden. */
-        if (g_Battery.batteryForbidChargingNetCounter != 0) // 0x000057C8
-        {
+        if (g_Battery.batteryForbidChargingNetCounter != 0) { // 0x000057C8
             /* Battery charging is forbidden. */
             batteryChargingStatus = SCE_POWER_BATTERY_CHARGING_STATUS_CHARGING_FORBIDDEN; // 0x000057CC
-        }
-        else
-        {
+        } else {
             /* Battery charging is not forbidden. Obtain the battery charging status. */
             batteryChargingStatus = (g_Battery.powerSupplyStatus & SCE_SYSCON_POWER_SUPPLY_STATUS_BATTERY_CHARGING)
                 ? SCE_POWER_BATTERY_CHARGING_STATUS_CHARGING
                 : SCE_POWER_BATTERY_CHARGING_STATUS_NOT_CHARGING; // 0x000057D0 & 0x000057D4
         }
-    }
-    else
-    {
+    } else {
         /* The PSP device is not connected via an AC adapter to an external power source. */
 
         // TODO: Figure out what is being checked here.
         if (g_Battery.unk32 != 0) // 0x000057F4
-        {
             batteryChargingStatus = SCE_POWER_BATTERY_CHARGING_STATUS_NOT_CHARGING_UNKNOWN_STATUS_3; // 0x000057F8
-        }
-        else if (!g_Battery.isUsbChargingEnabled || !(g_Battery.powerSupplyStatus & 0x40) || !g_Battery.isBatteryCharging) // 0x00005800 & 0x00005810 & 0x0000581C
-        {
+        else if (!g_Battery.isUsbChargingEnabled || !(g_Battery.powerSupplyStatus & 0x40) || !g_Battery.isBatteryCharging) { // 0x00005800 & 0x00005810 & 0x0000581C
             /* If the PSP system is not charging over USB, the battery is not charging. */
             batteryChargingStatus = SCE_POWER_BATTERY_CHARGING_STATUS_NOT_CHARGING; // 0x00005804
-        }
-        else
-        {
+        } else {
             /* The battery is charging over USB. */
             batteryChargingStatus = SCE_POWER_BATTERY_CHARGING_STATUS_CHARGING; // 0x00005820
         }
     }
-
+end:
     pspSetK1(oldK1);
     return batteryChargingStatus;
 }

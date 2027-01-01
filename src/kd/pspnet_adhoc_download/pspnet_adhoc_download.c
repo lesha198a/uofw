@@ -694,8 +694,8 @@ static s32 ServerStart(s32 eventPriority, s32 eventStackSize, s32 eventPartition
         return res;
     }
     if (g_server->progress != NULL && g_server->progress->size >= sizeof(*g_server->progress)) {
-        g_server->progress->sentSize = 0;
         g_server->progress->totalSize = 0;
+        g_server->progress->sentSize = 0;
     }
     return SCE_ERROR_OK;
 }
@@ -1405,7 +1405,7 @@ static void QueueRemove(Queue *queue, QueueItem *item)
         }
         prev = cur;
     }
-    if (queue->tail == item)
+    if (item == queue->tail)
         queue->tail = prev;
     item->next = NULL;
 }

@@ -114,13 +114,13 @@ s32 module_start(SceSize args __attribute__((unused)), void *argp __attribute__(
 {
     g_dnasRebooting = 0;
     g_dnas.sema = sceKernelCreateSema("SceIoFilemgrDNAS1", 0, 1, 1, NULL);
-    if (g_dnas.sema < 0) {
-        sceKernelMemset(&g_dnas, 0, sizeof(g_dnas));
-        sceKernelMemset(&g_dnasWork, 0, sizeof(g_dnasWork));
-        return 1;
+    if (g_dnas.sema >= 0) {
+        sceIoAddHook((SceIoHookType *)&g_dnasHook);
+        return 0;
     }
-    sceIoAddHook((SceIoHookType *)&g_dnasHook);
-    return 0;
+    sceKernelMemset(&g_dnas, 0, sizeof(g_dnas));
+    sceKernelMemset(&g_dnasWork, 0, sizeof(g_dnasWork));
+    return 1;
 }
 
 /* Subroutine module_stop - Address 0x00000140 */

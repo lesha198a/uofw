@@ -499,7 +499,10 @@ static s32 discoverNext(void)
         return SCE_ERROR_OK;
     }
 
-    if ((u64)sceKernelGetSystemTimeWide() < g_deadline) {
+    if ((u64)sceKernelGetSystemTimeWide() >= g_deadline) {
+        g_param->result = SCE_NET_ADHOC_DISCOVER_RESULT_TIMEOUT;
+        g_state = DISCOVER_STATE_DONE;
+    } else {
         switch (g_type) {
         case DISCOVER_TYPE_CREATE:
             g_state = DISCOVER_STATE_CREATE;
@@ -513,9 +516,6 @@ static s32 discoverNext(void)
             g_state = DISCOVER_STATE_MODE0_START;
             break;
         }
-    } else {
-        g_param->result = SCE_NET_ADHOC_DISCOVER_RESULT_TIMEOUT;
-        g_state = DISCOVER_STATE_DONE;
     }
     return SCE_ERROR_OK;
 }

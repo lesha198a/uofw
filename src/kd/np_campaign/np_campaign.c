@@ -81,13 +81,19 @@ s32 sceNpCamp_486E4110(void)
 {
     s32 ret;
 
-    if (g_campInitialized != 0)
-        return SCE_NP_CAMP_ERROR_ALREADY_INITIALIZED;
+    if (g_campInitialized != 0) {
+        ret = SCE_NP_CAMP_ERROR_ALREADY_INITIALIZED;
+        goto end;
+    }
     ret = campInit();
     if (ret < 0)
-        return ret;
+        goto end;
     g_campInitialized = 1;
-    return 0;
+    ret = 0;
+    return ret;
+
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCamp_A2D126CC - Address 0x000001F4 */

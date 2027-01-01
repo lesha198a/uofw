@@ -364,13 +364,13 @@ s32 ps3Start(void)
     if (fpl < 0)
         return SCE_ERROR_USBSTOR_NO_MEMORY;
     g_ps3.fpl = fpl;
-    if (sceKernelTryAllocateFpl(fpl, &block) < 0) {
-        sceKernelDeleteFpl(g_ps3.fpl);
-        return SCE_ERROR_USBSTOR_NO_MEMORY;
+    if (sceKernelTryAllocateFpl(fpl, &block) >= 0) {
+        g_ps3.buf = block;
+        g_ps3.out = (u8 *)block + 0x1040;
+        return SCE_ERROR_OK;
     }
-    g_ps3.out = (u8 *)block + 0x1040;
-    g_ps3.buf = block;
-    return SCE_ERROR_OK;
+    sceKernelDeleteFpl(g_ps3.fpl);
+    return SCE_ERROR_USBSTOR_NO_MEMORY;
 }
 
 /* Subroutine sub_0000052C - Address 0x0000052C */
@@ -386,13 +386,13 @@ s32 pcStart(void)
     if (fpl < 0)
         return SCE_ERROR_USBSTOR_NO_MEMORY;
     g_pc.fpl = fpl;
-    if (sceKernelTryAllocateFpl(fpl, &block) < 0) {
-        sceKernelDeleteFpl(g_pc.fpl);
-        return SCE_ERROR_USBSTOR_NO_MEMORY;
+    if (sceKernelTryAllocateFpl(fpl, &block) >= 0) {
+        g_pc.out = block;
+        g_pc.buf = (u8 *)block + 128;
+        return SCE_ERROR_OK;
     }
-    g_pc.buf = (u8 *)block + 128;
-    g_pc.out = block;
-    return SCE_ERROR_OK;
+    sceKernelDeleteFpl(g_pc.fpl);
+    return SCE_ERROR_USBSTOR_NO_MEMORY;
 }
 
 /* Subroutine sub_000005CC - Address 0x000005CC */
@@ -705,7 +705,13 @@ static s32 pcSetAct(u8 *buf, s8 *sense)
         sense[SENSE_ASCQ] = 0;
         return -1;
     }
-    if (pcDecAct(act) < 0 || sceNpDrmVerifyAct(act) < 0) {
+    if (pcDecAct(act) < 0) {
+        sense[SENSE_KEY] = SENSE_KEY_VENDOR;
+        sense[SENSE_ASC] = SENSE_ASC_BAD_ACT;
+        sense[SENSE_ASCQ] = 0;
+        return -1;
+    }
+    if (sceNpDrmVerifyAct(act) < 0) {
         sense[SENSE_KEY] = SENSE_KEY_VENDOR;
         sense[SENSE_ASC] = SENSE_ASC_BAD_ACT;
         sense[SENSE_ASCQ] = 0;
@@ -841,10 +847,10 @@ static s32 pcCmdAuth1Result(u8 *cdb, s8 *sense)
     }
     if (sceUsbstorSendData(out, len, USB_TIMEOUT) < 0)
         return -1;
-    if (type != 0)
-        g_pc.state = PC_STATE_IDLE;
-    else
+    if (type == 0)
         g_pc.state = PC_STATE_AUTH1_SENT;
+    else
+        g_pc.state = PC_STATE_IDLE;
     return 0;
 }
 

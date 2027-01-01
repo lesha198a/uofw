@@ -528,25 +528,28 @@ SceKernelDeci2Ops *sceKernelDeci2pReferOperations(void)
 /* Subroutine sceKernelGetMEeDramSaveAddr - Address 0x00011870 */
 s32 sceKernelGetMEeDramSaveAddr(void)
 {
-    if (gSysmemModel != 0) {
+    if (gSysmemModel == 0) {
+        return g_MemInfo.vshell->addr;
+    } else {
         // 11894
-        if (g_MemInfo.extVshell == 0) {
+        if (g_MemInfo.extVshell != 0) {
+            return g_MemInfo.extVshell->addr;
+        } else {
             // 118A8
             return g_MemInfo.vshell->addr + 0x400000;
-        } else
-            return g_MemInfo.extVshell->addr;
-    } else
-        return g_MemInfo.vshell->addr;
+        }
+    }
 }
 
 /* Subroutine sceKernelGetAWeDramSaveAddr - Address 0x000118B8 */
 s32 sceKernelGetAWeDramSaveAddr(void)
 {
-    if (gSysmemModel != 0) {
+    if (gSysmemModel == 0) {
+        return g_MemInfo.vshell->addr + 0x200000;
+    } else {
         // 118E0
         return g_MemInfo.vshell->addr;
-    } else
-        return g_MemInfo.vshell->addr + 0x200000;
+    }
 }
 
 /* Subroutine sceKernelGetMEeDramSaveSize - Address 0x000118EC */
@@ -594,8 +597,8 @@ s32 sceKernelSetUsersystemLibWork(s32 *cmdList, s32 (*sceGeListUpdateStallAddr_l
     // 11980
     g_UsersystemLibWork.cmdList = cmdList;
     g_UsersystemLibWork.sceGeListUpdateStallAddr_lazy = sceGeListUpdateStallAddr_lazy;
-    g_UsersystemLibWork.lazySyncData = lazy;
     g_UsersystemLibWork.size = sizeof g_UsersystemLibWork;
+    g_UsersystemLibWork.lazySyncData = lazy;
     pspSetK1(oldK1);
     return 0;
 }

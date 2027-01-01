@@ -2504,25 +2504,22 @@ exit:
 
 /* Subroutine isofsDrvDevctl - Address 0x00003E4C */
 int isofsDrvDevctl(SceIoIob *iob, char *dev, int cmd, void *indata, SceSize inlen, void *outdata, SceSize outlen) {
-    if (iob == NULL || dev == NULL || cmd < 1) {
+    if (iob == NULL || dev == NULL || cmd < 1)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
-    }
     IsofsUnit *unit = isofsGetUnit(iob->i_unit);
-    if (unit == NULL || g_isofsMounted == 0) {
+    if (unit == NULL || g_isofsMounted == 0)
         return SCE_ERROR_ERRNO_DEVICE_NOT_FOUND;
-    }
     u32 devLen = strlen(dev);
-    if (devLen >= 0x20) {
+    if (devLen >= 0x20)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
-    }
     s32 ret = sceKernelWaitSema(unit->semaId, 1, NULL);
-    if (ret < 0) {
+    if (ret < 0)
         return ret;
-    }
     ret = 0;
-    if (cmd != 0x208810 && cmd != 0x208811) {
-        ret = sceIoDevctl(dev, cmd, indata, inlen, outdata, outlen);
-    }
+    if (cmd == 0x208810 || cmd == 0x208811)
+        goto end;
+    ret = sceIoDevctl(dev, cmd, indata, inlen, outdata, outlen);
+end:
     sceKernelSignalSema(unit->semaId, 1);
     return sceUmd_040A7090(ret);
 }
@@ -3037,14 +3034,13 @@ s32 isofsSetBlockDevHandler(IsofsUnit *unit) {
 
 /* Subroutine isofsUmd_1f100a6_1f100a7 - Address 0x00005048 */
 s32 isofsUmd_1f100a6_1f100a7(IsofsUnit *unit, IsofsFile *file, s32 flag) {
-    if (unit == NULL || file == NULL) {
+    if (unit == NULL || file == NULL)
         return SCE_ERROR_ERRNO_INVALID_ARGUMENT;
-    }
     s32 indata = file->unkA;
     u32 cmd = 0x1f300a7;
-    if (flag == 0) {
-        cmd = 0x1f100a6;
-    }
+    if (flag != 0)
+        return sceIoDevctl(unit->blockDev, cmd, &indata, sizeof(indata), NULL, 0);
+    cmd = 0x1f100a6;
     return sceIoDevctl(unit->blockDev, cmd, &indata, sizeof(indata), NULL, 0);
 }
 

@@ -243,10 +243,11 @@ s32 sceVideocodecInit(SceVideocodecCodec *info, u32 type)
 
     oldK1 = pspShiftK1();
     ret = videocodecCheckInit(info, type);
-    if (ret == SCE_ERROR_OK) {
-        videocodecFlushInit(info, type);
-        ret = videocodecMeError(sceMeVideo_driver_E8CD3C75(type, info));
-    }
+    if (ret != SCE_ERROR_OK)
+        goto end;
+    videocodecFlushInit(info, type);
+    ret = videocodecMeError(sceMeVideo_driver_E8CD3C75(type, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -259,11 +260,12 @@ s32 sceVideocodecDecode(SceVideocodecCodec *info, u32 type)
 
     oldK1 = pspShiftK1();
     ret = videocodecCheckDecode(info, type);
-    if (ret == SCE_ERROR_OK) {
-        videocodecFlushDecode(info, type);
-        videocodecInvalidateOutput(info, type);
-        ret = videocodecMeError(sceMeVideo_driver_8768915D(type, info));
-    }
+    if (ret != SCE_ERROR_OK)
+        goto end;
+    videocodecFlushDecode(info, type);
+    videocodecInvalidateOutput(info, type);
+    ret = videocodecMeError(sceMeVideo_driver_8768915D(type, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -276,11 +278,12 @@ s32 sceVideocodecStop(SceVideocodecCodec *info, u32 type)
 
     oldK1 = pspShiftK1();
     ret = videocodecCheckStop(info, type);
-    if (ret == SCE_ERROR_OK) {
-        videocodecFlushStop(info, type);
-        videocodecInvalidateOutput(info, type);
-        ret = videocodecMeError(sceMeVideo_driver_4D78330C(type, info));
-    }
+    if (ret != SCE_ERROR_OK)
+        goto end;
+    videocodecFlushStop(info, type);
+    videocodecInvalidateOutput(info, type);
+    ret = videocodecMeError(sceMeVideo_driver_4D78330C(type, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }

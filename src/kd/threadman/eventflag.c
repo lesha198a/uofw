@@ -425,8 +425,11 @@ int sceKernelPollEventFlag(int evid, u32 bits, u32 wait_, u32 *outBits_)
         pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
     }
-    if ((wait & ~SCE_THREADMAN_EVENT_FLAG_WAIT_MASK) != 0
-        || (wait & (SCE_KERNEL_EW_CLEAR_ALL | SCE_KERNEL_EW_CLEAR_PAT))
+    if ((wait & ~SCE_THREADMAN_EVENT_FLAG_WAIT_MASK) != 0) {
+        pspSetK1(oldK1);
+        return SCE_ERROR_KERNEL_ILLEGAL_MODE;
+    }
+    if ((wait & (SCE_KERNEL_EW_CLEAR_ALL | SCE_KERNEL_EW_CLEAR_PAT))
         == (SCE_KERNEL_EW_CLEAR_ALL | SCE_KERNEL_EW_CLEAR_PAT)) {
         pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ILLEGAL_MODE;
@@ -463,19 +466,19 @@ int sceKernelPollEventFlag(int evid, u32 bits, u32 wait_, u32 *outBits_)
     matched = THREADMAN_EVENT_FLAG_MATCH(eventFlag->curPattern, bits, wait);
     if (outBits != NULL)
         *outBits = eventFlag->curPattern;
-    if (!matched) {
+    if (matched) {
+        if (wait & SCE_KERNEL_EW_CLEAR_ALL)
+            eventFlag->curPattern = 0;
+        if (wait & SCE_KERNEL_EW_CLEAR_PAT)
+            eventFlag->curPattern &= ~bits;
+
         sceKernelCpuResumeIntr(intr);
         pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_EVENT_FLAG_POLL_FAILED;
+        return SCE_ERROR_OK;
     }
-    if (wait & SCE_KERNEL_EW_CLEAR_ALL)
-        eventFlag->curPattern = 0;
-    if (wait & SCE_KERNEL_EW_CLEAR_PAT)
-        eventFlag->curPattern &= ~bits;
-
     sceKernelCpuResumeIntr(intr);
     pspSetK1(oldK1);
-    return SCE_ERROR_OK;
+    return SCE_ERROR_KERNEL_EVENT_FLAG_POLL_FAILED;
 }
 
 // Subroutine sceKernelCancelEventFlag - Address 0x00005DB4

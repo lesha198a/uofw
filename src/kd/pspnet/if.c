@@ -497,8 +497,11 @@ s32 _sce_pspnet_ifp_ifioctl_wait(struct ifnet *ifp, u32 cmd, void *data)
 {
     s32 ret;
 
-    if (ifp->if_ioctl == NULL)
-        return -1;
+    if (ifp->if_ioctl == NULL) {
+    failed:
+        ret = -1;
+        goto end;
+    }
 
     while (ifp->if_ioctl_pending > 0) {
         sceKernelWaitSema(ifp->if_ioctl_done_sema, 1, NULL);
@@ -507,11 +510,12 @@ s32 _sce_pspnet_ifp_ifioctl_wait(struct ifnet *ifp, u32 cmd, void *data)
 
     ifp->if_ioctl_result = 0;
     if (ifp->if_ioctl(ifp, cmd, data) != 0)
-        return -1;
+        goto failed;
 
     sceKernelWaitSema(ifp->if_ioctl_done_sema, 1, NULL);
     ret = ifp->if_ioctl_result;
     ifp->if_ioctl_pending--;
+end:
     return ret;
 }
 

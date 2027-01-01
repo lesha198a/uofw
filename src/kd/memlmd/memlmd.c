@@ -751,8 +751,8 @@ static s32 memlmdIntrHandler(s32 unk __attribute__((unused)), SceMemlmdKirk *kir
 {
     if (kirk->op == 1) {
         kirk->result = HW(HW_KIRK_COMMAND_RESULT);
-        kirk->op = 0;
         kirk->status = HW(HW_KIRK_STATUS);
+        kirk->op = 0;
         HW(HW_KIRK_COMMAND_END) = HW(HW_KIRK_STATUS);
         pspSync();
         sceKernelSetEventFlag(kirk->eventFlagId, 1);
@@ -963,13 +963,18 @@ int sceUtilsBufferCopy(u8 *outbuff, u8 *inbuff, int cmd)
 {
     s32 status;
 
-    if (sceKernelWaitSema(g_kirk.semaId, 1, NULL) != SCE_ERROR_OK)
-        return -1;
+    if (sceKernelWaitSema(g_kirk.semaId, 1, NULL) != SCE_ERROR_OK) {
+        status = -1;
+        goto end;
+    }
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 1);
     status = memlmdKirkAsync(outbuff, 0, inbuff, 0, cmd, 1);
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 0);
-    if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK)
-        return -1;
+    if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK) {
+        status = -1;
+        goto end;
+    }
+end:
     return status;
 }
 
@@ -978,13 +983,18 @@ int sceUtilsBufferCopyByPolling(u8 *outbuff, u8 *inbuff, int cmd)
 {
     s32 status;
 
-    if (sceKernelPollSema(g_kirk.semaId, 1) != SCE_ERROR_OK)
-        return -1;
+    if (sceKernelPollSema(g_kirk.semaId, 1) != SCE_ERROR_OK) {
+        status = -1;
+        goto end;
+    }
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 1);
     status = memlmdKirkPolling(outbuff, 0, inbuff, 0, cmd, 1);
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 0);
-    if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK)
-        return -1;
+    if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK) {
+        status = -1;
+        goto end;
+    }
+end:
     return status;
 }
 
@@ -993,13 +1003,18 @@ int sceUtilsBufferCopyWithRange(u8 *outbuff, int outsize, u8 *inbuff, int insize
 {
     s32 status;
 
-    if (sceKernelWaitSema(g_kirk.semaId, 1, NULL) != SCE_ERROR_OK)
-        return -1;
+    if (sceKernelWaitSema(g_kirk.semaId, 1, NULL) != SCE_ERROR_OK) {
+        status = -1;
+        goto end;
+    }
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 1);
     status = memlmdKirkAsync(outbuff, outsize, inbuff, insize, cmd, 0);
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 0);
-    if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK)
-        return -1;
+    if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK) {
+        status = -1;
+        goto end;
+    }
+end:
     return status;
 }
 
@@ -1008,23 +1023,35 @@ int sceUtilsBufferCopyByPollingWithRange(u8 *outbuff, int outsize, u8 *inbuff, i
 {
     s32 status;
 
-    if (sceKernelPollSema(g_kirk.semaId, 1) != SCE_ERROR_OK)
-        return -1;
+    if (sceKernelPollSema(g_kirk.semaId, 1) != SCE_ERROR_OK) {
+        status = -1;
+        goto end;
+    }
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 1);
     status = memlmdKirkPolling(outbuff, outsize, inbuff, insize, cmd, 0);
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 0);
-    if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK)
-        return -1;
+    if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK) {
+        status = -1;
+        goto end;
+    }
+end:
     return status;
 }
 
 /* Subroutine memlmd_2F3D7E2D - Address 0x00001F60 */
 s32 memlmd_2F3D7E2D(void)
 {
-    if (sceKernelPollSema(g_kirk.semaId, 1) != SCE_ERROR_OK)
-        return -1;
+    s32 ret;
+
+    if (sceKernelPollSema(g_kirk.semaId, 1) != SCE_ERROR_OK) {
+        ret = -1;
+        goto end;
+    }
     memlmdSetBusClock(MEMLMD_KIRK_BUS_CLOCK, 1);
+    ret = -1;
     if (sceKernelSignalSema(g_kirk.semaId, 1) != SCE_ERROR_OK)
-        return -1;
-    return SCE_ERROR_OK;
+        goto end;
+    ret = SCE_ERROR_OK;
+end:
+    return ret;
 }

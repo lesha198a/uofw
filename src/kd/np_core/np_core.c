@@ -276,12 +276,20 @@ static s32 getFirstValue(char *buf, SceSize size)
 /* Subroutine getParamName - Address 0x000005D8 */
 static s32 getParamName(const NpParam *param, char *buf, SceSize size)
 {
-    if (param->id >= 9)
-        return SCE_NP_CORE_ERROR_INVALID_INDEX;
-    if (g_paramNames[param->id].len >= size)
-        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    s32 ret;
+
+    if (param->id >= 9) {
+        ret = SCE_NP_CORE_ERROR_INVALID_INDEX;
+        goto end;
+    }
+    if (g_paramNames[param->id].len >= size) {
+        ret = SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+        goto end;
+    }
     strcpy(buf, g_paramNames[param->id].str);
-    return g_paramNames[param->id].len;
+    ret = g_paramNames[param->id].len;
+end:
+    return ret;
 }
 
 /* Subroutine getRequestHeader - Address 0x00000658 */

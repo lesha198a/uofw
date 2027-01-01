@@ -494,13 +494,13 @@ static s32 resolverInit(void)
     s32 ret;
 
     ret = resolverQueryIdInit();
-    if (ret < 0) {
-        resolverQueryIdTerm();
-        return ret;
+    if (ret >= 0) {
+        g_ctxList = NULL;
+        g_lastId = 0;
+        return 0;
     }
-    g_ctxList = NULL;
-    g_lastId = 0;
-    return 0;
+    resolverQueryIdTerm();
+    return ret;
 }
 
 /* Subroutine resolverTerm - Address 0x00000E18 */
@@ -969,7 +969,7 @@ static s32 dnsRecvReply(SceNetResolverCtx *ctx, char *buf, SceSize *len)
     s32 ret = SCE_NET_RESOLVER_ERROR_STOPPED;
 
     if (ctx->flags & RESOLVER_FLAG_STOP)
-        return ret;
+        goto end;
 
     if ((ctx->flags & RESOLVER_FLAG_ASYNC) && ctx->async != NULL && ctx->async->state == RESOLVER_STATE_WAITING) {
         now = sceKernelGetSystemTimeLow();
@@ -977,8 +977,10 @@ static s32 dnsRecvReply(SceNetResolverCtx *ctx, char *buf, SceSize *len)
             time = now - ctx->async->startTime;
         else
             time = now - ctx->async->startTime - 1;
-        if (time > ctx->async->timeout)
-            return SCE_NET_RESOLVER_ERROR_TIMEOUT;
+        if (time > ctx->async->timeout) {
+            ret = SCE_NET_RESOLVER_ERROR_TIMEOUT;
+            goto end;
+        }
     }
 
     /* As in the original, the elapsed time is not set here if the state is not WAITING. */
@@ -990,9 +992,9 @@ static s32 dnsRecvReply(SceNetResolverCtx *ctx, char *buf, SceSize *len)
     ret = sceNetInetRecvfrom(ctx->sock, buf, *len, 0, from, &fromLen);
     if (ret < 0) {
         err = sceNetInetGetErrno();
-        if (err == 4) /* EINTR */
+        if (err == 4) { /* EINTR */
             ret = SCE_NET_RESOLVER_ERROR_STOPPED;
-        else {
+        } else {
             ret = SCE_NET_RESOLVER_ERROR_SOCKET;
             if (err == 11) { /* EAGAIN */
                 if ((ctx->flags & RESOLVER_FLAG_ASYNC) && ctx->async != NULL
@@ -1002,12 +1004,15 @@ static s32 dnsRecvReply(SceNetResolverCtx *ctx, char *buf, SceSize *len)
                         ctx->async->state = RESOLVER_STATE_WAITING;
                         ctx->async->startTime = sceKernelGetSystemTimeLow();
                     }
-                } else
+                } else {
                     ret = SCE_NET_RESOLVER_ERROR_TIMEOUT;
+                }
             }
         }
-    } else
+    } else {
         *len = ret;
+    }
+end:
     return ret;
 }
 

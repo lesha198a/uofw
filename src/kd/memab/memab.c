@@ -887,8 +887,10 @@ s32 sceMemab_driver_16594684(u32 *pKeyOut)
     s32 ret;
     u32 i;
 
-    if (sceKernelWaitSema(g_blockSema, 1, NULL) != 0)
-        return SCE_MEMAB_ERROR_SEMAPHORE;
+    if (sceKernelWaitSema(g_blockSema, 1, NULL) != 0) {
+        ret = SCE_MEMAB_ERROR_SEMAPHORE;
+        goto end;
+    }
     if (sceUtilsBufferCopyWithRange(g_pCryptBuf, KIRK_PRN_LEN, NULL, 0, KIRK_CMD_PRN_GEN) != 0) {
         ret = SCE_MEMAB_ERROR_KIRK_RANDOM;
     } else {
@@ -898,5 +900,6 @@ s32 sceMemab_driver_16594684(u32 *pKeyOut)
     }
     if (sceKernelSignalSema(g_blockSema, 1) != 0)
         ret = SCE_MEMAB_ERROR_SEMAPHORE;
+end:
     return ret;
 }

@@ -311,11 +311,12 @@ s32 sceVideocodecDecode(SceVideocodecCodec *info, u32 type)
 
     oldK1 = pspShiftK1();
     ret = videocodecCheckDecode(info, type);
-    if (ret == SCE_ERROR_OK) {
-        videocodecFlushDecode(info, type);
-        videocodecInvalidateOutput(info, type);
-        ret = videocodecMeError(sceMeVideo_driver_8768915D(type, info));
-    }
+    if (ret != SCE_ERROR_OK)
+        goto end;
+    videocodecFlushDecode(info, type);
+    videocodecInvalidateOutput(info, type);
+    ret = videocodecMeError(sceMeVideo_driver_8768915D(type, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -328,11 +329,12 @@ s32 sceVideocodecStop(SceVideocodecCodec *info, u32 type)
 
     oldK1 = pspShiftK1();
     ret = videocodecCheckStop(info, type);
-    if (ret == SCE_ERROR_OK) {
-        videocodecFlushStop(info, type);
-        videocodecInvalidateOutput(info, type);
-        ret = videocodecMeError(sceMeVideo_driver_4D78330C(type, info));
-    }
+    if (ret != SCE_ERROR_OK)
+        goto end;
+    videocodecFlushStop(info, type);
+    videocodecInvalidateOutput(info, type);
+    ret = videocodecMeError(sceMeVideo_driver_4D78330C(type, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -364,21 +366,22 @@ s32 sceVideocodec_D95C24D5(SceVideocodecD95C24D5Param *param)
 
     oldK1 = pspShiftK1();
     ret = videocodecCheckD95C24D5(param, sizes);
-    if (ret == SCE_ERROR_OK) {
-        sceKernelDcacheWritebackInvalidateRange(param->unk12, sizes[0]);
-        sceKernelDcacheWritebackInvalidateRange(param->unk16, sizes[0]);
-        sceKernelDcacheWritebackInvalidateRange(param->unk28, sizes[1]);
-        sceKernelDcacheWritebackInvalidateRange(param->unk32, sizes[1]);
-        sceKernelDcacheWritebackInvalidateRange(param->unk20, sizes[2]);
-        sceKernelDcacheWritebackInvalidateRange(param->unk24, sizes[2]);
-        sceKernelDcacheWritebackInvalidateRange(param->unk36, sizes[3]);
-        sceKernelDcacheWritebackInvalidateRange(param->unk40, sizes[3]);
-        sceKernelDcacheInvalidateRange(param->unk44, (sizes[4] + 63) & ~63);
-        sceKernelDcacheInvalidateRange(param->unk48, (sizes[5] + 63) & ~63);
-        sceKernelDcacheInvalidateRange(param->unk52, (sizes[5] + 63) & ~63);
-        sceKernelDcacheWritebackInvalidateRange(param, sizeof *param);
-        ret = videocodecMeError(sceMeVideo_driver_21521BE5(param));
-    }
+    if (ret != SCE_ERROR_OK)
+        goto end;
+    sceKernelDcacheWritebackInvalidateRange(param->unk12, sizes[0]);
+    sceKernelDcacheWritebackInvalidateRange(param->unk16, sizes[0]);
+    sceKernelDcacheWritebackInvalidateRange(param->unk28, sizes[1]);
+    sceKernelDcacheWritebackInvalidateRange(param->unk32, sizes[1]);
+    sceKernelDcacheWritebackInvalidateRange(param->unk20, sizes[2]);
+    sceKernelDcacheWritebackInvalidateRange(param->unk24, sizes[2]);
+    sceKernelDcacheWritebackInvalidateRange(param->unk36, sizes[3]);
+    sceKernelDcacheWritebackInvalidateRange(param->unk40, sizes[3]);
+    sceKernelDcacheInvalidateRange(param->unk44, (sizes[4] + 63) & ~63);
+    sceKernelDcacheInvalidateRange(param->unk48, (sizes[5] + 63) & ~63);
+    sceKernelDcacheInvalidateRange(param->unk52, (sizes[5] + 63) & ~63);
+    sceKernelDcacheWritebackInvalidateRange(param, sizeof *param);
+    ret = videocodecMeError(sceMeVideo_driver_21521BE5(param));
+end:
     pspSetK1(oldK1);
     return ret;
 }

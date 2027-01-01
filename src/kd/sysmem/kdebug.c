@@ -150,17 +150,14 @@ void *sceKernelSm1ReferOperations()
 int DipswSet(int reg, int val)
 {
     int oldK1 = pspShiftK1();
-    if (reg < 0 || reg >= 64)
-    {
+    if (reg < 0 || reg >= 64) {
         // FDA0 dup
         pspSetK1(oldK1);
         return SCE_ERROR_KERNEL_ERROR;
     }
 
-    if (pspK1IsUserMode())
-    {
-        switch (reg) // jump table at 0x13858
-        {
+    if (pspK1IsUserMode()) {
+        switch (reg) { // jump table at 0x13858
         case 10:
         case 11:
         case 12:
@@ -185,16 +182,16 @@ int DipswSet(int reg, int val)
     if (reg >= 32) {
         regPtr = &gDipHi;
         reg -= 32;
-    }
-    else
+    } else {
         regPtr = &gDipLo;
+    }
 
     // FDCC
     int oldVar = (*regPtr >> reg) & 1;
-    if (val == 0)
-        *regPtr &= ~(1 << reg);
-    else
+    if (val != 0)
         *regPtr |= (1 << reg);
+    else
+        *regPtr &= ~(1 << reg);
     // FDF8
     pspSetK1(oldK1);
     return oldVar;

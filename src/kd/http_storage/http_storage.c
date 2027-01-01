@@ -108,23 +108,24 @@ s32 sceHttpStorageRead(s32 index, void *buf, SceSize size)
 
     //0x190
     if (!pspK1DynBufOk(buf, size)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_ARGUMENT;
+        bytesRead = SCE_ERROR_INVALID_ARGUMENT;
+        goto end;
     }
 
     //0x1AC
     if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_ID;
+        bytesRead = SCE_ERROR_INVALID_ID;
+        goto end;
     }
 
     //0x1C4
     if (g_fd[index] == -1) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_NOT_INITIALIZED;
+        bytesRead = SCE_ERROR_NOT_INITIALIZED;
+        goto end;
     }
 
     bytesRead = sceIoRead(g_fd[index], buf, size);
+end:
     pspSetK1(oldK1);
     return bytesRead;
 }
@@ -141,23 +142,24 @@ s32 sceHttpStorageWrite(s32 index, const void *buf, SceSize size)
 
     //0x220
     if (!pspK1DynBufOk(buf, size)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_ARGUMENT;
+        bytesWritten = SCE_ERROR_INVALID_ARGUMENT;
+        goto end;
     }
 
     //0x23C
     if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_ID;
+        bytesWritten = SCE_ERROR_INVALID_ID;
+        goto end;
     }
 
     //0x254
     if (g_fd[index] == -1) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_NOT_INITIALIZED;
+        bytesWritten = SCE_ERROR_NOT_INITIALIZED;
+        goto end;
     }
 
     bytesWritten = sceIoWrite(g_fd[index], buf, size);
+end:
     pspSetK1(oldK1);
     return bytesWritten;
 }
@@ -243,7 +245,7 @@ This does the exactly the same as module_stop
 */
 s32 module_reboot_before(void)
 {
-    s32 i;
+    u32 i;
 
     for (i = 0; i < HTTP_STORAGE_NUM_FILES; i++) {
         //0x3FC

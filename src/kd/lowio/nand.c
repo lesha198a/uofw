@@ -592,11 +592,11 @@ static s32 nandSysEventHandler(s32 eventId, char *eventName __attribute__((unuse
         HW(HW_NAND_INTR_STATUS) = 0x303;
         HW(HW_NAND_CONFIG) = g_nand.hwConfig;
         sceNandSetWriteProtect(0);
-        if (g_nand.sm1Ops != NULL && ((SceNandSm1Ops *)g_nand.sm1Ops)->isClockInUse() != 0) {
-            g_nand.clockEnabled = 1;
-        } else {
+        if (g_nand.sm1Ops == NULL || ((SceNandSm1Ops *)g_nand.sm1Ops)->isClockInUse() == 0) {
             g_nand.clockEnabled = 0;
             sceSysregEmcsmBusClockDisable();
+        } else {
+            g_nand.clockEnabled = 1;
         }
         break;
     }

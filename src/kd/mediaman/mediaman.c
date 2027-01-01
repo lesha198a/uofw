@@ -152,17 +152,18 @@ static s32 _mountUMDDevice(s32 mode, const char *aliasName)
 static s32 _unmountUMDDevice(s32 mode, const char *aliasName)
 {
     s32 status;
-    
-    status = SCE_ERROR_OK;
+
     if (g_isAssigned)
         status = sceIoUnassign(aliasName);
+    else
+        status = SCE_ERROR_OK;
     if (status != SCE_ERROR_OK)
         return status;
-    
+
     status = sub_00000278(mode);
     g_isAssigned = SCE_UMD_DEVICE_NOT_ASSIGNED;
     strncpy(g_umdFileSystem, ":DMU", SCE_UMD_FILE_SYSTEM_NAME_LEN);
-    
+
     return status;
 }
 
@@ -410,13 +411,13 @@ void sceUmdUnRegisterDeactivateCallBack(void)
 u32 sceUmdRegisterActivateCallBack(s32 (*activateCallback)(s32, void *), void *param)
 {
     s32 intrState;
-    
+
     intrState = sceKernelCpuSuspendIntr();
-    
-    g_mediaMan.umdActivateCallback = activateCallback;
-    g_mediaMan.umdActivateCallbackParam = param;
+
     g_mediaMan.umdActivateCallbackGp = pspGetGp();
-    
+    g_mediaMan.umdActivateCallbackParam = param;
+    g_mediaMan.umdActivateCallback = activateCallback;
+
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;
 }
@@ -425,13 +426,13 @@ u32 sceUmdRegisterActivateCallBack(s32 (*activateCallback)(s32, void *), void *p
 u32 sceUmdRegisterDeactivateCallBack(s32 (*deactivateCallback)(s32, void *), void *param)
 {
     s32 intrState;
-    
+
     intrState = sceKernelCpuSuspendIntr();
-    
+
     g_mediaMan.umdDeactivateCallbackGp = pspGetGp();
-    g_mediaMan.umdDeactivateCallback = deactivateCallback;
     g_mediaMan.umdDeactivateCallbackParam = param;
-    
+    g_mediaMan.umdDeactivateCallback = deactivateCallback;
+
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;
 }

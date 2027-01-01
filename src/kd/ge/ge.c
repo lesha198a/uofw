@@ -1193,27 +1193,7 @@ int _sceGeInterrupt(int arg0 __attribute__((unused)), int arg1 __attribute__((un
     }
     // 2128
     // No FINISH, it it must be a SIGNAL, with or without an END
-    if ((attr & HW_GE_INTFIN) == 0) {
-        // 21AC
-        if ((attr & HW_GE_INTSIG) == 0) {
-            // 2208
-            if ((attr & HW_GE_INTEND) != 0) {
-                // 21FC dup
-                HW_GE_INTERRUPT_TYPE3 = HW_GE_INTEND;
-            }
-        } else if ((attr & HW_GE_INTEND) == 0) {
-            // 21FC dup
-            HW_GE_INTERRUPT_TYPE3 = HW_GE_INTSIG;
-        } else {
-            // 21C0
-            // If both SIGNAL and END were received, wait for the end of the execution and start _sceGeListInterrupt()
-            while ((HW_GE_EXEC & 1) != 0)
-                ;
-            HW_GE_INTERRUPT_TYPE4 = HW_GE_INTSIG | HW_GE_INTEND;
-            HW_GE_INTERRUPT_TYPE2 = HW_GE_INTSIG | HW_GE_INTEND;
-            _sceGeListInterrupt(attr, unk1, arg2);
-        }
-    } else {
+    if ((attr & HW_GE_INTFIN) != 0) {
         if ((attr & HW_GE_INTEND) == 0) {
             // 2198
             Kprintf("CMD_FINISH must be used with CMD_END.\n"); // 0x6348
@@ -1226,6 +1206,29 @@ int _sceGeInterrupt(int arg0 __attribute__((unused)), int arg1 __attribute__((un
         HW_GE_INTERRUPT_TYPE4 = HW_GE_INTEND | HW_GE_INTFIN;
         HW_GE_INTERRUPT_TYPE2 = HW_GE_INTEND | HW_GE_INTFIN;
         _sceGeFinishInterrupt(attr, unk1, arg2);
+    } else {
+        // 21AC
+        if ((attr & HW_GE_INTSIG) != 0) {
+            if ((attr & HW_GE_INTEND) == 0) {
+                // 21FC dup
+                HW_GE_INTERRUPT_TYPE3 = HW_GE_INTSIG;
+            } else {
+                // 21C0
+                // If both SIGNAL and END were received, wait for the end of the execution
+                // and start _sceGeListInterrupt()
+                while ((HW_GE_EXEC & 1) != 0)
+                    ;
+                HW_GE_INTERRUPT_TYPE4 = HW_GE_INTSIG | HW_GE_INTEND;
+                HW_GE_INTERRUPT_TYPE2 = HW_GE_INTSIG | HW_GE_INTEND;
+                _sceGeListInterrupt(attr, unk1, arg2);
+            }
+        } else {
+            // 2208
+            if ((attr & HW_GE_INTEND) != 0) {
+                // 21FC dup
+                HW_GE_INTERRUPT_TYPE3 = HW_GE_INTEND;
+            }
+        }
     }
 
     // 2170
@@ -1481,6 +1484,8 @@ int sceGeEdramSetRefreshParam(int mode, int arg1, int arg2, int arg3)
 /* Subroutine sceGeEdramSetSize - Address 0x000028B8 */
 int sceGeEdramSetSize(int size)
 {
+    int ret;
+
     if (size == 0x200000) {
         // 2944
         // If the size is set to 2MB, set it directly
@@ -1491,18 +1496,22 @@ int sceGeEdramSetSize(int size)
     } else if (size == 0x400000) {
         // 28FC
         // If the size is set to 4MB, it can only work for more recent PSP models
-        if (sceSysregGetTachyonVersion() <= 0x4FFFFF)
-            return SCE_ERROR_INVALID_SIZE;
+        if (sceSysregGetTachyonVersion() <= 0x4FFFFF) {
+            ret = SCE_ERROR_INVALID_SIZE;
+            goto end;
+        }
         g_uiEdramSize = size;
         sceGeSetReg(SCE_GE_REG_EDRAM_ENABLED_SIZE, 2);
         // 2934 dup
         sceSysregSetAwEdramSize(1);
     } else {
         // Any value other than exactly 2MiB and 4MiB is rejected
-        return SCE_ERROR_INVALID_SIZE;
+        ret = SCE_ERROR_INVALID_SIZE;
+        goto end;
     }
-
-    return 0;
+    ret = 0;
+end:
+    return ret;
 }
 
 /* Subroutine sceGeEdramGetAddr - Address 0x00002958 */
@@ -1523,7 +1532,19 @@ int sceGeEdramSetAddrTranslation(int width)
     // 29AC
     int oldIntr = sceKernelCpuSuspendIntr();
     g_edramAddrTrans = width;
-    if (width == 0) {
+    if (width != 0) {
+        if ((HW_GE_EDRAM_ADDR_TRANS_DISABLE & 1) != 0) {
+            // If address translation was not enabled, enable it after setting the value
+            HW_GE_EDRAM_ADDR_TRANS_VALUE = width >> 1;
+            HW_GE_EDRAM_ADDR_TRANS_DISABLE = 0;
+            ret = 0;
+        } else {
+            // 2A0C
+            // If address translation was already enabled, just set its value
+            ret = HW_GE_EDRAM_ADDR_TRANS_VALUE << 1;
+            HW_GE_EDRAM_ADDR_TRANS_VALUE = width >> 1;
+        }
+    } else {
         // 2A28
         // Width = 0 means disable address translation
         if ((HW_GE_EDRAM_ADDR_TRANS_DISABLE & 1) == 0) {
@@ -1533,16 +1554,6 @@ int sceGeEdramSetAddrTranslation(int width)
             // If it's already disabled, do nothing
             ret = 0;
         }
-    } else if ((HW_GE_EDRAM_ADDR_TRANS_DISABLE & 1) == 0) {
-        // 2A0C
-        // If address translation was already enabled, just set its value
-        ret = HW_GE_EDRAM_ADDR_TRANS_VALUE << 1;
-        HW_GE_EDRAM_ADDR_TRANS_VALUE = width >> 1;
-    } else {
-        // If address translation was not enabled, enable it after setting the value
-        HW_GE_EDRAM_ADDR_TRANS_VALUE = width >> 1;
-        HW_GE_EDRAM_ADDR_TRANS_DISABLE = 0;
-        ret = 0;
     }
     sceKernelCpuResumeIntrWithSync(oldIntr);
     return ret;

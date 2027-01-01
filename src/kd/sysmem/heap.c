@@ -370,8 +370,12 @@ s32 sceKernelFreeHeapMemory(SceUID id, void *addr)
     s32 oldIntr = suspendIntr();
     SceSysmemUidCB *uid;
     s32 ret = sceKernelGetUIDcontrolBlockWithType(id, g_HeapType, &uid);
-    if (ret == 0)
-        ret = _FreeHeapMemory(UID_CB_TO_DATA(uid, g_HeapType, SceSysmemHeap), addr);
+    if (ret != 0) {
+        // 3948
+        resumeIntr(oldIntr);
+        return ret;
+    }
+    ret = _FreeHeapMemory(UID_CB_TO_DATA(uid, g_HeapType, SceSysmemHeap), addr);
     // 3948
     resumeIntr(oldIntr);
     return ret;

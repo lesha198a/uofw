@@ -1741,15 +1741,17 @@ s32 sceVshGetResourceSize(u8 *psp, u32 pspSize, u32 *pNewSize)
     s32 ret;
 
     oldK1 = pspShiftK1();
-    ret = MESGLED_ERROR_ILLEGAL_ADDR;
-    if (pspK1DynBufOk(psp, pspSize) && pspK1StaBufOk(pNewSize, 4)) {
-        ret = MESGLED_ERROR_WAIT_SEMA;
-        if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
-            ret = decryptPsp(g_8358, g_835C, 0x5C, psp, pspSize, pNewSize, 0, g_bl8E54, 0, 9, NULL, NULL);
-            if (sceKernelSignalSema(g_sema, 1) != 0)
-                ret = MESGLED_ERROR_SIGNAL_SEMA;
-        }
+    if (!pspK1DynBufOk(psp, pspSize) || !pspK1StaBufOk(pNewSize, 4)) {
+        ret = MESGLED_ERROR_ILLEGAL_ADDR;
+        goto end;
     }
+    ret = MESGLED_ERROR_WAIT_SEMA;
+    if (sceKernelWaitSema(g_sema, 1, NULL) == 0) {
+        ret = decryptPsp(g_8358, g_835C, 0x5C, psp, pspSize, pNewSize, 0, g_bl8E54, 0, 9, NULL, NULL);
+        if (sceKernelSignalSema(g_sema, 1) != 0)
+            ret = MESGLED_ERROR_SIGNAL_SEMA;
+    }
+end:
     pspSetK1(oldK1);
     return ret;
 }

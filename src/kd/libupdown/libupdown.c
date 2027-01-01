@@ -596,6 +596,7 @@ error:
 /* Subroutine updateDlParseSystemVersion - Address 0x00000FB4 */
 static s32 updateDlParseSystemVersion(const char *str, u32 *version)
 {
+    s32 ret;
     char buf[16];
     char *dot;
     SceSize majorLen;
@@ -604,16 +605,18 @@ static s32 updateDlParseSystemVersion(const char *str, u32 *version)
     u32 minor;
     u32 i;
 
-    if (str == NULL || version == NULL)
-        return -1;
+    if (str == NULL || version == NULL) {
+        ret = -1;
+        goto end;
+    }
 
     dot = sceNetStrchr(str, '.');
-    if (dot != NULL) {
-        minorLen = sceNetStrlen(dot) - 1;
-        majorLen = dot - str;
-    } else {
+    if (dot == NULL) {
         majorLen = sceNetStrlen(str);
         minorLen = 0;
+    } else {
+        minorLen = sceNetStrlen(dot) - 1;
+        majorLen = dot - str;
     }
     if (majorLen > 2)
         majorLen = 2;
@@ -635,34 +638,50 @@ static s32 updateDlParseSystemVersion(const char *str, u32 *version)
         }
     }
 
-    if (major >= 100 || minor > 0x90900)
-        return -1;
+    if (major >= 100 || minor > 0x90900) {
+        ret = -1;
+        goto end;
+    }
 
     *version = (major << 24) + minor;
-    return 0;
+    ret = 0;
+    return ret;
+
+end:
+    return ret;
 }
 
 /* Subroutine updateDlParseVersionRange - Address 0x000010FC */
 static s32 updateDlParseVersionRange(const char *str, u32 *max, u32 *min)
 {
+    s32 ret;
     char buf[16];
     char *sep;
     SceSize minLen;
     SceSize maxLen;
 
-    if (str == NULL || max == NULL || min == NULL)
-        return -1;
-    if (sceNetStrlen(str) >= 18)
-        return -1;
+    if (str == NULL || max == NULL || min == NULL) {
+        ret = -1;
+        goto end;
+    }
+    if (sceNetStrlen(str) >= 18) {
+        ret = -1;
+        goto end;
+    }
     sep = sceNetStrchr(str, '-');
-    if (sep == NULL)
-        return -1;
+    if (sep == NULL) {
+        ret = -1;
+        goto end;
+    }
     minLen = sep - str;
     maxLen = sceNetStrlen(sep) - 1;
-    if (minLen >= 9)
-        return -1;
+    if (minLen >= 9) {
+    failed:
+        ret = -1;
+        goto end;
+    }
     if (maxLen >= 9)
-        return -1;
+        goto failed;
 
     if (minLen != 0) {
         sceKernelMemcpy(buf, str, minLen);
@@ -678,8 +697,11 @@ static s32 updateDlParseVersionRange(const char *str, u32 *max, u32 *min)
     } else {
         *max = 0xFFFFFFFF;
     }
+    ret = 0;
+    return ret;
 
-    return 0;
+end:
+    return ret;
 }
 
 /* Subroutine updateDlParseSystemVersionRange - Address 0x00001228 */
@@ -691,26 +713,36 @@ static s32 updateDlParseSystemVersionRange(const char *str, u32 *max, u32 *min)
     SceSize maxLen;
     s32 ret;
 
-    if (str == NULL || max == NULL || min == NULL)
-        return -1;
-    if (sceNetStrlen(str) >= 16)
-        return -1;
+    if (str == NULL || max == NULL || min == NULL) {
+        ret = -1;
+        goto end;
+    }
+    if (sceNetStrlen(str) >= 16) {
+        ret = -1;
+        goto end;
+    }
     sep = sceNetStrchr(str, '-');
-    if (sep == NULL)
-        return -1;
+    if (sep == NULL) {
+        ret = -1;
+        goto end;
+    }
     minLen = sep - str;
     maxLen = sceNetStrlen(sep) - 1;
-    if (minLen >= 8)
-        return -1;
-    if (maxLen >= 8)
-        return -1;
+    if (minLen >= 8) {
+        ret = -1;
+        goto end;
+    }
+    if (maxLen >= 8) {
+        ret = -1;
+        goto end;
+    }
 
     if (minLen != 0) {
         sceKernelMemcpy(buf, str, minLen);
         buf[minLen] = '\0';
         ret = updateDlParseSystemVersion(buf, min);
         if (ret < 0)
-            return ret;
+            goto end;
     } else {
         *min = 0;
     }
@@ -719,12 +751,15 @@ static s32 updateDlParseSystemVersionRange(const char *str, u32 *max, u32 *min)
         buf[maxLen] = '\0';
         ret = updateDlParseSystemVersion(buf, max);
         if (ret < 0)
-            return ret;
+            goto end;
     } else {
         *max = 0xFFFFFFFF;
     }
+    ret = 0;
+    return ret;
 
-    return 0;
+end:
+    return ret;
 }
 
 /* Subroutine updateDlAddApctlHandler - Address 0x0000136C */
@@ -1528,22 +1563,29 @@ s32 sceUpdateDownloadInit(void)
 {
     s32 ret;
 
-    if (g_initialized == 1)
-        return SCE_UPDATEDL_ERROR_ALREADY_INITIALIZED;
+    if (g_initialized == 1) {
+        ret = SCE_UPDATEDL_ERROR_ALREADY_INITIALIZED;
+        goto end;
+    }
 
     ret = sceKernelCreateVpl("libupdown pool", 2, 0, 100000, NULL);
-    if (ret == (s32)SCE_ERROR_KERNEL_NO_MEMORY)
-        return SCE_UPDATEDL_ERROR_NO_MEMORY;
+    if (ret == (s32)SCE_ERROR_KERNEL_NO_MEMORY) {
+        ret = SCE_UPDATEDL_ERROR_NO_MEMORY;
+        goto end;
+    }
     if (ret < 0)
-        return ret;
+        goto end;
 
     g_memory.vplId = ret;
     updateDlInitState(updateDlGetSeed());
     updateDlAddApctlHandler();
     updateDlSetIgnoreCompat(0);
     g_initialized = 1;
+    ret = 0;
+    return ret;
 
-    return 0;
+end:
+    return ret;
 }
 
 /* Subroutine sceUpdateDownloadEnd - Address 0x00002A98 */

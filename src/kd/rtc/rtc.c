@@ -546,11 +546,11 @@ s32 sceRtc_508BA64B(const u64 *tick)
     }
 
     intr = sceKernelCpuSuspendIntr();
-    if (tick != NULL && *tick != 0) {
+    if (tick == NULL || *tick == 0) {
+        g_rtc.networkTickValid = 0;
+    } else {
         g_rtc.networkTickOffset = *tick - sceKernelGetSystemTimeWide();
         g_rtc.networkTickValid = 1;
-    } else {
-        g_rtc.networkTickValid = 0;
     }
     sceKernelCpuResumeIntr(intr);
     pspSetK1(oldK1);
@@ -873,11 +873,16 @@ s32 sceRtcSetConf(s32 arg0, s32 arg1, s32 arg2, s32 arg3)
 /* Subroutine sceRtcUnregisterCallback - Address 0x00001544 */
 s32 sceRtcUnregisterCallback(SceUID cbId)
 {
+    s32 ret;
+
     if (g_rtc.cbId == cbId) {
         g_rtc.cbId = -1;
-        return 0;
+        ret = 0;
+        goto end;
     }
-    return SCE_ERROR_NOT_FOUND;
+    ret = SCE_ERROR_NOT_FOUND;
+end:
+    return ret;
 }
 
 /* Subroutine sceRtcGetCurrentClock - Address 0x00001574 */
@@ -976,7 +981,9 @@ s32 sceRtcCheckValid(const pspTime *date)
         days = g_daysInMonth[1][date->month - 1];
     else
         days = g_daysInMonth[0][date->month - 1];
-    if (date->day == 0 || days < date->day)
+    if (date->day == 0)
+        return PSP_TIME_INVALID_DAY;
+    if (days < date->day)
         return PSP_TIME_INVALID_DAY;
     if (date->hour >= 24)
         return PSP_TIME_INVALID_HOUR;

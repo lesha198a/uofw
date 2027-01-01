@@ -94,8 +94,8 @@ static s32 mp3AllocEdram(void)
 /* Subroutine mp3UpdateBuffer - Address 0x00000650 */
 static void mp3UpdateBuffer(s32 id)
 {
-    SceMp3Stream *stream = &g_mp3Handles[id].stream;
     SceAudiocodecCodec *codec = &g_mp3Handles[id].codec;
+    SceMp3Stream *stream = &g_mp3Handles[id].stream;
     u8 *halfEnd = stream->mp3Buf + stream->mp3HalfSize * (stream->mp3Half + 1) + SCE_MP3_BUF_RESERVED;
 
     if (stream->mp3Buf + stream->mp3HalfSize * 2 - (u8 *)codec->inBuf + SCE_MP3_BUF_RESERVED < SCE_MP3_MAX_FRAME_SIZE)
@@ -110,8 +110,8 @@ static void mp3UpdateBuffer(s32 id)
 /* Subroutine mp3MoveStreamData - Address 0x00000720 */
 static void mp3MoveStreamData(s32 id)
 {
-    SceMp3Stream *stream = &g_mp3Handles[id].stream;
     SceAudiocodecCodec *codec = &g_mp3Handles[id].codec;
+    SceMp3Stream *stream = &g_mp3Handles[id].stream;
     s32 left = stream->mp3Buf + stream->mp3HalfSize * 2 - (u8 *)codec->inBuf;
     u8 *dst = stream->mp3Buf - left;
 

@@ -56,12 +56,12 @@ s32 SysMemForKernel_A03CB480(char *arg)
 /* Subroutine SysMemForKernel_807179E7 - Address 0x00008F44 */
 s32 SysMemForKernel_807179E7(char *gameId, int arg1, char *arg2, char *arg3, int arg4, int arg5, char *arg6)
 {
-    if (gameId == NULL) {
-        // 90A4
-        SystemGameInfo.param_product_string[0] = '\0';
-    } else {
+    if (gameId != NULL) {
         strncpy((char*)SystemGameInfo.param_product_string, gameId, 13);
         SystemGameInfo.param_product_string[13] = '\0';
+    } else {
+        // 90A4
+        SystemGameInfo.param_product_string[0] = '\0';
     }
     // 8FB0
     SystemGameInfo.param_parental = arg1;
@@ -76,8 +76,7 @@ s32 SysMemForKernel_807179E7(char *gameId, int arg1, char *arg2, char *arg3, int
     if (arg3 == NULL) {
         // 9090
         SystemGameInfo.param_app_ver[0] = '\0';
-    }
-    else {
+    } else {
         strncpy(SystemGameInfo.param_app_ver, arg3, 7);
         SystemGameInfo.param_app_ver[7] = '\0';
     }
@@ -92,11 +91,12 @@ s32 SysMemForKernel_807179E7(char *gameId, int arg1, char *arg2, char *arg3, int
         SystemGameInfo.vsh_version[7] = '\0';
     }
     // 9014
-    if (gameId != NULL || arg1 != 0 || arg2 != NULL || arg3 != NULL || arg6 != NULL) {
+    if (gameId == NULL && arg1 == 0 && arg2 == NULL && arg3 == NULL && arg6 == NULL) {
+        SystemGameInfo.flags &= (~0x100);
+    } else {
         // 907C
         SystemGameInfo.flags |= 0x100;
-    } else
-        SystemGameInfo.flags &= (~0x100);
+    }
     // 9044
     return 0;
 }
@@ -112,8 +112,9 @@ s32 sceKernelCopyGameInfo(SceGameInfo *info)
         // 92A4
         strncpy((char*)info->umd_data_string, (char*)SystemGameInfo.umd_data_string, 10);
         info->umd_data_string[10] = '\0';
-    } else
+    } else {
         info->umd_data_string[0] = '\0';
+    }
     // 9104
     if ((SystemGameInfo.flags & 4) != 0) {
         // 9290
@@ -141,37 +142,33 @@ s32 sceKernelCopyGameInfo(SceGameInfo *info)
         info->vsh_version[0] = '\0';
     }
     // 9140
-    if ((SystemGameInfo.flags & 0x200) == 0)
-        info->umd_cache_on = 0;
-    else
+    if ((SystemGameInfo.flags & 0x200) != 0)
         info->umd_cache_on = SystemGameInfo.umd_cache_on;
-    // 915C
-    if ((SystemGameInfo.flags & 0x20000) == 0)
-        info->utility_location = 0;
     else
+        info->umd_cache_on = 0;
+    // 915C
+    if ((SystemGameInfo.flags & 0x20000) != 0)
         info->utility_location = SystemGameInfo.utility_location;
+    else
+        info->utility_location = 0;
     // 917C
     if ((SystemGameInfo.flags & 0x40000) != 0) {
         // 9224
         strncpy(info->vsh_bootfilename, SystemGameInfo.vsh_bootfilename, 64);
-    } else
+    } else {
         info->vsh_bootfilename[0] = '\0';
+    }
     // 9198
-    if ((SystemGameInfo.flags & 0x80000) == 0) {
+    if ((SystemGameInfo.flags & 0x80000) != 0) {
+        memcpy(info->subscription_validity, SystemGameInfo.subscription_validity, 8);
+    } else {
         // 9210
         memset(info->subscription_validity, 0, 8);
-    } else
-        memcpy(info->subscription_validity, SystemGameInfo.subscription_validity, 8);
+    }
     // 91BC
-    if ((SystemGameInfo.flags & 0x1000) != 0)
-        info->compiled_sdk_version = SystemGameInfo.compiled_sdk_version;
-    else
-        info->compiled_sdk_version = 0;
+    info->compiled_sdk_version = ((SystemGameInfo.flags & 0x1000) != 0) ? SystemGameInfo.compiled_sdk_version : 0;
     // 91D0
-    if ((SystemGameInfo.flags & 0x2000) != 0)
-        info->compiler_version = SystemGameInfo.compiler_version;
-    else
-        info->compiler_version = 0;
+    info->compiler_version = ((SystemGameInfo.flags & 0x2000) != 0) ? SystemGameInfo.compiler_version : 0;
     // 91EC
     info->DNAS = 0;
     return 0;
@@ -272,14 +269,14 @@ void InitGameInfo(void)
 /* Subroutine SysMemForKernel_F3BDB718 - Address 0x00009550 */
 s32 SysMemForKernel_F3BDB718(char *arg0)
 {
-    if (arg0 == NULL) {
-        // 95B4
-        memset(SystemGameInfo.umd_data_string, 0, 16);
-        SystemGameInfo.flags &= ~0x1;
-    } else {
+    if (arg0 != NULL) {
         strncpy((char*)SystemGameInfo.umd_data_string, arg0, 10);
         SystemGameInfo.umd_data_string[10] = '\0';
         SystemGameInfo.flags |= 0x1;
+    } else {
+        // 95B4
+        memset(SystemGameInfo.umd_data_string, 0, 16);
+        SystemGameInfo.flags &= ~0x1;
     }
     // 9598
     return 0;
@@ -297,13 +294,13 @@ s32 sceKernelGetQTGP2(char *qtgp2)
 /* Subroutine sceKernelSetQTGP2 - Address 0x00009614 */
 s32 sceKernelSetQTGP2(char *qtgp2)
 {
-    if (qtgp2 == NULL) {
+    if (qtgp2 != NULL) {
+        memcpy(SystemGameInfo.QTGP2, qtgp2, 8);
+        SystemGameInfo.flags |= 0x4;
+    } else {
         // 9670
         memset(SystemGameInfo.QTGP2, 0, 8);
         SystemGameInfo.flags &= ~0x4;
-    } else {
-        memcpy(SystemGameInfo.QTGP2, qtgp2, 8);
-        SystemGameInfo.flags |= 0x4;
     }
     // 9654
     return 0;
@@ -321,13 +318,13 @@ s32 sceKernelGetQTGP3(char *qtgp3)
 /* Subroutine sceKernelSetQTGP3 - Address 0x000096D0 */
 s32 sceKernelSetQTGP3(char *qtgp3)
 {
-    if (qtgp3 == NULL) {
+    if (qtgp3 != NULL) {
+        memcpy(SystemGameInfo.QTGP3, qtgp3, 16);
+        SystemGameInfo.flags |= 0x8;
+    } else {
         // 972C
         memset(SystemGameInfo.QTGP3, 0, 16);
         SystemGameInfo.flags &= ~0x8;
-    } else {
-        memcpy(SystemGameInfo.QTGP3, qtgp3, 16);
-        SystemGameInfo.flags |= 0x8;
     }
     return 0;
 }
@@ -368,10 +365,10 @@ s32 SysMemForKernel_40B744A4(u32 utility_location)
 /* Subroutine SysMemForKernel_BFE08689 - Address 0x000097D8 */
 s32 SysMemForKernel_BFE08689(char *vsh_bootfilename)
 {
-    if (vsh_bootfilename == NULL)
-        SystemGameInfo.vsh_bootfilename[0] = '\0';
-    else
+    if (vsh_bootfilename != NULL)
         strncpy(SystemGameInfo.vsh_bootfilename, vsh_bootfilename, 64);
+    else
+        SystemGameInfo.vsh_bootfilename[0] = '\0';
     // 980C
     SystemGameInfo.flags |= 0x40000;
     return 0;
@@ -380,11 +377,12 @@ s32 SysMemForKernel_BFE08689(char *vsh_bootfilename)
 /* Subroutine SysMemForKernel_2A8B8B2D - Address 0x00009838 */
 s32 SysMemForKernel_2A8B8B2D(char *subscription_validity)
 {
-    if (subscription_validity == NULL) {
+    if (subscription_validity != NULL) {
+        memcpy(SystemGameInfo.subscription_validity, subscription_validity, 8);
+    } else {
         // 9888
         memset(SystemGameInfo.subscription_validity, 0, 8);
-    } else
-        memcpy(SystemGameInfo.subscription_validity, subscription_validity, 8);
+    }
     // 9864
     SystemGameInfo.flags |= 0x80000;
     return 0;

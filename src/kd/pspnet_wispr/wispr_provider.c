@@ -98,14 +98,16 @@ static s32 tmobileBuildLogin(WisprContext *ctx, char *buf, SceSize size __attrib
     cur = buf + sceNetSprintf(buf, "UserName=%s&", ctx->userName);
     ret = sceNetApctlGetInfo(8, ip);
     if (ret < 0)
-        return ret;
+        goto end;
     ret = sceWlanGetEtherAddr(mac);
     if (ret < 0)
-        return ret;
+        goto end;
     cur += sceNetSprintf(cur, "Password=0101/C/%s/%02x%02x%02x%02x%02x%02x/%s&", ip, mac[0], mac[1], mac[2],
         mac[3], mac[4], mac[5], ctx->password);
     cur += sceNetSprintf(cur, "button=Login&FNAME=0&OriginatingServer=%s", g_tmobileUrl);
-    return cur - buf;
+    ret = cur - buf;
+end:
+    return ret;
 }
 
 /* Subroutine tmobileCheckLoginStatus - Address 0x00002170 */
@@ -160,15 +162,17 @@ static s32 psParseRedirect(WisprContext *ctx __attribute__((unused)), s32 reques
     ret = wisprReplyGetLoginUrl(loginUrl);
     if (ret == (s32)SCE_NET_WISPR_ERROR_NOT_WISPR_REPLY) {
         *result = WISPR_RESULT_CONNECTED;
-        return 0;
+        ret = 0;
+        goto end;
     }
     if (ret < 0)
-        return ret;
+        goto end;
 
     url = *loginUrl;
     ret = sceNetStrncasecmp("https://", url, sceNetStrlen("https://"));
     if (ret != 0)
         ret = SCE_NET_WISPR_ERROR_NOT_HTTPS;
+end:
     return ret;
 }
 
@@ -185,23 +189,25 @@ static s32 psBuildLogin(WisprContext *ctx __attribute__((unused)), char *buf, Sc
     password[0] = '\0';
     ret = sceUtility_28D35634(userName);
     if (ret < 0)
-        return ret;
+        goto end;
     ret = sceUriEscape(escaped, NULL, sizeof(escaped), userName);
     if (ret < 0)
-        return ret;
+        goto end;
     cur = buf + sceNetSprintf(buf, "UserName=%s&", escaped);
     ret = sceUtility_EF3582B2(password);
     if (ret < 0)
-        return ret;
+        goto end;
     ret = sceUriEscape(escaped, NULL, sizeof(escaped), password);
     if (ret < 0)
-        return ret;
+        goto end;
     cur += sceNetSprintf(cur, "Password=%s&", escaped);
     ret = sceUriEscape(escaped, NULL, sizeof(escaped), g_playstationUrl);
     if (ret < 0)
-        return ret;
+        goto end;
     cur += sceNetSprintf(cur, "button=Login&FNAME=0&OriginatingServer=%s", escaped);
-    return cur - buf;
+    ret = cur - buf;
+end:
+    return ret;
 }
 
 /* Subroutine psSetupRequest - Address 0x000023F8 */

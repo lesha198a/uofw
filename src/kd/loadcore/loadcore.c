@@ -410,14 +410,19 @@ static u32 LibStubTableInit(void)
  */
 static SceStubLibrary *NewLibStubCB(void)
 {
+    SceStubLibrary *ret;
     SceStubLibrary *curFreeLibStub;
-    
-    curFreeLibStub = g_FreeLibStub;
-    if (g_FreeLibStub == NULL) //0x0000024C
-        return sceKernelAllocHeapMemory(g_loadCoreHeap(), sizeof(SceStubLibrary));
 
+    curFreeLibStub = g_FreeLibStub;
+    if (g_FreeLibStub == NULL) { //0x0000024C
+        ret = sceKernelAllocHeapMemory(g_loadCoreHeap(), sizeof(SceStubLibrary));
+        goto end;
+    }
+
+    ret = curFreeLibStub;
     g_FreeLibStub = g_FreeLibStub->nextFree;
-    return curFreeLibStub;
+end:
+    return ret;
 }
 
 //sub_00000290
@@ -1255,19 +1260,19 @@ SceLoadCore *sceKernelQueryLoadCoreCB(void)
 //Subroutine LoadCoreForKernel_F976EF41 - Address 0x000025E0
 s32 sceKernelSetBootCallbackLevel(SceKernelBootCallbackFunction bootCBFunc, u32 flag, s32 *status)
 {
-    if (g_loadCore.bootCallBacks != NULL) { //0x00002614
-        g_loadCore.bootCallBacks->bootCBFunc = bootCBFunc + (flag & 3); //0x00002650
-        g_loadCore.bootCallBacks->gp = sceKernelGetModuleGPByAddressForKernel((u32)bootCBFunc); //0x0000264C & 0x00002658
-        g_loadCore.bootCallBacks += 1; //0x00002664
-        g_loadCore.bootCallBacks->bootCBFunc = NULL; //0x0000266C
-        
-        return SCE_BOOT_CALLBACK_FUNCTION_QUEUED;
-    }    
-    s32 result = bootCBFunc((void*)1, 0, NULL); //0x0000261C     
-    if (status != NULL) //0x00002624
-        *status = result; //0x0000262C
-     
-    return SCE_ERROR_OK;   
+    if (g_loadCore.bootCallBacks == NULL) {
+        s32 result = bootCBFunc((void*)1, 0, NULL); //0x0000261C
+        if (status != NULL) //0x00002624
+            *status = result; //0x0000262C
+
+        return SCE_ERROR_OK;
+    }
+    g_loadCore.bootCallBacks->bootCBFunc = bootCBFunc + (flag & 3); //0x00002650
+    g_loadCore.bootCallBacks->gp = sceKernelGetModuleGPByAddressForKernel((u32)bootCBFunc); //0x0000264C & 0x00002658
+    g_loadCore.bootCallBacks += 1; //0x00002664
+    g_loadCore.bootCallBacks->bootCBFunc = NULL; //0x0000266C
+
+    return SCE_BOOT_CALLBACK_FUNCTION_QUEUED;
 }
 
 //Subroutine LoadCoreForKernel_C8FF5EE5 - Address 0x00002670

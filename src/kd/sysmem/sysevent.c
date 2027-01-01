@@ -106,30 +106,32 @@ s32 sceKernelIsRegisterSysEventHandler(SceSysEventHandler* handler)
 /* Subroutine sceKernelRegisterSysEventHandler - Address 0x0000CA58 */
 s32 sceKernelRegisterSysEventHandler(SceSysEventHandler* handler)
 {
+    s32 ret;
     int oldIntr1 = suspendIntr();
     int oldIntr2 = suspendIntr();
     SceSysEventHandler *cur = g_pHandlers;
     // CA90
-    while (cur != NULL)
-    {
+    while (cur != NULL) {
         if (cur == handler)
             break;
         cur = cur->next;
     }
     // CAA4
     resumeIntr(oldIntr2);
-    if (cur == NULL)
-    {
+    if (cur == NULL) {
         handler->busy = 0;
         // CAE0
         handler->gp = pspGetGp();
         handler->next = g_pHandlers;
         g_pHandlers = handler;
         resumeIntr(oldIntr1);
-        return 0;
+        ret = 0;
+        goto end;
     }
     resumeIntr(oldIntr1);
-    return SCE_ERROR_KERNEL_HANDLER_ALREADY_EXISTS;
+    ret = SCE_ERROR_KERNEL_HANDLER_ALREADY_EXISTS;
+end:
+    return ret;
 }
 
 /* Subroutine sceKernelReferSysEventHandler - Address 0x0000CB04 */

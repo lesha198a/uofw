@@ -75,7 +75,7 @@ s32 cp936ToUtf16(SceCodepageInfo *info, u16 *dst, SceSize size, const u8 *src)
     SceSize rest;
     s32 count = 0;
     u16 c;
-    u16 ucs;
+    u32 ucs;
 
     if (size < 2)
         return 0;
@@ -207,7 +207,9 @@ static u16 cp936FromUcs(SceCodepageInfo *info, u32 c)
     u8 trail;
     u16 code;
 
-    if (c == info->defaultUcs || c > 0xFFFFF || (c >= 0xD800 && c <= 0xDFFF))
+    if (c == info->defaultUcs)
+        return info->defaultMb;
+    if (c > 0xFFFFF || (c >= 0xD800 && c <= 0xDFFF))
         return info->defaultMb;
     if (c < 0x80)
         return c;

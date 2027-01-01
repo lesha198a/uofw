@@ -332,8 +332,8 @@ s32 init_pgd_header(ScePsheetPgdHeader *header)
 {
     sceKernelMemset(header, 0, sizeof(ScePsheetPgdHeader));
     sceKernelMemcpy(header->magic, g_pgdMagic, sizeof(g_pgdMagic));
-    header->dataOffset = sizeof(ScePsheetPgdHeader);
     header->keyIndex = 1;
     header->blockSize = 0x400;
+    header->dataOffset = sizeof(ScePsheetPgdHeader);
     return 0;
 }

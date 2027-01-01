@@ -83,14 +83,14 @@ static s32 ppp_ioctl(struct ifnet *ifp, u32 cmd, void *req_ptr)
 void ppp_attach(struct ifnet *ifp)
 {
     struct ppp_softc *sc = (struct ppp_softc *)ifp;
-    ifp->if_data.ifi_type = 23;
-    ifp->if_data.ifi_hdrlen = 4;
     ifp->if_data.ifi_mtu = 1500;
     ifp->if_flags = 0x8010;
+    ifp->if_data.ifi_type = 23;
+    ifp->if_data.ifi_hdrlen = 4;
     ifp->if_output = ppp_output;
     ifp->if_input = ppp_input;
-    ifp->if_start = ppp_start;
     ifp->if_ioctl = ppp_ioctl;
+    ifp->if_start = ppp_start;
     sc->sc_flags |= 1;
     sc->sc_sync_to_drv = ppp_sync_to_drv;
     sc->sc_sync_from_drv = ppp_sync_from_drv;

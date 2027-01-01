@@ -1911,11 +1911,14 @@ SceIoAlias *sub_36C4(const char *name)
     // 36E8
     char *colon = strchr(name, ':');
     int len = colon - name;
-    if (colon == NULL || len >= 31)
-        return NULL;
-    strncpy(buf, name, len);
-    buf[len] = '\0';
-    return lookup_alias_tbl(buf);
+    if (colon != NULL) {
+        if (len < 31) {
+            strncpy(buf, name, len);
+            buf[len] = '\0';
+            return lookup_alias_tbl(buf);
+        }
+    }
+    return NULL;
 }
 
 /* Subroutine sub_375C - Address 0x0000375C */
@@ -2082,12 +2085,12 @@ void *alloc_pathbuf()
     dbg_printf("Calling %s\n", __FUNCTION__);
     int oldIntr = sceKernelCpuSuspendIntr();
     char *path;
-    if (g_pathbufCount <= 0) {
+    if (g_pathbufCount > 0) {
+        path = g_pathbufBuf[--g_pathbufCount];
+    } else {
         // 3B74
         path = sceKernelAllocHeapMemory(g_heap, 1024);
     }
-    else
-        path = g_pathbufBuf[--g_pathbufCount];
     // 3B54
     sceKernelCpuResumeIntr(oldIntr);
     return path;
@@ -2403,8 +2406,10 @@ int sceIoGetDevType(SceUID fd)
     int ret = validate_fd(fd, 0, 1, 0, &iob);
     pspSetK1(oldK1);
     if (ret < 0)
-        return ret;
-    return iob->d_type & 0xFF;
+        goto end;
+    ret = iob->d_type & 0xFF;
+end:
+    return ret;
 }
 
 /* Subroutine sceIoGetThreadCwd - Address 0x00004364 */

@@ -49,15 +49,13 @@ int sceKernelRegisterPowerHandlers(const ScePowerHandlers *handlers)
 /* Subroutine sceKernelPowerLock - Address 0x0000CB64 */
 s32 sceKernelPowerLock(s32 unk)
 {
-    if (g_pPowerHandlers == NULL)
-    {
-        // CB90
-        int oldIntr = suspendIntr();
-        g_iTempPowerLock++;
-        resumeIntr(oldIntr);
-        return 0;
-    }
-    return g_pPowerHandlers->lock(unk);
+    if (g_pPowerHandlers != NULL)
+        return g_pPowerHandlers->lock(unk);
+    // CB90
+    int oldIntr = suspendIntr();
+    g_iTempPowerLock++;
+    resumeIntr(oldIntr);
+    return 0;
 }
 
 /* Subroutine sceKernelPowerLockForUser - Address 0x0000CBB8 */
@@ -71,15 +69,13 @@ s32 sceKernelPowerLockForUser(s32 unk)
 /* Subroutine sceKernelPowerUnlock - Address 0x0000CBF0 */
 s32 sceKernelPowerUnlock(s32 unk)
 {
-    if (g_pPowerHandlers == NULL)
-    {
-        // CB90
-        int oldIntr = suspendIntr();
-        g_iTempPowerLock--;
-        resumeIntr(oldIntr);
-        return 0;
-    }
-    return g_pPowerHandlers->unlock(unk);
+    if (g_pPowerHandlers != NULL)
+        return g_pPowerHandlers->unlock(unk);
+    // CB90
+    int oldIntr = suspendIntr();
+    g_iTempPowerLock--;
+    resumeIntr(oldIntr);
+    return 0;
 }
 
 /* Subroutine sceKernelPowerUnlockForUser - Address 0x0000CC44 */

@@ -32,15 +32,21 @@ s32 sceNetWisprInit(SceNetWisprCallback callback, SceUID stackMpid, SceSize stac
 {
     s32 ret;
 
-    if (g_wisprInit == 1)
-        return SCE_NET_WISPR_ERROR_ALREADY_INITIALIZED;
+    if (g_wisprInit == 1) {
+        ret = SCE_NET_WISPR_ERROR_ALREADY_INITIALIZED;
+        goto end;
+    }
 
     ret = wisprInit(callback, stackMpid, stackSize, priority, arg);
     if (ret < 0)
-        return ret;
+        goto end;
 
     g_wisprInit = 1;
-    return 0;
+    ret = 0;
+    return ret;
+
+end:
+    return ret;
 }
 
 /* Subroutine sceNetWisprTerm - Address 0x0000005C */

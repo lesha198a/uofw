@@ -29,25 +29,28 @@ ScePsheetWork g_work;
 /* Subroutine sceDRMInstallInit - Address 0x00000000 */
 s32 sceDRMInstallInit(void *buf, SceSize size)
 {
+    s32 ret;
     s32 oldK1 = pspShiftK1();
 
     sceKernelMemset(&g_work, 0, sizeof(g_work));
     if (!pspK1DynBufOk(buf, size)) {
-        pspSetK1(oldK1);
-        return SCE_PSHEET_ERROR_INVALID_ARGUMENT;
+        ret = SCE_PSHEET_ERROR_INVALID_ARGUMENT;
+        goto end;
     }
     set_progress(0, 1);
     set_state(0);
     g_ctrl.buf = buf;
     g_ctrl.bufSize = size;
     if (buf == NULL || size < 0x20000) {
-        g_ctrl.bufSize = 0;
         g_ctrl.buf = NULL;
-        pspSetK1(oldK1);
-        return SCE_PSHEET_ERROR_INVALID_ARGUMENT;
+        g_ctrl.bufSize = 0;
+        ret = SCE_PSHEET_ERROR_INVALID_ARGUMENT;
+        goto end;
     }
+    ret = 0;
+end:
     pspSetK1(oldK1);
-    return 0;
+    return ret;
 }
 
 /* Subroutine sceDRMInstallGetPkgInfo - Address 0x000000CC */
@@ -211,11 +214,10 @@ s32 sceDRMInstallGetProgress(SceDrmInstallProgress *progress)
     s32 oldK1 = pspShiftK1();
     s32 ret;
 
-    if (!pspK1StaBufOk(progress, sizeof(*progress))) {
-        pspSetK1(oldK1);
-        return SCE_PSHEET_ERROR_INVALID_ARGUMENT;
-    }
-    ret = get_progress(progress);
+    if (!pspK1StaBufOk(progress, sizeof(*progress)))
+        ret = SCE_PSHEET_ERROR_INVALID_ARGUMENT;
+    else
+        ret = get_progress(progress);
     pspSetK1(oldK1);
     return ret;
 }

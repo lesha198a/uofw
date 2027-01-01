@@ -80,13 +80,13 @@ static s32 gpioHwInit(void)
 
     g_gpio.portMode = HW_GPIO_PORT_MODE;
     g_gpio.reg40 = HW_GPIO_INPUT_MODE;
+    g_gpio.nextIntr = 0;
     g_gpio.reg10 = HW_GPIO_INTR_MODE_10 & mask;
     g_gpio.reg14 = HW_GPIO_INTR_MODE_14 & mask;
     g_gpio.reg18 = HW_GPIO_INTR_MODE_18 & mask;
-    g_gpio.intrEnabled = HW_GPIO_INTR_ENABLE & mask;
-    g_gpio.nextIntr = 0;
-    g_gpio.timerCapture = 0;
     g_gpio.capturePort = 0;
+    g_gpio.intrEnabled = HW_GPIO_INTR_ENABLE & mask;
+    g_gpio.timerCapture = 0;
 
     HW_GPIO_INTR_MODE_10 = g_gpio.reg10;
     HW_GPIO_INTR_MODE_14 = g_gpio.reg14;

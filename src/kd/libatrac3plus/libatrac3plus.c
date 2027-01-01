@@ -1641,9 +1641,9 @@ u32 getWritableByte(SceAtracIdInfo *info)
     // 2D84
     u32 num1 = sub_316C(info->unk22 != 1 ? info->unk48 : 0, info->bufferByte, sub_31B4(info), info->sampleSize);
     u32 num2 = sub_3048(info);
-    if (num2 >= num1)
-        return num1;
-    return num2;
+    if (num2 < num1)
+        return num2;
+    return num1;
 }
 
 int sub_2DB8(SceAtracIdInfo *info)

@@ -823,22 +823,22 @@ s32 sceDmacplus_driver_282CA0D7(SceDmacplusLli *lli)
     s32 oldIntr;
 
     oldIntr = sceKernelCpuSuspendIntr();
-    if ((g_dmacplusStatus.flags & 0xC) == 0) {
-        g_dmacplusStatus.flags |= 0x4;
-        HW(0xBC800180) = lli->src;
-        HW(0xBC800184) = lli->dst;
-        HW(0xBC800188) = lli->next;
-        if (lli->ctrl & 0x08000000)
-            HW(0xBC80018C) = lli->ctrl | 0x0A909000;
-        else
-            HW(0xBC80018C) = lli->ctrl | 0x02489000;
-        HW(0xBC800190) = 0xC001;
-        sceKernelClearEventFlag(g_dmacplusSc2Me.eventId, ~0x3);
-        sceKernelCpuResumeIntrWithSync(oldIntr);
-        return 0;
+    if ((g_dmacplusStatus.flags & 0xC) != 0) {
+        sceKernelCpuResumeIntr(oldIntr);
+        return SCE_ERROR_BUSY;
     }
-    sceKernelCpuResumeIntr(oldIntr);
-    return SCE_ERROR_BUSY;
+    g_dmacplusStatus.flags |= 0x4;
+    HW(0xBC800180) = lli->src;
+    HW(0xBC800184) = lli->dst;
+    HW(0xBC800188) = lli->next;
+    if (!(lli->ctrl & 0x08000000))
+        HW(0xBC80018C) = lli->ctrl | 0x02489000;
+    else
+        HW(0xBC80018C) = lli->ctrl | 0x0A909000;
+    HW(0xBC800190) = 0xC001;
+    sceKernelClearEventFlag(g_dmacplusSc2Me.eventId, ~0x3);
+    sceKernelCpuResumeIntrWithSync(oldIntr);
+    return 0;
 }
 
 /* Subroutine sceDmacplus_driver_47D400CB - Address 0x000065F8 */

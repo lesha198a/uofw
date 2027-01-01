@@ -249,14 +249,18 @@ s32 sceNpCommerce2_44B8A9A9(s32 httpReqId, void *buf, u32 size)
     while (rem != 0) {
         ret = sceHttpReadData(httpReqId, cur, rem);
         if (ret < 0)
-            return ret;
-        if (ret == 0)
-            return (s32)total;
+            goto end;
+        if (ret == 0) {
+            ret = (s32)total;
+            goto end;
+        }
         cur += ret;
         rem -= (u32)ret;
         total += (u32)ret;
     }
-    return (s32)total;
+    ret = (s32)total;
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_63B96D73 - Address 0x00003E50 */

@@ -2051,7 +2051,7 @@ static void sppp_compress_tcp(struct sppp *sp, struct mbuf *m)
     u8 *p = mtod(m, u8 *);
     u8 address = p[0];
     u8 control = p[1];
-    u16 protocol = GET_BE16(p + 2);
+    s32 protocol = GET_BE16(p + 2);
     struct mbuf *n;
     struct ip *ip;
     s32 len;
@@ -2523,12 +2523,12 @@ static void sppp_pap_my_TO(void *cookie)
 {
     struct sppp *sp = (struct sppp *)cookie;
 
-    if (--sp->rst_counter[IDX_PAP] >= 0) {
-        _sce_pspnet_callout_reset(&sp->ch[IDX_PAP], sp->myauth.timeout, sppp_pap_my_TO, sp);
-        pap.scr(sp);
-    } else {
+    if (--sp->rst_counter[IDX_PAP] < 0) {
         pap.tld(sp);
         sppp_cp_change_state(&pap, sp, STATE_CLOSED);
+    } else {
+        _sce_pspnet_callout_reset(&sp->ch[IDX_PAP], sp->myauth.timeout, sppp_pap_my_TO, sp);
+        pap.scr(sp);
     }
 }
 
@@ -2600,7 +2600,10 @@ static void sppp_chap_my_TO(void *cookie)
     SceKernelUtilsMd5Context ctx;
     u8 digest[16], dsize;
 
-    if (--sp->rst_counter[IDX_CHAP] >= 0) {
+    if (--sp->rst_counter[IDX_CHAP] < 0) {
+        chap.tld(sp);
+        sppp_cp_change_state(&chap, sp, STATE_CLOSED);
+    } else {
         sceKernelUtilsMd5BlockInit(&ctx);
         sceKernelUtilsMd5BlockUpdate(&ctx, &sp->chap_ident, 1);
         sceKernelUtilsMd5BlockUpdate(&ctx, (u8 *)sp->myauth.secret, sp->myauth.secret_len);
@@ -2611,9 +2614,6 @@ static void sppp_chap_my_TO(void *cookie)
         sppp_auth_send(&chap, sp, CHAP_RESPONSE, sp->chap_ident, sizeof dsize, (const char *)&dsize, sizeof digest,
             digest, sp->myauth.name_len, sp->myauth.name, 0);
         _sce_pspnet_callout_reset(&sp->ch[IDX_CHAP], sp->myauth.timeout, sppp_chap_my_TO, sp);
-    } else {
-        chap.tld(sp);
-        sppp_cp_change_state(&chap, sp, STATE_CLOSED);
     }
 }
 

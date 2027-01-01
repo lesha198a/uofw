@@ -1074,8 +1074,8 @@ static s32 mpegAvcConvertToYuv420Internal(SceMpeg *mpeg, void *dst, SceMpegYCrCb
         return SCE_MPEG_ERROR_INVALID_VALUE;
 
     buf.buffer[0] = (u8 *)3;
-    buf.unk12 = flags;
     buf.buffer[1] = dst;
+    buf.unk12 = flags;
     return mpegAvcConvertYCbCr(mpeg, (SceMpegYCrCbBuffer *)&buf, src, -1);
 }
 
@@ -1173,12 +1173,15 @@ static s32 mpegAvcCopyPictures(SceMpeg *mpeg, SceMpegYCrCbBuffer **buffers, s32 
 
     *numPictures = ((SceMpegWork *)*mpeg)->avcInfo->numPictures;
     for (i = 0; i < *numPictures; i++) {
-        if (buffers[i] == NULL)
-            return SCE_MPEG_ERROR_INVALID_VALUE;
+        if (buffers[i] == NULL) {
+            ret = SCE_MPEG_ERROR_INVALID_VALUE;
+            goto end;
+        }
         ret = mpegAvcConvertYCbCr(mpeg, buffers[i], NULL, i);
         if (ret != 0)
             break;
     }
+end:
     return ret;
 }
 
@@ -2860,10 +2863,10 @@ static s32 mpegFreeAvcEsBufInternal(SceMpeg *mpeg, s32 esBuf)
     ret = mpegCheckHandle(mpeg);
     if (ret == 0) {
         mpegLockLwMutex(&work->dataMutex);
-        if (esBuf < 1 || esBuf > work->numEsBufs)
-            ret = SCE_MPEG_ERROR_INVALID_VALUE;
-        else
+        if (esBuf >= 1 && esBuf <= work->numEsBufs)
             work->esBufUsed[esBuf - 1] = 0;
+        else
+            ret = SCE_MPEG_ERROR_INVALID_VALUE;
         mpegUnlockLwMutex(&work->dataMutex);
     }
     return ret;
@@ -3034,16 +3037,22 @@ static s32 mpegChangeGetAvcAuModeInternal(SceMpeg *mpeg, SceMpegStream *stream, 
         return ret;
 
     mpegLockLwMutex(&work->dataMutex);
-    if (mpegFindStreamEntry(stream->id, *mpeg, 1) == (void *)-1 || stream->epSlot == (void *)-1) {
+    if (mpegFindStreamEntry(stream->id, *mpeg, 1) == (void *)-1) {
         mpegUnlockLwMutex(&work->dataMutex);
         return SCE_MPEG_ERROR_INVALID_VALUE;
     }
-    if (mode == 0)
+    if (stream->epSlot == (void *)-1) {
+        mpegUnlockLwMutex(&work->dataMutex);
+        return SCE_MPEG_ERROR_INVALID_VALUE;
+    }
+    if (mode != 0) {
+        if (mode == 2)
+            stream->mode |= SCE_MPEG_AU_MODE_NO_COPY;
+        else
+            ret = SCE_MPEG_ERROR_INVALID_VALUE;
+    } else {
         stream->mode &= ~SCE_MPEG_AU_MODE_NO_COPY;
-    else if (mode == 2)
-        stream->mode |= SCE_MPEG_AU_MODE_NO_COPY;
-    else
-        ret = SCE_MPEG_ERROR_INVALID_VALUE;
+    }
     mpegUnlockLwMutex(&work->dataMutex);
     return ret;
 }

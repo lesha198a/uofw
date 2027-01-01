@@ -265,46 +265,50 @@ static s32 npAuthHttpConnect(s32 *templateId, s32 *connectionId, char *buf, SceS
     /* The user agent */
     ret = sceNpCore_0366DAB6(buf, bufSize);
     if (ret < 0)
-        return ret;
+        goto end;
     ret = sceHttpCreateTemplate(buf, 0, 0);
     if (ret < 0)
-        return ret;
+        goto end;
     *templateId = ret;
 
     ret = sceHttpSetConnectTimeOut(*templateId, 20000000);
     if (ret < 0)
-        return ret;
+        goto end;
     ret = sceHttpSetSendTimeOut(*templateId, 20000000);
     if (ret < 0)
-        return ret;
+        goto end;
     ret = sceHttpSetRecvTimeOut(*templateId, 20000000);
     if (ret < 0)
-        return ret;
+        goto end;
 
     if (sceNp_E24DA399() > 0) {
         ret = sceHttpsEnableOptionPrivate(*templateId, 0x40);
         if (ret < 0)
-            return ret;
+            goto end;
         ret = sceHttpsDisableOptionPrivate(*templateId, 1);
         if (ret < 0)
-            return ret;
+            goto end;
     } else {
         ret = sceHttpsEnableOptionPrivate(*templateId, 0xE5);
         if (ret < 0)
-            return ret;
+            goto end;
         ret = sceHttpsDisableOptionPrivate(*templateId, 0x1A);
         if (ret < 0)
-            return ret;
+            goto end;
     }
 
     ret = sceNpCore_B13D27CA(url, urlSize);
     if (ret < 0)
-        return ret;
+        goto end;
     ret = sceHttpCreateConnectionWithURL(*templateId, url, 1);
     if (ret < 0)
-        return ret;
+        goto end;
     *connectionId = ret;
-    return 0;
+    ret = 0;
+    return ret;
+
+end:
+    return ret;
 }
 
 /* Subroutine npAuthHttpConvertError - Address 0x00001E0C */
@@ -314,21 +318,35 @@ static s32 npAuthHttpConvertError(s32 requestId, s32 error)
     u32 detail;
     s32 ret;
 
-    if (error != (s32)SCE_HTTP_ERROR_SSL)
-        return error;
+    if (error != (s32)SCE_HTTP_ERROR_SSL) {
+        ret = error;
+        goto end;
+    }
     ret = sceHttpsGetSslError(requestId, &errNum, &detail);
     if (ret < 0)
-        return ret;
-    if (errNum != (s32)SCE_HTTPS_ERROR_CERT)
-        return errNum;
+        goto end;
+    if (errNum != (s32)SCE_HTTPS_ERROR_CERT) {
+        ret = errNum;
+        goto end;
+    }
 
-    if (detail & 0x04)
-        return SCE_NP_AUTH_ERROR_CERT_DETAIL_04;
-    if (detail & 0x20)
-        return SCE_NP_AUTH_ERROR_CERT_DETAIL_20;
-    if (detail & 0x02)
-        return SCE_NP_AUTH_ERROR_CERT_DETAIL_02;
-    if (detail & 0x01)
-        return SCE_NP_AUTH_ERROR_CERT_DETAIL_01;
-    return SCE_NP_AUTH_ERROR_CERT_OTHER;
+    if (detail & 0x04) {
+        ret = SCE_NP_AUTH_ERROR_CERT_DETAIL_04;
+        goto end;
+    }
+    if (detail & 0x20) {
+        ret = SCE_NP_AUTH_ERROR_CERT_DETAIL_20;
+        goto end;
+    }
+    if (detail & 0x02) {
+        ret = SCE_NP_AUTH_ERROR_CERT_DETAIL_02;
+        goto end;
+    }
+    if (detail & 0x01) {
+        ret = SCE_NP_AUTH_ERROR_CERT_DETAIL_01;
+        goto end;
+    }
+    ret = SCE_NP_AUTH_ERROR_CERT_OTHER;
+end:
+    return ret;
 }

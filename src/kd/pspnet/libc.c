@@ -146,7 +146,9 @@ void *sceNetMemchr(const void *buf, s32 ch, SceSize n)
     s32 len = n;
     const u8 *cursor = (const u8 *)buf;
     u8 target = (u8)ch;
-    if (cursor == NULL || len <= 0)
+    if (cursor == NULL)
+        return NULL;
+    if (len <= 0)
         return NULL;
     while (len > 0) {
         if (*cursor == target)

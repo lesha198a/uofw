@@ -178,7 +178,11 @@ struct mbuf *sceNetMPrepend(struct mbuf *m, s32 len, s32 how __attribute__((unus
     struct mbuf *mn;
     s32 oldK1 = pspShiftK1();
 
-    if (m == NULL || isKernelPtr(m)) {
+    if (m == NULL) {
+        pspSetK1(oldK1);
+        return NULL;
+    }
+    if (isKernelPtr(m)) {
         pspSetK1(oldK1);
         return NULL;
     }

@@ -696,35 +696,27 @@ s32 scePowerSetGeEdramRefreshMode(s32 geEdramRefreshMode)
 
     intrState = sceKernelCpuSuspendIntr(); // 0x00003E78
 
+    refreshParam3 = 6;
     refreshParam1 = 1;
     refreshParam2 = 8;
-    refreshParam3 = 6;
 
-    if (geEdramRefreshMode == 0) // 0x00003E8C
-    {
+    if (geEdramRefreshMode == 0) { // 0x00003E8C
         /* The refresh interval depends on the bus clock the eDRAM runs at. */
-        if (g_PowerFreq.busClockFrequencyInt >= 75) // 0x00003E9C
-        {
+        if (g_PowerFreq.busClockFrequencyInt >= 75) { // 0x00003E9C
             refreshParam1 = (g_PowerFreq.busClockFrequencyInt * 8000 - 75) / 1024;
             refreshParam2 = 1;
-        }
-        else if (g_PowerFreq.busClockFrequencyInt >= 50) // 0x00003EA4
-        {
+        } else if (g_PowerFreq.busClockFrequencyInt >= 50) { // 0x00003EA4
+            refreshParam3 = 3;
             refreshParam1 = (g_PowerFreq.busClockFrequencyInt * 8000 - 75) / 512;
             refreshParam2 = 2;
-            refreshParam3 = 3;
-        }
-        else if (g_PowerFreq.busClockFrequencyInt >= 25) // 0x00003F10
-        {
+        } else if (g_PowerFreq.busClockFrequencyInt >= 25) { // 0x00003F10
             refreshParam1 = (g_PowerFreq.busClockFrequencyInt * 8000 - 75) / 342;
-            refreshParam2 = 3;
             refreshParam3 = 2;
-        }
-        else
-        {
+            refreshParam2 = 3;
+        } else {
+            refreshParam3 = 1;
             refreshParam1 = (g_PowerFreq.busClockFrequencyInt * 8000 - 75) / 171;
             refreshParam2 = 6;
-            refreshParam3 = 1;
         }
     }
 
@@ -763,13 +755,11 @@ s32 _scePowerFreqRebootPhase(s32 arg0)
 {
     // TODO: arg0 seems to be a phase index (like rebootPhase_1 / rebootPhase_2)
 
-    if (arg0 == 1) // 0x00004044
-    {
+    if (arg0 != 1) {
+        if (arg0 == 2) // 0x00004050
+            sceKernelLockMutex(g_PowerFreq.mutexId, 1, NULL); // 0x0000406C
+    } else { // 0x00004044
         sceKernelUnlockMutex(g_PowerFreq.mutexId, 1); // 0x00004080
-    }
-    else if (arg0 == 2) // 0x00004050
-    {
-        sceKernelLockMutex(g_PowerFreq.mutexId, 1, NULL); // 0x0000406C
     }
 
     return SCE_ERROR_OK;

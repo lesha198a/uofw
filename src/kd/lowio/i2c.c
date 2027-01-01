@@ -402,17 +402,17 @@ static s32 i2cWaitTransfer(void)
 {
     u32 outBits;
 
-    if (g_i2c.pollingMode != 0) {
+    if (g_i2c.pollingMode == 0) {
+        sceKernelEnableIntr(SCE_I2C_INT);
+        sceKernelWaitEventFlag(g_i2c.eventId, 1, SCE_KERNEL_EW_CLEAR | SCE_KERNEL_EW_OR, &outBits, 0);
+        sceKernelDisableIntr(SCE_I2C_INT);
+    } else {
         while ((HW_I2C_INTR & 1) == 0)
             ;
         HW_I2C_INTR = 1;
         while ((HW_I2C_INTR & 0x8000) != 0)
             ;
         g_i2c.status = HW_I2C_STATUS;
-    } else {
-        sceKernelEnableIntr(SCE_I2C_INT);
-        sceKernelWaitEventFlag(g_i2c.eventId, 1, SCE_KERNEL_EW_CLEAR | SCE_KERNEL_EW_OR, &outBits, 0);
-        sceKernelDisableIntr(SCE_I2C_INT);
     }
     return 0;
 }

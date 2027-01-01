@@ -205,18 +205,25 @@ static s32 npTicketGetParamV30(NpTicket *ticket, s32 paramId, SceNpTicketParam *
 /* Subroutine npTicketGetEntitlementIdsV21 - Address 0x000022DC */
 static s32 npTicketGetEntitlementIdsV21(NpTicket *ticket, SceNpEntitlementId *ids, u32 maxNum)
 {
+    s32 ret;
     SceNpTicketParam value;
     u32 count;
 
     count = 0;
     while (npTicketFindSection(ticket, 0x3001, 1) == 0) {
-        if (npTicketReadValue(ticket, &value) != 8)
-            return SCE_NP_AUTH_ERROR_BROKEN_TICKET;
+        if (npTicketReadValue(ticket, &value) != 8) {
+            ret = SCE_NP_AUTH_ERROR_BROKEN_TICKET;
+            goto end;
+        }
         if (ids != NULL && count < maxNum)
             sceKernelMemcpy(&ids[count], &value, sizeof(SceNpEntitlementId));
         count++;
     }
-    return count;
+    ret = count;
+    return ret;
+
+end:
+    return ret;
 }
 
 /* Read the header of the section at the current offset of the ticket. */

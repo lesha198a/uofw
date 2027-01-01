@@ -2097,11 +2097,8 @@ s32 sceUsbCamGetSaturation(int *saturation)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(saturation, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000003, saturation);
-
-out:
+    if (pspK1StaBufOk(saturation, 4))
+        ret = dispatchIoctl(0x80000003, saturation);
     pspSetK1(oldK1);
     return ret;
 }
@@ -2115,11 +2112,8 @@ s32 sceUsbCamGetBrightness(int *brightness)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(brightness, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000001, brightness);
-
-out:
+    if (pspK1StaBufOk(brightness, 4))
+        ret = dispatchIoctl(0x80000001, brightness);
     pspSetK1(oldK1);
     return ret;
 }
@@ -2133,11 +2127,8 @@ s32 sceUsbCamGetContrast(int *contrast)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(contrast, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000002, contrast);
-
-out:
+    if (pspK1StaBufOk(contrast, 4))
+        ret = dispatchIoctl(0x80000002, contrast);
     pspSetK1(oldK1);
     return ret;
 }
@@ -2151,11 +2142,8 @@ s32 sceUsbCamGetSharpness(int *sharpness)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(sharpness, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000004, sharpness);
-
-out:
+    if (pspK1StaBufOk(sharpness, 4))
+        ret = dispatchIoctl(0x80000004, sharpness);
     pspSetK1(oldK1);
     return ret;
 }
@@ -2169,11 +2157,8 @@ s32 sceUsbCamGetZoom(int *zoom)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(zoom, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000005, zoom);
-
-out:
+    if (pspK1StaBufOk(zoom, 4))
+        ret = dispatchIoctl(0x80000005, zoom);
     pspSetK1(oldK1);
     return ret;
 }
@@ -2187,11 +2172,8 @@ s32 sceUsbCamGetAntiFlicker(int *antiflicker)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(antiflicker, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000010, antiflicker);
-
-out:
+    if (pspK1StaBufOk(antiflicker, 4))
+        ret = dispatchIoctl(0x80000010, antiflicker);
     pspSetK1(oldK1);
     return ret;
 }
@@ -2205,11 +2187,8 @@ s32 sceUsbCamGetEvLevel(int *ev)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(ev, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000014, ev);
-
-out:
+    if (pspK1StaBufOk(ev, 4))
+        ret = dispatchIoctl(0x80000014, ev);
     pspSetK1(oldK1);
     return ret;
 }
@@ -2223,11 +2202,8 @@ s32 sceUsbCamGetReverseMode(int *reverseflags)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(reverseflags, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000006, reverseflags);
-
-out:
+    if (pspK1StaBufOk(reverseflags, 4))
+        ret = dispatchIoctl(0x80000006, reverseflags);
     pspSetK1(oldK1);
     return ret;
 }
@@ -2241,11 +2217,8 @@ s32 sceUsbCamGetImageEffectMode(int *effectmode)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBCAM_INVALID_ADDR;
-    if (!pspK1StaBufOk(effectmode, 4))
-        goto out;
-    ret = dispatchIoctl(0x80000007, effectmode);
-
-out:
+    if (pspK1StaBufOk(effectmode, 4))
+        ret = dispatchIoctl(0x80000007, effectmode);
     pspSetK1(oldK1);
     return ret;
 }

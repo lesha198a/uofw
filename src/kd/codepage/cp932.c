@@ -31,11 +31,8 @@ s32 cp932IsValidChar(u16 c)
 
     if (lead == 0 && (trail < 0x80 || (trail >= 0xA1 && trail <= 0xDF)))
         return 1;
-    if (lead >= 0x81 && lead <= 0x9F
-        && ((trail >= 0x40 && trail <= 0x7E) || (trail >= 0x80 && trail <= 0xFC)))
-        return 1;
-    if (lead >= 0xE0 && lead <= 0xFC
-        && ((trail >= 0x40 && trail <= 0x7E) || (trail >= 0x80 && trail <= 0xFC)))
+    if ((lead >= 0x81 && lead <= 0x9F && ((trail >= 0x40 && trail <= 0x7E) || (trail >= 0x80 && trail <= 0xFC)))
+        || (lead >= 0xE0 && lead <= 0xFC && ((trail >= 0x40 && trail <= 0x7E) || (trail >= 0x80 && trail <= 0xFC))))
         return 1;
     return 0;
 }
@@ -78,7 +75,7 @@ s32 cp932ToUtf16(SceCodepageInfo *info, u16 *dst, SceSize size, const u8 *src)
     SceSize rest;
     s32 count = 0;
     u16 c;
-    u16 ucs;
+    u32 ucs;
 
     if (size < 2)
         return 0;

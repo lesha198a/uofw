@@ -339,15 +339,18 @@ static s32 campXmlEndElement(SceNpCampXmlParser *parser, s32 *matched)
         i = parser->index[parser->depth - 1];
         if (parser->closing != 1 && sceNetStrcasecmp(elements[i].name, parser->name) != 0) {
             *matched = 0;
-            return 0;
+            ret = 0;
+            goto end;
         }
         *matched = 1;
-        if (elements[i].hasText == 1)
+        if (elements[i].hasText == 1) {
             ret = parser->callback(parser, SCE_NP_CAMP_XML_END_TEXT, parser->depth - 1, i, parser->value, NULL,
                 parser->arg);
-        else
+        } else {
             ret = parser->callback(parser, SCE_NP_CAMP_XML_END, parser->depth - 1, i, NULL, NULL, parser->arg);
+        }
     }
+end:
     return ret;
 }
 

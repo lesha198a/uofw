@@ -1153,9 +1153,9 @@ static s32 mp4GetAacAuDirectInternal(SceMp4 *mp4, Mp4Track *track, s32 index, vo
     SceMpegBasePESpacket data;
     s32 ret;
 
+    data.next = NULL;
     data.src = esBuf;
     data.dst = NULL;
-    data.next = NULL;
     data.size = esSize;
 
     ret = mp4FetchSampleMeta(track, index, &sample);
@@ -1439,7 +1439,9 @@ s32 sceMp4Init(s32 mode, s32 version)
     s32 ret;
 
     MP4_CHECK_STACK(4080);
-    if ((u32)(mode - 1) >= 2 || version != 1)
+    if ((u32)(mode - 1) >= 2)
+        return SCE_MP4_ERROR_INVALID_VALUE;
+    if (version != 1)
         return SCE_MP4_ERROR_INVALID_VALUE;
 
     heapSize = heapSizes[mode - 1];
@@ -1499,12 +1501,12 @@ static s32 mp4IoReadBE(u8 *dst, u32 size, Mp4Io *io)
     u8 tmp[16];
     s32 req = (size > 8) ? 8 : size;
     s32 res = mp4CacheReadDispatch(tmp, io->pos, req, io->cache);
-    s32 i;
+    u32 i;
 
     if (res > 0)
         io->pos += res;
     if (res == req) {
-        for (i = 0; i < res; i++)
+        for (i = 0; i < (u32)res; i++)
             dst[res - 1 - i] = tmp[i];
     }
 
@@ -1889,8 +1891,8 @@ static void mp4SgBuildEmit(void *addr, u32 size, void *arg)
     SceMpegBasePESpacket *cur = ((Mp4SgBuild *)arg)->cur;
 
     cur->src = addr;
-    cur->dst = NULL;
     cur->size = size;
+    cur->dst = NULL;
 }
 
 /* Subroutine mp4SgBuildFinish - Address 0x00003638 */
@@ -2031,8 +2033,8 @@ static s32 mp4CacheInit(Mp4Cache *cache, const void *callbacks, void *buf, s32 b
     cache->start = -1;
     if (buffered & 1) {
         cache->buffered = 1;
-        cache->buf = buf;
         cache->bufSize = bufSize;
+        cache->buf = buf;
     } else {
         cache->buffered = 0;
         cache->buf = NULL;
@@ -2596,8 +2598,8 @@ static s32 mp4InitHeap(u32 size)
     if (g_mp4.heap == NULL)
         return SCE_MP4_ERROR_NOT_INITIALIZED;
     g_mp4.magic = SCE_MP4_LIB_MAGIC;
-    g_mp4.version = 0x31303030;
     g_mp4.heapSize = size;
+    g_mp4.version = 0x31303030;
 
     return 0;
 }
@@ -2658,16 +2660,16 @@ s32 sceMp4Delete(SceMp4 *mp4)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(&g_mp4.mutex);
     mp4LockLwMutex(mp4GetSampleBufMutex(mp4));
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4DeleteInternal(mp4);
     mp4UnlockLwMutex(&g_mp4.mutex);
-
+end:
     return ret;
 }
 
@@ -2679,14 +2681,14 @@ s32 sceMp4InitAu(SceMp4 *mp4, s32 esBuf, SceMpegAu *au)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4InitAuInternal(mp4, esBuf, au);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2698,14 +2700,14 @@ s32 sceMp4GetMovieInfo(SceMp4 *mp4, SceMp4MovieInfo *info)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetMovieInfoInternal(mp4, info);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2717,14 +2719,14 @@ s32 sceMp4GetNumberOfSpecificTrack(SceMp4 *mp4, u32 type)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4CountTracksInternal(mp4, type);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2736,14 +2738,14 @@ s32 sceMp4RegistTrack(SceMp4 *mp4, u32 type, s32 index, const SceMp4Callbacks *c
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4RegistTrackInternal(mp4, type, index, callbacks, (Mp4Track *)track);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2755,14 +2757,14 @@ s32 sceMp4UnregistTrack(SceMp4 *mp4, SceMp4Track *track)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4UnregistTrackInternal(mp4, (Mp4Track *)track);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2774,14 +2776,14 @@ s32 sceMp4GetAvcTrackInfoData(SceMp4 *mp4, SceMp4Track *track, SceMp4AvcTrackInf
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetAvcTrackInfoInternal(mp4, (Mp4Track *)track, info);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2793,14 +2795,14 @@ s32 sceMp4GetAacTrackInfoData(SceMp4 *mp4, SceMp4Track *track, SceMp4AacTrackInf
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetAacTrackInfoInternal(mp4, (Mp4Track *)track, info);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2812,14 +2814,14 @@ s32 sceMp4GetTrackNumOfEditList(SceMp4 *mp4, SceMp4Track *track)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetEditListCountInternal(mp4, (Mp4Track *)track);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2831,14 +2833,14 @@ s32 sceMp4GetTrackEditList(SceMp4 *mp4, SceMp4Track *track, SceMp4EditListEntry 
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetEditListInternal(mp4, (Mp4Track *)track, entries, maxEntries);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2850,14 +2852,14 @@ s32 sceMp4GetNumberOfMetaData(SceMp4 *mp4, SceMp4Track *track)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetMetaCountInternal(mp4, (Mp4Track *)track);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2889,14 +2891,14 @@ s32 sceMp4GetMetaData(SceMp4 *mp4, SceMp4Track *track, s32 index, void *buf, s32
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetMetaDataInternal(mp4, (Mp4Track *)track, index, buf, size);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2908,14 +2910,14 @@ s32 sceMp4GetSampleNumWithTimeStamp(SceMp4 *mp4, SceMp4Track *track, const u32 *
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetSampleNumWithTsInternal(mp4, (Mp4Track *)track, timeStamp);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2927,14 +2929,14 @@ s32 sceMp4SearchSyncSampleNum(SceMp4 *mp4, SceMp4Track *track, s32 direction, s3
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4SearchSyncSampleInternal(mp4, (Mp4Track *)track, direction, sample);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2947,15 +2949,15 @@ s32 sceMp4TrackSampleBufConstruct(SceMp4 *mp4, SceMp4Track *track, void *buf, s3
     MP4_CHECK_STACK(4048);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4SampleBufConstructInternal(mp4, (Mp4Track *)track, buf, bufSize, maxSamples, avgSampleSize, maxSampleSize,
         readBufSize);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2967,14 +2969,14 @@ s32 sceMp4TrackSampleBufDestruct(SceMp4 *mp4, SceMp4Track *track)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4SampleBufDestructInternal(mp4, (Mp4Track *)track);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -2986,14 +2988,14 @@ s32 sceMp4TrackSampleBufFlush(SceMp4 *mp4, SceMp4Track *track)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4SampleBufFlushInternal(mp4, (Mp4Track *)track);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3005,14 +3007,14 @@ s32 sceMp4TrackSampleBufAvailableSize(SceMp4 *mp4, SceMp4Track *track, s32 *samp
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4SampleBufAvailableInternal(mp4, (Mp4Track *)track, samples, bytes);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3024,16 +3026,16 @@ s32 sceMp4TrackSampleBufPut(SceMp4 *mp4, SceMp4Track *track, s32 maxSamples)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetSampleBufMutex(mp4));
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4SampleBufPutInternal(mp4, (Mp4Track *)track, maxSamples);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
     mp4UnlockLwMutex(mp4GetSampleBufMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3045,14 +3047,14 @@ s32 sceMp4GetAvcAu(SceMp4 *mp4, SceMp4Track *track, SceMpegAu *au, SceMp4SampleI
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetAvcAuInternal(mp4, (Mp4Track *)track, au, info);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3064,14 +3066,14 @@ s32 sceMp4GetAacAu(SceMp4 *mp4, SceMp4Track *track, SceMpegAu *au, SceMp4SampleI
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetAacAuInternal(mp4, (Mp4Track *)track, au, info);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3083,14 +3085,14 @@ s32 sceMp4PutSampleNum(SceMp4 *mp4, SceMp4Track *track, u32 sample)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4PutSampleNumInternal(mp4, (Mp4Track *)track, sample);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3102,14 +3104,14 @@ s32 sceMp4GetSampleNum(SceMp4 *mp4, SceMp4Track *track)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetSampleNumInternal(mp4, (Mp4Track *)track);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3121,14 +3123,14 @@ s32 sceMp4GetSampleInfo(SceMp4 *mp4, SceMp4Track *track, s32 sample, SceMp4Sampl
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetSampleInfoInternal(mp4, (Mp4Track *)track, sample, info);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3140,14 +3142,14 @@ s32 sceMp4GetAvcParamSet(SceMp4 *mp4, SceMp4Track *track, s32 sample, SceMp4AvcP
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetAvcParamSetInternal(mp4, (Mp4Track *)track, sample, paramSet);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3160,14 +3162,14 @@ s32 sceMp4GetAvcAuWithoutSampleBuf(SceMp4 *mp4, SceMp4Track *track, s32 sample, 
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetAvcAuDirectInternal(mp4, (Mp4Track *)track, sample, esBuf, esSize, au);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3180,14 +3182,14 @@ s32 sceMp4GetAacAuWithoutSampleBuf(SceMp4 *mp4, SceMp4Track *track, s32 sample, 
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     ret = mp4ValidateHandle(mp4);
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(mp4GetDataMutex(mp4));
     ret = mp4GetAacAuDirectInternal(mp4, (Mp4Track *)track, sample, esBuf, esSize, au);
     mp4UnlockLwMutex(mp4GetDataMutex(mp4));
-
+end:
     return ret;
 }
 
@@ -3215,11 +3217,11 @@ s32 sceMp4AacDecodeTermResource(void)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(&g_mp4.aacMutex);
     ret = mp4AacTermResourceWrap();
     mp4UnlockLwMutex(&g_mp4.aacMutex);
-
+end:
     return ret;
 }
 
@@ -3231,11 +3233,11 @@ s32 sceMp4AacDecodeInit(s32 *id)
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(&g_mp4.aacMutex);
     ret = mp4AacOpenSlot(id, 48000);
     mp4UnlockLwMutex(&g_mp4.aacMutex);
-
+end:
     return ret;
 }
 
@@ -3263,11 +3265,11 @@ s32 sceMp4AacDecode(s32 *id, const SceMpegAu *au, void *pcm, s32 reinit, s32 sam
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
+        goto end;
     mp4LockLwMutex(&g_mp4.aacMutex);
     ret = mp4AacDecodeSlotWrap(id, au, pcm, reinit, sampleRate);
     mp4UnlockLwMutex(&g_mp4.aacMutex);
-
+end:
     return ret;
 }
 
@@ -3280,9 +3282,10 @@ s32 sceMp4TrackSampleBufQueryMemSize(SceMp4 *mp4, s32 maxSamples, s32 avgSampleS
     MP4_CHECK_STACK(4064);
     ret = mp4IsInitialized();
     if (ret < 0)
-        return ret;
-
-    return mp4QuerySampleBufSizeInternal(mp4, maxSamples, avgSampleSize, maxSampleSize, readBufSize);
+        goto end;
+    ret = mp4QuerySampleBufSizeInternal(mp4, maxSamples, avgSampleSize, maxSampleSize, readBufSize);
+end:
+    return ret;
 }
 
 /* Subroutine mp4GetMetaCountInternal - Address 0x00006574 */
@@ -3760,8 +3763,7 @@ static void mp4BlockInit(Mp4Arena *arena, u32 size)
 /* Subroutine mp4BlockIsEmpty - Address 0x00007248 */
 static s32 mp4BlockIsEmpty(const Mp4Arena *arena)
 {
-    if (arena != NULL && arena->magic == (u32)arena - 1)
-        return (arena->usedUnits == 0) ? 1 : 0;
-
-    return 0;
+    if (arena == NULL || arena->magic != (u32)arena - 1)
+        return 0;
+    return (arena->usedUnits == 0) ? 1 : 0;
 }

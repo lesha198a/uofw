@@ -158,11 +158,11 @@ static s32 usbstorAttach(s32 speed, void *arg2 __attribute__((unused)), void *ar
     s32 i;
 
     if (speed == 2) {
-        g_usbstor.speed = 2;
         g_usbstor.maxPacketSize = 512;
+        g_usbstor.speed = 2;
     } else {
-        g_usbstor.speed = 1;
         g_usbstor.maxPacketSize = 64;
+        g_usbstor.speed = 1;
     }
 
     for (i = 0; i < g_usbstor.numHandlers; i++) {
@@ -1017,44 +1017,52 @@ static void usbstorEp0Done(struct UsbdDeviceReq *req __attribute__((unused)))
 /* Subroutine usbstorCbwDone - Address 0x000018B0 */
 static void usbstorCbwDone(struct UsbdDeviceReq *req)
 {
-    if (req->retcode >= 0) {
+    if (req->retcode < 0) {
+        if (req->retcode == -3) {
+            sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_OUT_CANCELLED);
+            sceKernelClearEventFlag(g_usbstor.evFlag, ~USBSTOR_EV_BULK_OUT_CANCELLED);
+        }
+    } else {
         sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_CBW_RECEIVED);
-    } else if (req->retcode == -3) {
-        sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_OUT_CANCELLED);
-        sceKernelClearEventFlag(g_usbstor.evFlag, ~USBSTOR_EV_BULK_OUT_CANCELLED);
     }
 }
 
 /* Subroutine usbstorCswDone - Address 0x00001914 */
 static void usbstorCswDone(struct UsbdDeviceReq *req)
 {
-    if (req->retcode >= 0) {
+    if (req->retcode < 0) {
+        if (req->retcode == -3) {
+            sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_IN_CANCELLED);
+            sceKernelClearEventFlag(g_usbstor.evFlag, ~USBSTOR_EV_BULK_IN_CANCELLED);
+        }
+    } else {
         sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_CSW_SENT);
-    } else if (req->retcode == -3) {
-        sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_IN_CANCELLED);
-        sceKernelClearEventFlag(g_usbstor.evFlag, ~USBSTOR_EV_BULK_IN_CANCELLED);
     }
 }
 
 /* Subroutine usbstorBulkOutDone - Address 0x00001978 */
 static void usbstorBulkOutDone(struct UsbdDeviceReq *req)
 {
-    if (req->retcode >= 0) {
+    if (req->retcode < 0) {
+        if (req->retcode == -3) {
+            sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_OUT_CANCELLED);
+            sceKernelClearEventFlag(g_usbstor.evFlag, ~USBSTOR_EV_BULK_OUT_CANCELLED);
+        }
+    } else {
         sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_OUT_DONE);
-    } else if (req->retcode == -3) {
-        sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_OUT_CANCELLED);
-        sceKernelClearEventFlag(g_usbstor.evFlag, ~USBSTOR_EV_BULK_OUT_CANCELLED);
     }
 }
 
 /* Subroutine usbstorBulkInDone - Address 0x000019DC */
 static void usbstorBulkInDone(struct UsbdDeviceReq *req)
 {
-    if (req->retcode >= 0) {
+    if (req->retcode < 0) {
+        if (req->retcode == -3) {
+            sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_IN_CANCELLED);
+            sceKernelClearEventFlag(g_usbstor.evFlag, ~USBSTOR_EV_BULK_IN_CANCELLED);
+        }
+    } else {
         sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_IN_DONE);
-    } else if (req->retcode == -3) {
-        sceKernelSetEventFlag(g_usbstor.evFlag, USBSTOR_EV_BULK_IN_CANCELLED);
-        sceKernelClearEventFlag(g_usbstor.evFlag, ~USBSTOR_EV_BULK_IN_CANCELLED);
     }
 }
 

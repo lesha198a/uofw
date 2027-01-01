@@ -123,9 +123,13 @@ int sceKernelRegisterDefaultExceptionHandler(void *func)
     dbg_printf("sceKernelRegisterDefaultExceptionHandler(%08x)\n", func);
     int oldIntr = suspendIntr();
     SceExceptionHandler *handler = func;
-    if (handler->next != NULL || (func == sub_016C && ExcepManCB.defaultHdlr != NULL)) // 0734
-    {
+    if (handler->next != NULL) { // 0734
         // 0744
+        resumeIntr(oldIntr);
+        dbg_printf("(ERROR)\n");
+        return 0x80020034;
+    }
+    if (func == sub_016C && ExcepManCB.defaultHdlr != NULL) {
         resumeIntr(oldIntr);
         dbg_printf("(ERROR)\n");
         return 0x80020034;

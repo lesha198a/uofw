@@ -75,7 +75,7 @@ s32 cp950ToUtf16(SceCodepageInfo *info, u16 *dst, SceSize size, const u8 *src)
     SceSize rest;
     s32 count = 0;
     u16 c;
-    u16 ucs;
+    u32 ucs;
 
     if (size < 2)
         return 0;

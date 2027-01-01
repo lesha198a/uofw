@@ -70,10 +70,15 @@ static s32 coreTermWrapper(void)
 /* Subroutine sceNpCommerce2_6F1FE37F - Address 0x00001CCC */
 s32 sceNpCommerce2_6F1FE37F(u32 version, u32 *ctxId)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    return createCtxInternal(version, ctxId, 0);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    ret = createCtxInternal(version, ctxId, 0);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_8026FA46 - Address 0x00001D60 */
@@ -95,10 +100,15 @@ s32 sceNpCommerce2_5BDD4913(void)
 /* Subroutine sceNpCommerce2_F297AB9C - Address 0x00001DC4 */
 s32 sceNpCommerce2_F297AB9C(u32 ctxId)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    return destroyCtxInternal(ctxId);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    ret = destroyCtxInternal(ctxId);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_C3A3EAED - Address 0x00001E44 */
@@ -112,39 +122,61 @@ s32 sceNpCommerce2_C3A3EAED(u32 ctxId)
 /* Subroutine sceNpCommerce2_1888A9FE - Address 0x00001E74 */
 s32 sceNpCommerce2_1888A9FE(u32 reqId)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    return destroyReqInternal(reqId);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    ret = destroyReqInternal(reqId);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_C7F32242 - Address 0x00001EF4 */
 s32 sceNpCommerce2_C7F32242(u32 reqId)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    return abortReqInternal(reqId);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    ret = abortReqInternal(reqId);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_4ECD4503 - Address 0x00001F74 */
 s32 sceNpCommerce2_4ECD4503(u32 ctxId, u32 *reqId)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if (reqId == NULL)
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return createSessionCreateReqInternal(ctxId, reqId);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if (reqId == NULL) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = createSessionCreateReqInternal(ctxId, reqId);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_2B25F6E9 - Address 0x00002014 */
 s32 sceNpCommerce2_2B25F6E9(u32 reqId)
 {
+    s32 ret;
     CHECK_STACK(14320);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    return createSessionStartInternal(reqId);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    ret = createSessionStartInternal(reqId);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_BC61FFC8 - Address 0x00002094 */
@@ -222,12 +254,19 @@ s32 sceNpCommerce2_AED78BDE(u32 reqId, void *buf, u32 bufSize, u32 *fillSize)
 /* Subroutine sceNpCommerce2_5D8C2D99 - Address 0x0000228C */
 s32 sceNpCommerce2_5D8C2D99(u32 ctxId, u32 *reqId)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if (reqId == NULL)
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return getCategoryCreateReqInternal(ctxId, reqId);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if (reqId == NULL) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = getCategoryCreateReqInternal(ctxId, reqId);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_DD6758FA - Address 0x0000232C */
@@ -245,46 +284,74 @@ s32 sceNpCommerce2_80A7AFDB(u32 reqId, void *buf, u32 bufSize, u32 *fillSize)
 /* Subroutine sceNpCommerce2_CEAB1829 - Address 0x00002374 */
 s32 sceNpCommerce2_CEAB1829(SceNpCommerce2GetCategoryContentsResult *res, const void *buf, u32 bufSize)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if ((buf == NULL) | (bufSize == 0))
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return initCategoryContentsResult(res, (const u8 *)buf, bufSize);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if ((buf == NULL) | (bufSize == 0)) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = initCategoryContentsResult(res, (const u8 *)buf, bufSize);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_54FE8871 - Address 0x0000242C */
 s32 sceNpCommerce2_54FE8871(const SceNpCommerce2GetCategoryContentsResult *res, SceNpCommerce2CategoryInfo *info)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if ((res == NULL) | (info == NULL))
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return parseCategoryInfoFromResult(res, info);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if ((res == NULL) | (info == NULL)) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = parseCategoryInfoFromResult(res, info);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_B0D7AA90 - Address 0x000024D4 */
 s32 sceNpCommerce2_B0D7AA90(const SceNpCommerce2GetCategoryContentsResult *res, u32 index,
     SceNpCommerce2ContentInfo *info)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if ((res == NULL) | (info == NULL))
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return parseContentInfo(res, index, info);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if ((res == NULL) | (info == NULL)) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = parseContentInfo(res, index, info);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_57C8BD4E - Address 0x0000258C */
 s32 sceNpCommerce2_57C8BD4E(const SceNpCommerce2ContentInfo *contentInfo, SceNpCommerce2CategoryInfo *info)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if ((contentInfo == NULL) | (info == NULL))
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return parseCategoryInfoFromContent(contentInfo, info);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if ((contentInfo == NULL) | (info == NULL)) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = parseCategoryInfoFromContent(contentInfo, info);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_3D88DCCA - Address 0x00002634 */
@@ -311,12 +378,19 @@ s32 sceNpCommerce2_1D9C32C0(const SceNpCommerce2ProductInfo *productInfo,
 /* Subroutine sceNpCommerce2_C5505A19 - Address 0x000026D4 */
 s32 sceNpCommerce2_C5505A19(const SceNpCommerce2CategoryInfo *catInfo, SceNpCommerce2ContentRatingInfo *ratingInfo)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if ((catInfo == NULL) | (ratingInfo == NULL))
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return parseRatingInfo(&catInfo->commonData, ratingInfo);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if ((catInfo == NULL) | (ratingInfo == NULL)) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = parseRatingInfo(&catInfo->commonData, ratingInfo);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_3755FC84 - Address 0x0000277C */
@@ -333,12 +407,19 @@ s32 sceNpCommerce2_3755FC84(const SceNpCommerce2ContentRatingInfo *ratingInfo, u
 /* Subroutine sceNpCommerce2_3371D5F1 - Address 0x000027CC */
 s32 sceNpCommerce2_3371D5F1(u32 ctxId, u32 *reqId)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if (reqId == NULL)
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return getProductCreateReqInternal(ctxId, reqId);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if (reqId == NULL) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = getProductCreateReqInternal(ctxId, reqId);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_005B5F20 - Address 0x0000286C */
@@ -356,12 +437,19 @@ s32 sceNpCommerce2_AA4A1E3D(u32 reqId, void *buf, u32 bufSize, u32 *fillSize)
 /* Subroutine sceNpCommerce2_FC30C19E - Address 0x000028AC */
 s32 sceNpCommerce2_FC30C19E(SceNpCommerce2GetProductInfoResult *res, const void *buf, u32 bufSize)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if ((buf == NULL) | (bufSize == 0))
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return initProductInfoResult(res, (const u8 *)buf, bufSize);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if ((buf == NULL) | (bufSize == 0)) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = initProductInfoResult(res, (const u8 *)buf, bufSize);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_5C691546 - Address 0x00002964 */
@@ -388,24 +476,38 @@ s32 sceNpCommerce2_993C29DB(const SceNpCommerce2ProductInfo *productInfo,
 /* Subroutine sceNpCommerce2_6A2AE572 - Address 0x00002A04 */
 s32 sceNpCommerce2_6A2AE572(const SceNpCommerce2GameProductInfo *gameProd, SceNpCommerce2ContentRatingInfo *ratingInfo)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if ((gameProd == NULL) | (ratingInfo == NULL))
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return parseRatingInfo(&gameProd->commonData, ratingInfo);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if ((gameProd == NULL) | (ratingInfo == NULL)) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = parseRatingInfo(&gameProd->commonData, ratingInfo);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_F2278B90 - Address 0x00002AAC */
 s32 sceNpCommerce2_F2278B90(const SceNpCommerce2GameProductInfo *gameProd, u32 index,
     SceNpCommerce2GameSkuInfo *skuInfo)
 {
+    s32 ret;
     CHECK_STACK(4080);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
-    if ((gameProd == NULL) | (skuInfo == NULL))
-        return SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
-    return parseGameSkuFromProduct(gameProd, (u32)gameProd->dataType, index, skuInfo);
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    if ((gameProd == NULL) | (skuInfo == NULL)) {
+        ret = SCE_NP_COMMERCE2_ERROR_INVALID_ARGUMENT;
+        goto end;
+    }
+    ret = parseGameSkuFromProduct(gameProd, (u32)gameProd->dataType, index, skuInfo);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_7EB30CAA - Address 0x00002B64 */
@@ -422,13 +524,20 @@ s32 sceNpCommerce2_7EB30CAA(u32 ctxId, void *buf, u32 bufSize, u32 *sizeOut)
 static s32 createSessionGetResultChecked(
     u32 reqId, void *buf, u32 bufSize, u32 *fillSize, s32 checkBuf)
 {
+    s32 ret;
     CHECK_STACK(14320);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
     if ((s32)sceKernelGetCompiledSdkVersion() > SCE_NP_COMMERCE2_SDK_VER_STACK_CHECK &&
-        ((checkBuf == 1) & (bufSize < SCE_NP_COMMERCE2_RECV_BUF_SIZE)))
-        return SCE_NP_COMMERCE2_ERROR_INSUFFICIENT_BUFFER;
-    return getResultInternal(reqId, (u8 *)buf, bufSize, fillSize);
+        ((checkBuf == 1) & (bufSize < SCE_NP_COMMERCE2_RECV_BUF_SIZE))) {
+        ret = SCE_NP_COMMERCE2_ERROR_INSUFFICIENT_BUFFER;
+        goto end;
+    }
+    ret = getResultInternal(reqId, (u8 *)buf, bufSize, fillSize);
+end:
+    return ret;
 }
 
 /* Subroutine getCategoryStartWrapper - Address 0x00002CB4 */
@@ -458,13 +567,20 @@ static s32 getCategoryStartWrapper(
 static s32 getCategoryContentsGetResultChecked(
     u32 reqId, void *buf, u32 bufSize, u32 *fillSize, s32 checkBuf)
 {
+    s32 ret;
     CHECK_STACK(14320);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
     if ((s32)sceKernelGetCompiledSdkVersion() > SCE_NP_COMMERCE2_SDK_VER_STACK_CHECK &&
-        ((checkBuf == 1) & (bufSize < SCE_NP_COMMERCE2_RECV_BUF_SIZE)))
-        return SCE_NP_COMMERCE2_ERROR_INSUFFICIENT_BUFFER;
-    return getResultInternal(reqId, (u8 *)buf, bufSize, fillSize);
+        ((checkBuf == 1) & (bufSize < SCE_NP_COMMERCE2_RECV_BUF_SIZE))) {
+        ret = SCE_NP_COMMERCE2_ERROR_INSUFFICIENT_BUFFER;
+        goto end;
+    }
+    ret = getResultInternal(reqId, (u8 *)buf, bufSize, fillSize);
+end:
+    return ret;
 }
 
 /* Subroutine getProductStartWrapper - Address 0x00002FD0 */
@@ -489,13 +605,20 @@ static s32 getProductStartWrapper(
 static s32 getProductInfoGetResultChecked(
     u32 reqId, void *buf, u32 bufSize, u32 *fillSize, s32 checkBuf)
 {
+    s32 ret;
     CHECK_STACK(14320);
-    if (g_coreInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+    if (g_coreInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
     if ((s32)sceKernelGetCompiledSdkVersion() > SCE_NP_COMMERCE2_SDK_VER_STACK_CHECK &&
-        ((checkBuf == 1) & (bufSize < SCE_NP_COMMERCE2_RECV_BUF_SIZE)))
-        return SCE_NP_COMMERCE2_ERROR_INSUFFICIENT_BUFFER;
-    return getResultInternal(reqId, (u8 *)buf, bufSize, fillSize);
+        ((checkBuf == 1) & (bufSize < SCE_NP_COMMERCE2_RECV_BUF_SIZE))) {
+        ret = SCE_NP_COMMERCE2_ERROR_INSUFFICIENT_BUFFER;
+        goto end;
+    }
+    ret = getResultInternal(reqId, (u8 *)buf, bufSize, fillSize);
+end:
+    return ret;
 }
 
 /* Subroutine setEnvString - Address 0x000088C4 */
@@ -560,8 +683,11 @@ s32 sceNpCommerce2_D5932A6C(void *ctx, char *countryOut, u32 countrySize, u32 *l
 s32 sceNpCommerce2_157FA8AA(char *consoleId, u32 size)
 {
     s32 ret = sceNpCore_E7AED5A3(consoleId, size);
-    if (ret < 0)
-        return SCE_NP_COMMERCE2_ERROR_CONSOLE_ID;
+    if (ret < 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_CONSOLE_ID;
+        goto end;
+    }
+end:
     return ret;
 }
 
@@ -646,11 +772,16 @@ s32 sceNpCommerce2_05E7AFBC(const SceNpCommerce2ContentInfo *contentInfo, SceNpC
     SceNpCommerce2ProductInfo prodInfo;
     s32 ret;
     CHECK_STACK(4032);
-    if (g_apiInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+    if (g_apiInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
     ret = sceNpCommerce2_3D88DCCA(contentInfo, &prodInfo);
-    if (ret < 0) return ret;
-    return sceNpCommerce2_1D9C32C0(&prodInfo, gameProd);
+    if (ret < 0)
+        goto end;
+    ret = sceNpCommerce2_1D9C32C0(&prodInfo, gameProd);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_1C952DCB - Address 0x00008DBC */
@@ -659,11 +790,16 @@ s32 sceNpCommerce2_1C952DCB(const SceNpCommerce2GetProductInfoResult *res, SceNp
     SceNpCommerce2ProductInfo prodInfo;
     s32 ret;
     CHECK_STACK(4032);
-    if (g_apiInitialized == 0)
-        return SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+    if (g_apiInitialized == 0) {
+        ret = SCE_NP_COMMERCE2_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
     ret = sceNpCommerce2_5C691546(res, &prodInfo);
-    if (ret < 0) return ret;
-    return sceNpCommerce2_993C29DB(&prodInfo, gameProd);
+    if (ret < 0)
+        goto end;
+    ret = sceNpCommerce2_993C29DB(&prodInfo, gameProd);
+end:
+    return ret;
 }
 
 /* Subroutine sceNpCommerce2_1C85ED88 - Address 0x00008E60 */
@@ -763,6 +899,7 @@ s32 sceNpCommerce2_A5A34EA4(void)
     if (g_apiInitialized != 0) {
         coreTermWrapper();
         g_apiInitialized = 0;
+        return 0;
     }
     return 0;
 }

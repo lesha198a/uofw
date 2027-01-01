@@ -831,9 +831,15 @@ s32 sceKernelLoadExecVSHDiscUpdater(char *file, SceKernelLoadExecVSHParam *opt)
 // 1B305B09
 s32 sceKernelLoadExecVSHDiscDebug(char *file, SceKernelLoadExecVSHParam *opt)
 {
-    if (sceKernelIsToolMode() != 0)
-        return loadExecVSH(SCE_EXEC_FILE_APITYPE_DISC_DEBUG, file, opt, 0x10000);
-    return SCE_ERROR_KERNEL_NOT_IMPLEMENTED;
+    s32 ret;
+
+    if (sceKernelIsToolMode() != 0) {
+        ret = loadExecVSH(SCE_EXEC_FILE_APITYPE_DISC_DEBUG, file, opt, 0x10000);
+        goto end;
+    }
+    ret = SCE_ERROR_KERNEL_NOT_IMPLEMENTED;
+end:
+    return ret;
 }
 
 s32 LoadExecForKernel_F9CFCF2F(char *file, SceKernelLoadExecVSHParam *opt)
@@ -865,9 +871,15 @@ s32 sceKernelLoadExecBufferVSHUsbWlan(s32 args, void *argp, SceKernelLoadExecVSH
 // 2B8813AF
 s32 sceKernelLoadExecBufferVSHUsbWlanDebug(s32 args, void *argp, SceKernelLoadExecVSHParam *opt)
 {
-    if (sceKernelIsToolMode() != 0)
-        return loadExecVSHWithArgs(SCE_EXEC_FILE_APITYPE_USBWLAN_DEBUG, args, argp, opt, 0x10000);
-    return SCE_ERROR_KERNEL_NOT_IMPLEMENTED;
+    s32 ret;
+
+    if (sceKernelIsToolMode() != 0) {
+        ret = loadExecVSHWithArgs(SCE_EXEC_FILE_APITYPE_USBWLAN_DEBUG, args, argp, opt, 0x10000);
+        goto end;
+    }
+    ret = SCE_ERROR_KERNEL_NOT_IMPLEMENTED;
+end:
+    return ret;
 }
 
 s32 LoadExecForKernel_87C3589C(s32 args, void *argp, SceKernelLoadExecVSHParam *opt)
@@ -877,9 +889,15 @@ s32 LoadExecForKernel_87C3589C(s32 args, void *argp, SceKernelLoadExecVSHParam *
 
 s32 LoadExecForKernel_7CAFE77F(s32 args, void *argp, SceKernelLoadExecVSHParam *opt)
 {
-    if (sceKernelIsToolMode() != 0)
-        return loadExecVSHWithArgs(SCE_EXEC_FILE_APITYPE_UNK133, args, argp, opt, 0x10000);
-    return SCE_ERROR_KERNEL_NOT_IMPLEMENTED;
+    s32 ret;
+
+    if (sceKernelIsToolMode() != 0) {
+        ret = loadExecVSHWithArgs(SCE_EXEC_FILE_APITYPE_UNK133, args, argp, opt, 0x10000);
+        goto end;
+    }
+    ret = SCE_ERROR_KERNEL_NOT_IMPLEMENTED;
+end:
+    return ret;
 }
 
 // 4FB44D27

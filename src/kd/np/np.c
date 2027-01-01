@@ -123,16 +123,15 @@ static s32 npResidentInit(void)
     g_userTick = 0;
 
     ret = sceKernelCreateMutex("SceNpResident", 0, 0, NULL);
-    if (ret < 0) {
-        if (g_mutex > 0) {
-            sceKernelDeleteMutex(g_mutex);
-            g_mutex = 0;
-        }
+    if (ret >= 0) {
+        g_residentInit = 1;
+        g_mutex = ret;
         return ret;
     }
-
-    g_residentInit = 1;
-    g_mutex = ret;
+    if (g_mutex > 0) {
+        sceKernelDeleteMutex(g_mutex);
+        g_mutex = 0;
+    }
     return ret;
 }
 
@@ -683,18 +682,28 @@ static void *npMemset(void *dst, s32 c, s32 len)
 /* Subroutine npMemchr - Address 0x00001304 */
 static void *npMemchr(const void *s, s32 c, s32 len)
 {
+    void *ret;
     const u8 *p = (const u8 *)s;
     u8 v = (u8)c;
-    if (!p || len <= 0)
-        return NULL;
+    if (!p) {
+    failed:
+        ret = NULL;
+        goto end;
+    }
+    if (len <= 0)
+        goto failed;
     while (len > 0) {
         u8 cur = *p;
         len--;
-        if (cur == v)
-            return (void *)p;
+        if (cur == v) {
+            ret = (void *)p;
+            goto end;
+        }
         p++;
     }
-    return NULL;
+    ret = NULL;
+end:
+    return ret;
 }
 
 /* Subroutine npStrtol - Address 0x0000133C */
@@ -1371,9 +1380,9 @@ s32 sceNp_1916432C(SceNpXmlParser *ctx, const char *data, s32 len)
 s32 sceNp_6999EDC4(SceNpXmlParser *ctx, const SceNpXmlSchema *schema, SceNpXmlCallback cb, void *userData)
 {
     npMemset(ctx, 0, 0x344);
-    ctx->userData = userData;
     ctx->schema = schema;
     ctx->cb = cb;
+    ctx->userData = userData;
     return 0;
 }
 

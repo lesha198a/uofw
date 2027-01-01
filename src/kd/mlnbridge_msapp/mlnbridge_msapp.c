@@ -141,12 +141,13 @@ s32 _mlnMlnBridgeMSAppStop(SceSize args __attribute__((unused)), const void *arg
 s32 mlnRtcGetCurrentSecureTick(u64 *tick) {
     s32 res = SCE_ERROR_PRIV_REQUIRED;
     s32 oldK1 = pspShiftK1();
-    
+
     //0x128
-    if (pspK1StaBufOk(tick, 8)) {
-        res = sceRtc_driver_CEEF238F(tick);
-    }
-    
+    if (!pspK1StaBufOk(tick, 8))
+        goto end;
+    res = sceRtc_driver_CEEF238F(tick);
+end:
+
     //0x138
     pspSetK1(oldK1);
     return res;
@@ -166,16 +167,21 @@ s32 mlnLoadModule(u32 arg0) {
         { "flash0:/vsh/module/mlnapp_proxy.prx", NULL },
         { "flash0:/vsh/module/mlnbb.prx", NULL }
     };
-    
+
     s32 oldK1 = pspGetK1();
-    
+
     //0x1B4
-    if (arg0 < 4) {
-        oldK1 = pspShiftK1();
-        res = sub_00000318(&modules[arg0]);
-        pspSetK1(oldK1);
-    }
-    
+    if (arg0 >= 4)
+        goto end;
+    oldK1 = pspShiftK1();
+    res = sub_00000318(&modules[arg0]);
+    pspSetK1(oldK1);
+
+    //0x1C8
+    return res;
+
+end:
+
     //0x1C8
     return res;
 }

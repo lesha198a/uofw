@@ -430,10 +430,13 @@ fail:
         g_http.templateId = -1;
     }
 done:
-    if (ret == (s32)SCE_HTTP_ERROR_OUT_OF_MEMORY)
-        return SCE_GAMEUPDATE_ERROR_HTTP_OUT_OF_MEMORY;
+    if (ret == (s32)SCE_HTTP_ERROR_OUT_OF_MEMORY) {
+        ret = SCE_GAMEUPDATE_ERROR_HTTP_OUT_OF_MEMORY;
+        goto end;
+    }
     if (ret < 0)
         ret = SCE_GAMEUPDATE_ERROR_HTTP_LOCAL;
+end:
     return ret;
 }
 
@@ -1177,9 +1180,9 @@ static s32 xmlParserFeed(XmlParser *parser, const u8 *buf, s32 len)
 static s32 xmlParserInit(XmlParser *parser, const XmlSchema *schema, XmlCallback callback, void *arg)
 {
     sceKernelMemset(parser, 0, sizeof(*parser));
-    parser->arg = arg;
     parser->schema = schema;
     parser->callback = callback;
+    parser->arg = arg;
     return 0;
 }
 
@@ -1200,10 +1203,11 @@ static s32 xmlParserMatchStartTag(XmlParser *parser, u32 *matched)
             *matched = 1;
             parser->tags[parser->depth] = i;
             ret = parser->callback(parser, XML_EVENT_START_TAG, parser->depth, i, NULL, NULL, parser->arg);
-            return ret;
+            goto end;
         }
     }
     *matched = 0;
+end:
     return ret;
 }
 
@@ -1214,16 +1218,17 @@ static s32 xmlParserMatchEndTag(XmlParser *parser, u32 *matched)
     u32 tag;
     s32 ret = 0;
 
-    if (parser->depth == 0) {
+    if (parser->depth == 0)
         *matched = 0;
-    } else if (parser->schema->maxDepth < parser->depth) {
+    else if (parser->schema->maxDepth < parser->depth) {
         *matched = 0;
     } else {
         tags = parser->schema->levels[parser->depth - 1];
         tag = parser->tags[parser->depth - 1];
         if (parser->emptyTag != 1 && sceNetStrcasecmp(tags[tag].name, parser->name) != 0) {
             *matched = 0;
-            return 0;
+            ret = 0;
+            goto end;
         }
         *matched = 1;
         if (tags[tag].hasText == 1) {
@@ -1233,6 +1238,7 @@ static s32 xmlParserMatchEndTag(XmlParser *parser, u32 *matched)
             ret = parser->callback(parser, XML_EVENT_END_TAG, parser->depth - 1, tag, NULL, NULL, parser->arg);
         }
     }
+end:
     return ret;
 }
 
