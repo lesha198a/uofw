@@ -62,6 +62,8 @@ endif
 # with the original: GCC 3.3.6 with the PSP patches of https://github.com/krystalgamer/psp-compiler-ground (psp-gcc
 # 1.11.0, with -mext) and of https://github.com/libcg/psp-gcc (branch allegrex-v3.3.6-replica).
 # OLDGCC is the directory of the recreated compiler. MATCHING_CC is the command that runs it (C file, -o, flags follow).
+# A module built with Sony's later compiler (psp-gcc 2.x, GCC 4.0) sets MATCHING_GCC = 4.0.2-sony; it is exported for a
+# MATCHING_CC given on the command line.
 # Every module sets MATCHING_CFLAGS: normally $(MATCHING_BASE) and the optimisation level that fits the original best.
 # The modules do not all match yet: docs/matching.txt has the number of identical functions.
 MATCHING_BASE = -G0 -g -ffunction-sections -msplit-addresses -mabi=eabi -mgp32 -mlong32 -msingle-float \
@@ -73,7 +75,9 @@ endif
 ifndef MATCHING_CFLAGS
 $(error MATCHING=1 is not supported by this module)
 endif
-MATCHING_CC ?= $(OLDGCC)/bin/oldcc.py $(OLDGCC)/3.3.6-sony
+MATCHING_GCC ?= 3.3.6-sony
+export MATCHING_GCC
+MATCHING_CC ?= $(OLDGCC)/bin/oldcc.py $(OLDGCC)/$(MATCHING_GCC)
 endif
 
 MODULE_STUBS=$(foreach mod,$(MODULES), $($(mod)_STUBS))
