@@ -975,7 +975,7 @@ typedef struct {
 /*
  * Switch $gp to gp and return the previous value. The handler calls in 6.60 keep `move rX,$gp; move $gp,rY` together,
  * after the load of the new value and before everything that follows (no interblock motion), which is what volatile
- * asm gives (registers.h pspSetGp() is non-volatile, so GCC hoists the $gp read into an earlier block).
+ * asm gives. They give the old value back with pspRestoreGp(): the original does not read $gp again there.
  */
 /* PARITY-Q005: volatile $gp save+switch kept together after the new value's load, as in the original handler calls */
 /*

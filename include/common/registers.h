@@ -77,6 +77,12 @@ static inline int pspSetGp(int gp)
     return oldGp;
 }
 
+/* Writes $gp without reading the old value, which pspSetGp() always does (the original has both forms). */
+static inline void pspRestoreGp(int gp)
+{
+    asm __volatile__ ("move $gp, %0" : : "r" (gp));
+}
+
 static inline int pspGetFp(void)
 {
     int fp;

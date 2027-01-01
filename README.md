@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  █████████████████████████░░░░░░░░░░░░░░░  64.3%  83 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  32.9%  1710 / 5195 KiB
-Matching ██████████████████░░░░░░░░░░░░░░░░░░░░░░  47.5%  2607 / 5490 functions of the measured modules
+Matching ███████████████████░░░░░░░░░░░░░░░░░░░░░  48.5%  2660 / 5490 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 7 more are incomplete.
@@ -122,7 +122,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | syscon | [`src/syscon`](src/syscon) | 22036 | ✅ builds | 110 / 171 |
 | sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 159 / 377 |
 | systimer | [`src/kd/systimer`](src/kd/systimer) | 3426 | ✅ builds | 7 / 13 |
-| threadman | [`src/kd/threadman`](src/kd/threadman) | 115864 | ✅ builds | 251 / 333 |
+| threadman | [`src/kd/threadman`](src/kd/threadman) | 115864 | ✅ builds | 304 / 333 |
 | umd9660 |  | 35754 | ⬜ to do | - |
 | umdcache | [`src/kd/umdcache`](src/kd/umdcache) | 15310 | ✅ builds | 31 / 55 |
 | umdman | [`src/kd/umdman`](src/kd/umdman) | 69828 | 🚧 incomplete | - |

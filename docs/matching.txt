@@ -72,7 +72,7 @@ kd/sc_sascore                      2   37
 kd/sircs                          11   38
 kd/sysmem                        159  377
 kd/systimer                        7   13
-kd/threadman                     251  333
+kd/threadman                     304  333
 kd/umdcache                       31   55
 kd/usbacc                          0    8
 kd/usbcam                         20  103

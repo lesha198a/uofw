@@ -240,7 +240,7 @@ s32 _sceKernelFreeThreadKTLS(SceThreadmanThread *thread)
                 oldGp = threadmanSwapGp(gp);
             }
             ktls->destructor(block, ktls->arg);
-            pspSetGp(oldGp);
+            pspRestoreGp(oldGp);
         }
 
         sceKernelFreeHeapMemory(g_threadman.heapId, block);

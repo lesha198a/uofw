@@ -43,10 +43,20 @@ static inline void pspCop0StateSet(int reg, int val)
     asm("mtc0 %0, $%1" : : "r" (val), "ri" (reg));
 }
 
+/*
+ * Modern GCC merges two reads of a register unless they are volatile. The original compiler (MATCHING=1, GCC 3.3.6) only
+ * orders the instructions like the original modules without volatile (50 functions of threadman).
+ */
+#if __GNUC__ >= 4
+#define PSP_CFC0_VOLATILE __volatile__
+#else
+#define PSP_CFC0_VOLATILE
+#endif
+
 static inline int pspCop0CtrlGet(int reg)
 {
     int ret;
-    asm volatile("cfc0 %0, $%1" : "=r" (ret) : "ri" (reg));
+    asm PSP_CFC0_VOLATILE ("cfc0 %0, $%1" : "=r" (ret) : "ri" (reg));
     return ret;
 }
 

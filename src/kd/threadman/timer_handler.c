@@ -195,7 +195,7 @@ SceUInt _sceKernelCallAlarmHandler(SceSysmemUidCB *uid, s32 intr)
     } else
         ret = sceKernelCallUserIntrHandler((s32)alarm->common, 0, 0, 0, (s32)alarm->handler,
             sceKernelGetUserIntrStack());
-    pspSetGp(oldGp);
+    pspRestoreGp(oldGp);
 
     g_threadman.curTimerUid = 0;
     return ret;
@@ -245,7 +245,7 @@ SceUInt _sceKernelCallVTimerHandler(SceSysmemUidCB *uid, s32 intr)
         ret = sceKernelCallUserIntrHandler(uid->uid, (s32)&frame[0], (s32)&frame[1], (s32)vtimer->common,
             (s32)vtimer->handler, (s32)frame);
     }
-    pspSetGp(oldGp);
+    pspRestoreGp(oldGp);
 
     g_threadman.curTimerUid = 0;
     return ret;
