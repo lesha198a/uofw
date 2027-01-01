@@ -44,8 +44,8 @@ void umdCacheReqInsertTail(SceUmdCacheNode *node)
     node->next = &g_reqList;
     g_reqList.prev = node;
     g_reqCount++;
-    prev->next = node;
     node->prev = prev;
+    prev->next = node;
 }
 
 /* Subroutine umdCacheLruRemove - Address 0x00002F74 */

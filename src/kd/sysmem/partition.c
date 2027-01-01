@@ -511,7 +511,7 @@ s32 _CreateMemoryPartition(SceSysmemMemoryPartition *part, u32 attr, u32 addr, u
 /* Subroutine AddrToSeg - Address 0x000049B0 */
 SceSysmemSeg *AddrToSeg(SceSysmemMemoryPartition *part, void *addr)
 {
-    u32 blockOff = (((u32)addr & 0x1FFFFFFF) - (part->addr & 0x1FFFFFFF)) >> 8;
+    s32 blockOff = (((u32)addr & 0x1FFFFFFF) - (part->addr & 0x1FFFFFFF)) >> 8;
     if ((u32)addr < part->addr || (u32)addr > part->addr + part->size)
         return NULL;
     SceSysmemCtlBlk *curCtlBlk = part->firstCtlBlk;
@@ -519,10 +519,10 @@ SceSysmemSeg *AddrToSeg(SceSysmemMemoryPartition *part, void *addr)
     while (curCtlBlk != NULL) {
         SceSysmemSeg *curSeg = &curCtlBlk->segs[curCtlBlk->firstSeg];
         SceSysmemSeg *lastSeg = &curCtlBlk->segs[curCtlBlk->lastSeg];
-        if (blockOff >= curSeg->offset && blockOff < (u32)lastSeg->offset + lastSeg->size) {
+        if (blockOff >= curSeg->offset && blockOff < (s32)lastSeg->offset + lastSeg->size) {
             u32 i;
             for (i = 0; i < curCtlBlk->segCount; i++) { // 4A58
-                if (blockOff >= curSeg->offset && blockOff < (u32)curSeg->offset + curSeg->size)
+                if (blockOff >= curSeg->offset && blockOff < (s32)curSeg->offset + curSeg->size)
                     return curSeg;
                 // 4A94
                 curSeg = &curCtlBlk->segs[curSeg->next];

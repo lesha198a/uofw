@@ -1025,9 +1025,7 @@ end:
 static void npSprintfPutc(char **ctx, s32 ch)
 {
     if (ch < 0x100) {
-        char *p = *ctx;
-        *p = (char)ch;
-        *ctx = p + 1;
+        *(*ctx)++ = (char)ch;
     } else {
         **ctx = 0;
     }
@@ -1699,7 +1697,7 @@ s32 sceNp_C0B3616C(u8 *npid, const SceNpJid *jid)
     const char *service, *region;
     u32 resLen = 0;
 
-    if ((npid == NULL) | (jid == NULL))
+    if ((jid == NULL) | (npid == NULL))
         return SCE_NP_UTIL_ERROR_INVALID_ARGUMENT;
     if (!jid->node || !jid->domain)
         return SCE_NP_UTIL_ERROR_INVALID_JID;

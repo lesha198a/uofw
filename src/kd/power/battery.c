@@ -376,8 +376,8 @@ s32 _scePowerBatteryResume(void)
 /* Sets the battery capacities [forceSuspend] and [low] for the battery manager. */
 s32 _scePowerBatterySetParam(s32 forceSuspendCapacity, s32 lowBatteryCapacity)
 {
-    g_Battery.lowBatteryCapacity = lowBatteryCapacity; // 0x00005BFC
     g_Battery.forceSuspendCapacity = forceSuspendCapacity; // 0x00005C04
+    g_Battery.lowBatteryCapacity = lowBatteryCapacity; // 0x00005BFC
 
     return SCE_ERROR_OK;
 }

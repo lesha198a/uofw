@@ -2154,10 +2154,10 @@ s32 CheckLatestSubType(u8 *file)
     
     tag = (u8 *)&((PspHeader *)file)->tag; 
     subType = tag[0] << 24 | tag[1] << 16 | tag[2] << 8 | tag[3]; //0x00003E90 - 0x00003EB8   
-    if (g_compareLatestSubType == NULL) //0x00003EC4
-        status = memlmd_9D36A439(subType); //0x00003ED8
-    else
+    if (g_compareLatestSubType != NULL) //0x00003EC4
         status = g_compareLatestSubType(subType); //0x00003EC4
+    else
+        status = memlmd_9D36A439(subType); //0x00003ED8
    
     return status;
 }

@@ -1356,10 +1356,10 @@ static u8 *TlvWrite(u8 tag, const void *data, SceSize len, u8 *dst)
 static void QueuePush(Queue *queue, QueueItem *item)
 {
     item->next = NULL;
-    if (queue->tail != NULL)
-        queue->tail->next = item;
-    else
+    if (queue->tail == NULL)
         queue->head = item;
+    else
+        queue->tail->next = item;
     queue->tail = item;
 }
 

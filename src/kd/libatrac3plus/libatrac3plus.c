@@ -661,7 +661,9 @@ int resetId(SceAtracId *info)
 
 int sceAtracStartEntry(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
-    return (sceAtracReinit(2, 2) < 0);
+    if (sceAtracReinit(2, 2) < 0)
+        return 1;
+    return 0;
 }
 
 int sceAtracEndEntry(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))

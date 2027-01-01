@@ -316,7 +316,7 @@ int sub_000011E4(u32 *arg0, int error)
 	if (error == (int)0x80000003)
 	    return -1;
 	arg0[2] = error;
-	return (error != -8) ? -3 : -4;
+	return (error == -8) ? -4 : -3;
 }
 
 int sub_00001214(u32 *arg0, int error)
@@ -324,7 +324,7 @@ int sub_00001214(u32 *arg0, int error)
 	if (error == (int)0x80000003)
 	    return -1;
 	arg0[2] = error;
-	return (error >= 0) ? -3 : -4;
+	return (error < 0) ? -4 : -3;
 }
 
 int sceMeVideo_driver_C441994C(int arg0, u32 *arg1)

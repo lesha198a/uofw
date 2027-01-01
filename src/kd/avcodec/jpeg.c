@@ -416,7 +416,9 @@ s32 jpegInit(void)
 {
     g_jpeg.state = JPEG_STATE_NONE;
     g_jpeg.sema = sceKernelCreateSema("SceJpeg", 1, 1, 1, NULL);
-    return g_jpeg.sema < 0;
+    if (g_jpeg.sema < 0)
+        return 1;
+    return 0;
 }
 
 /* Subroutine sub_00003214 - Address 0x00003214 */

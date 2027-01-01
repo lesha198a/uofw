@@ -672,8 +672,8 @@ static s32 mp3ReserveHandle(SceMp3InitArg *args)
 static s32 mp3CheckFormat(s32 id)
 {
     SceAudiocodecCodec *codec = &g_mp3Handles[id].codec;
-    u32 version = codec->unk56;
     u32 rateIndex = codec->unk72;
+    u32 version = codec->unk56;
 
     if (codec->unk60 != 3)
         return SCE_ERROR_MP3_UNSUPPORTED_FORMAT;

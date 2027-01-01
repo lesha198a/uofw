@@ -1063,7 +1063,7 @@ s32 sceSysconWriteAlarm(s32 alarm);
  *
  * @return 0 on success.
  */
-s32 sceSysconSetUSBStatus(u8 status);
+s32 sceSysconSetUSBStatus(u32 status);
 
 /**
  * Get the Tachyon watchdog timer status.
@@ -1147,7 +1147,7 @@ s32 sceSysconCtrlCharge(u8 allow);
  *
  * @return 0 on success.
  */
-s32 sceSysconCtrlTachyonAvcPower(s8 power);
+s32 sceSysconCtrlTachyonAvcPower(s32 power);
 
 /**
  * Get the pommel version.
@@ -1266,7 +1266,7 @@ s32 sceSysconCtrlWlanPower(s8 power);
  *
  * @return 0 on success.
  */
-s32 sceSysconCtrlHddPower(s8 power);
+s32 sceSysconCtrlHddPower(s32 power);
 
 /**
  * Set the bluetooth power.
@@ -1275,7 +1275,7 @@ s32 sceSysconCtrlHddPower(s8 power);
  *
  * @return 0 on success.
  */
-s32 sceSysconCtrlBtPower(s8 power);
+s32 sceSysconCtrlBtPower(s32 power);
 
 /**
  * Set the USB power.
@@ -1307,7 +1307,7 @@ s32 sceSysconForbidChargeBattery(void);
  *
  * @return 0 on success.
  */
-s32 sceSysconCtrlTachyonVmePower(s8 power);
+s32 sceSysconCtrlTachyonVmePower(s32 power);
 
 /**
  * Set the tachyon AW power.
@@ -1316,7 +1316,7 @@ s32 sceSysconCtrlTachyonVmePower(s8 power);
  *
  * @return 0 on success.
  */
-s32 sceSysconCtrlTachyonAwPower(s8 power);
+s32 sceSysconCtrlTachyonAwPower(s32 power);
 
 /**
  * Set the LCD power.
@@ -1325,7 +1325,7 @@ s32 sceSysconCtrlTachyonAwPower(s8 power);
  *
  * @return 0 on success.
  */
-s32 sceSysconCtrlLcdPower(s8 power);
+s32 sceSysconCtrlLcdPower(s32 power);
 
 /**
  * Debugging function, disabled for production.

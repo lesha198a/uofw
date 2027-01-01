@@ -13,7 +13,9 @@ static s32 utfIsValidUcs(u32 c);
 /* Subroutine utfIsValidUcs - Address 0x00000CA8 */
 static s32 utfIsValidUcs(u32 c)
 {
-    return c <= 0x10FFFF;
+    if (c > 0x10FFFF)
+        return 0;
+    return 1;
 }
 
 /* Subroutine utf8Encode - Address 0x00000CBC */

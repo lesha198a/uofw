@@ -327,7 +327,7 @@ u32 sceCtrlGetSamplingMode(u32 *pMode);
  * 
  * @return The previous input mode on success.
  */
-s32 sceCtrlSetSamplingMode(u8 mode);
+s32 sceCtrlSetSamplingMode(u32 mode);
 
 /**
  * Gets the current update interval of the internal controller data buffers.

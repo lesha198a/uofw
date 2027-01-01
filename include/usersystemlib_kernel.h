@@ -238,7 +238,7 @@ void *sceKernelMemcpy(void *dst, const void *src, SceSize size);
  *
  * @return Value of dst.
  */
-void *sceKernelMemset(void *dst, s8 val, SceSize size);
+void *sceKernelMemset(void *dst, s32 val, SceSize size);
 
 /** @} */
 

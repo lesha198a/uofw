@@ -325,9 +325,9 @@ u32 sceUmdRegisterGetUMDInfoCallBack(s32 (*umdInfoCallback)(SceUmdDiscInfo *), S
     
     intrState = sceKernelCpuSuspendIntr();
     
-    g_mediaMan.umdInfoCallback = umdInfoCallback;
-    g_mediaMan.umdInfoCallbackDiscInfo = pDiscInfo;
     g_mediaMan.umdInfoCallbackGp = pspGetGp();
+    g_mediaMan.umdInfoCallbackDiscInfo = pDiscInfo;
+    g_mediaMan.umdInfoCallback = umdInfoCallback;
     
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;
@@ -340,9 +340,9 @@ u32 sceUmdUnRegisterGetUMDInfoCallBack(void)
     
     intrState = sceKernelCpuSuspendIntr();
     
-    g_mediaMan.umdInfoCallback = NULL;
     g_mediaMan.umdInfoCallbackGp = 0;
     g_mediaMan.umdInfoCallbackDiscInfo = NULL;
+    g_mediaMan.umdInfoCallback = NULL;
     
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;
@@ -355,9 +355,9 @@ u32 sceUmdRegisterMediaPresentCallBack(s32(*MediaPresentCallback)(void *), void 
     
     intrState = sceKernelCpuSuspendIntr();
     
-	g_mediaMan.umdMediaPresentCallback = MediaPresentCallback;
-	g_mediaMan.umdMediaPresentCallbackParam = param;
-	g_mediaMan.umdMediaPresentCallbackGp = pspGetGp();
+    g_mediaMan.umdMediaPresentCallbackGp = pspGetGp();
+    g_mediaMan.umdMediaPresentCallbackParam = param;
+    g_mediaMan.umdMediaPresentCallback = MediaPresentCallback;
     
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;
@@ -370,9 +370,9 @@ u32 sceUmdUnRegisterMediaPresentCallBack(void)
     
     intrState = sceKernelCpuSuspendIntr();
     
-	g_mediaMan.umdMediaPresentCallbackParam = NULL;
-	g_mediaMan.umdMediaPresentCallbackGp = 0;
-	g_mediaMan.umdMediaPresentCallback = NULL;
+    g_mediaMan.umdMediaPresentCallbackGp = 0;
+    g_mediaMan.umdMediaPresentCallback = NULL;
+    g_mediaMan.umdMediaPresentCallbackParam = NULL;
     
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;
@@ -385,9 +385,9 @@ void sceUmdUnRegisterActivateCallBack(void)
     
     intrState = sceKernelCpuSuspendIntr();
     
-    g_mediaMan.umdActivateCallback = NULL;
-    g_mediaMan.umdActivateCallbackGp = 0;
     g_mediaMan.umdActivateCallbackParam = NULL;
+    g_mediaMan.umdActivateCallbackGp = 0;
+    g_mediaMan.umdActivateCallback = NULL;
     
     sceKernelCpuResumeIntr(intrState);
 }
@@ -399,9 +399,9 @@ void sceUmdUnRegisterDeactivateCallBack(void)
     
     intrState = sceKernelCpuSuspendIntr();
     
-    g_mediaMan.umdDeactivateCallback = NULL;
     g_mediaMan.umdDeactivateCallbackGp = 0;
     g_mediaMan.umdDeactivateCallbackParam = NULL;
+    g_mediaMan.umdDeactivateCallback = NULL;
     
     sceKernelCpuResumeIntr(intrState);
 }
@@ -428,9 +428,9 @@ u32 sceUmdRegisterDeactivateCallBack(s32 (*deactivateCallback)(s32, void *), voi
     
     intrState = sceKernelCpuSuspendIntr();
     
+    g_mediaMan.umdDeactivateCallbackGp = pspGetGp();
     g_mediaMan.umdDeactivateCallback = deactivateCallback;
     g_mediaMan.umdDeactivateCallbackParam = param;
-    g_mediaMan.umdDeactivateCallbackGp = pspGetGp();
     
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;
@@ -472,8 +472,8 @@ u32 sceUmdRegisterReplaceCallBack(s32 (*umdReplaceCallback)(s32))
     
     intrState = sceKernelCpuSuspendIntr();
        
-    g_mediaMan.umdReplaceCallback = umdReplaceCallback;
     g_mediaMan.umdReplaceCallbackGp = pspGetGp();
+    g_mediaMan.umdReplaceCallback = umdReplaceCallback;
        
     sceKernelCpuResumeIntr(intrState);       
     return SCE_ERROR_OK;
@@ -486,8 +486,8 @@ u32 sceUmdUnRegisterReplaceCallBack(void)
     
     intrState = sceKernelCpuSuspendIntr();
        
-    g_mediaMan.umdReplaceCallback = NULL;
     g_mediaMan.umdReplaceCallbackGp = 0;
+    g_mediaMan.umdReplaceCallback = NULL;
        
     sceKernelCpuResumeIntr(intrState);       
     return SCE_ERROR_OK;
@@ -500,8 +500,8 @@ u32 sceUmd_76D356F9(s32 (*arg0)(void))
     
     intrState = sceKernelCpuSuspendIntr();
        
-    g_mediaMan.unk60 = arg0;
     g_mediaMan.unk36 = pspGetGp();
+    g_mediaMan.unk60 = arg0;
        
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;

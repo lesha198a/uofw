@@ -388,8 +388,8 @@ int sceKernelDmaOpSetCallback(sceKernelDmaOperation *op, int (*func)(int, int), 
         return SCE_ERROR_KERNEL_DMAC_OP_RUNNING;
     if (op->uiFlag & (DMA_OP_ERROR | DMA_OP_ABORTED | DMA_OP_DONE))
         return SCE_ERROR_KERNEL_DMAC_OP_USED;
-    op->pCookie = (void *)cookie;
     op->cbfunc = (void *)func;
+    op->pCookie = (void *)cookie;
     return 0;
 }
 

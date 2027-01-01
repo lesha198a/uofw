@@ -210,8 +210,8 @@ int sceKernelUtilsMd5BlockInit(SceKernelUtilsMd5Context *ctx)
     ctx->h[1] = 0xEFCDAB89;
     ctx->h[2] = 0x98BADCFE;
     ctx->h[3] = 0x10325476;
-    ctx->usRemains = 0;
     ctx->usComputed = 0;
+    ctx->usRemains = 0;
     pspSetK1(oldK1);
     return 0;
 }
@@ -360,8 +360,8 @@ int sceKernelUtilsSha1BlockInit(SceKernelUtilsSha1Context *ctx)
     ctx->h[2] = 0x98BADCFE;
     ctx->h[3] = 0x10325476;
     ctx->h[4] = 0xC3D2E1F0;
-    ctx->usRemains = 0;
     ctx->usComputed = 0;
+    ctx->usRemains = 0;
     pspSetK1(oldK1);
     return 0;
 }
@@ -503,7 +503,7 @@ int sceKernelGzipDecompress(u8 *dest, u32 destSize, const void *src, u32 *crc32)
 
     if (buf == NULL)
         return SCE_ERROR_KERNEL_ERROR;
-    if (((char*)src)[2] != 8)
+    if (((u8 *)src)[2] != 8)
         return SCE_ERROR_NOT_SUPPORTED;
     int ret = sceKernelDeflateDecompress(dest, destSize, buf, &next);
     if (ret < 0)

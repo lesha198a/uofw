@@ -14,7 +14,7 @@
 #define CTYPE_LETTER (CTYPE_DOWNCASE_LETTER | CTYPE_UPCASE_LETTER)
 
 // 135F0
-u8 _ctype_[] =
+s8 _ctype_[] =
 {
     0,
     CTYPE_CTRL, // 0
@@ -970,7 +970,7 @@ char *strcpy(char *dest, const char *src)
     if (dest == NULL || src == NULL)
         return NULL;
     // E4AC
-    char c;
+    u8 c;
     do
     {
         c = *(src++);
@@ -1156,7 +1156,7 @@ char *strncpy(char *dest, const char *src, int n)
     // E92C
     for (i = 0; i < n; i++)
     {
-        char c = *(src++);
+        u8 c = *(src++);
         *(curDst++) = c;
         if (c == '\0')
         {

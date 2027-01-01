@@ -989,8 +989,8 @@ s32 _sceSysconModuleStart(SceSize argSize __attribute__((unused)), const void *a
 /* Subroutine sceSyscon_driver_90EAEA2B - Address 0x00001CD0 */
 s32 sceSyscon_driver_90EAEA2B(u32 timeout, u32 intrTimeout)
 {
-    g_Syscon.packetStartTimeoutIntr = intrTimeout;
     g_Syscon.packetStartTimeout = timeout;
+    g_Syscon.packetStartTimeoutIntr = intrTimeout;
     return 0;
 }
 
@@ -1060,9 +1060,9 @@ s32 _sceSysconGetPommelVersion(void)
 s32 _sceSysconGetUsbPowerType(void)
 {   
     u16 type = g_Syscon.baryonVersion >> 16;
-    if ((type & 0xF0) != 0 && (type & 0xF0) != 0x10 && ((type & 0xFF) < 0x20 || (type & 0xFF) >= 0x22))
-        return 1;
-    return 0;
+    if ((type & 0xF0) == 0 || (type & 0xF0) == 0x10 || ((type & 0xFF) >= 0x20 && (type & 0xFF) < 0x22))
+        return 0;
+    return 1;
 }
 
 /* Subroutine sceSysconSetGSensorCallback - Address 0x00001DF4 */
@@ -1415,8 +1415,8 @@ s32 _sceSysconSetCallback(SceSysconFunc func, void *argp, s32 cbId)
 {   
     s32 oldIntr = sceKernelCpuSuspendIntr();
     g_Syscon.callbacks[cbId].func = func;
-    g_Syscon.callbacks[cbId].argp = argp;
     g_Syscon.callbacks[cbId].gp = pspGetGp();
+    g_Syscon.callbacks[cbId].argp = argp;
     sceKernelCpuResumeIntr(oldIntr);
     return 0;
 }
@@ -1735,7 +1735,7 @@ s32 sceSysconGetWakeUpReq(void *req)
 /* Subroutine sceSysconGetVideoCable - Address 0x00002E3C */
 s32 sceSysconGetVideoCable(s32 *cable)
 {
-    u32 ver = _sceSysconGetBaryonVersion() >> 16;
+    u32 ver = (u32)_sceSysconGetBaryonVersion() >> 16;
     if ((ver & 0xF0) == 0 || (ver & 0xF0) == 0x10) {
         *cable = 0;
         return SCE_ERROR_NOT_SUPPORTED;
@@ -1768,7 +1768,7 @@ s32 sceSysconWriteAlarm(s32 alarm)
 }
 
 /* Subroutine sceSysconSetUSBStatus - Address 0x00002F1C */
-s32 sceSysconSetUSBStatus(u8 status)
+s32 sceSysconSetUSBStatus(u32 status)
 {
     SceSysconPacket packet;
     packet.tx[PSP_SYSCON_TX_CMD] = PSP_SYSCON_CMD_SET_USB_STATUS;
@@ -1887,9 +1887,9 @@ s32 sceSysconCtrlCharge(u8 allow)
 }
 
 /* Subroutine sceSysconCtrlTachyonAvcPower - Address 0x00003290 */
-s32 sceSysconCtrlTachyonAvcPower(s8 power)
+s32 sceSysconCtrlTachyonAvcPower(s32 power)
 {
-    s32 ret = sceSysconCtrlPower((_sceSysconGetPommelType() >= 0x300) ? 2 : 8, power);
+    s32 ret = sceSysconCtrlPower((_sceSysconGetPommelType() < 0x300) ? 8 : 2, power);
     if (ret >= 0)
         g_Syscon.tachyonAvcPower = power;
     return ret;
@@ -2035,7 +2035,7 @@ s32 sceSysconCtrlWlanPower(s8 power)
 }
 
 /* Subroutine sceSysconCtrlHddPower - Address 0x00003658 */
-s32 sceSysconCtrlHddPower(s8 power)
+s32 sceSysconCtrlHddPower(s32 power)
 {
     if (_sceSysconGetPommelType() < 0x500)
         return SCE_ERROR_NOT_SUPPORTED;
@@ -2046,7 +2046,7 @@ s32 sceSysconCtrlHddPower(s8 power)
 }
 
 /* Subroutine sceSysconCtrlBtPower - Address 0x000036B4 */
-s32 sceSysconCtrlBtPower(s8 power)
+s32 sceSysconCtrlBtPower(s32 power)
 {
     if (g_Syscon.unk376 != 0)
         return 0;
@@ -2081,7 +2081,7 @@ s32 sceSysconForbidChargeBattery(void)
 }
 
 /* Subroutine sceSysconCtrlTachyonVmePower - Address 0x000037D4 */
-s32 sceSysconCtrlTachyonVmePower(s8 power)
+s32 sceSysconCtrlTachyonVmePower(s32 power)
 {
     if (_sceSysconGetPommelType() != 0x100)
         return SCE_ERROR_NOT_SUPPORTED;
@@ -2092,7 +2092,7 @@ s32 sceSysconCtrlTachyonVmePower(s8 power)
 }
 
 /* Subroutine sceSysconCtrlTachyonAwPower - Address 0x00003830 */
-s32 sceSysconCtrlTachyonAwPower(s8 power)
+s32 sceSysconCtrlTachyonAwPower(s32 power)
 {
     if (_sceSysconGetPommelType() != 0x100)
         return SCE_ERROR_NOT_SUPPORTED;
@@ -2103,7 +2103,7 @@ s32 sceSysconCtrlTachyonAwPower(s8 power)
 }
 
 /* Subroutine sceSysconCtrlLcdPower - Address 0x0000388C */
-s32 sceSysconCtrlLcdPower(s8 power)
+s32 sceSysconCtrlLcdPower(s32 power)
 {
     if (_sceSysconGetPommelType() >= 0x300)
         return SCE_ERROR_NOT_SUPPORTED;

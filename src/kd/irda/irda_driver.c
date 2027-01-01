@@ -365,9 +365,9 @@ static s32 irdaClearTx(void)
 
     intr = sceKernelCpuSuspendIntr();
 
+    g_Irda.txWritePos = 0;
     g_Irda.txCount = 0;
     g_Irda.txReadPos = 0;
-    g_Irda.txWritePos = 0;
     while (IRDA_FR & IRDA_FR_BUSY)
         ;
     sceKernelClearEventFlag(g_Irda.evfId, ~IRDA_EVF_TX_DONE);
@@ -550,9 +550,9 @@ static int irdaIoInit(SceIoDeviceEntry *entry __attribute__((unused)))
         g_Irda.oldTachyon = 1;
         sceGpioSetPortMode(IRDA_GPIO_PORT, 0); /* output */
     }
-    g_Irda.irdaMode = 1;
-    g_Irda.txBufSize = IRDA_DEFAULT_BUF_SIZE;
     g_Irda.rxBufSize = IRDA_DEFAULT_BUF_SIZE;
+    g_Irda.txBufSize = IRDA_DEFAULT_BUF_SIZE;
+    g_Irda.irdaMode = 1;
     sceKernelRegisterSysEventHandler(&g_IrdaSysEv);
     return SCE_ERROR_OK;
 }
@@ -659,8 +659,8 @@ static s32 irdaClose(void)
     if (--g_Irda.openCount <= 0) {
         irdaHwExit();
         irdaResExit();
-        g_Irda.opened = 0;
         g_Irda.openCount = 0;
+        g_Irda.opened = 0;
     }
     irdaPowerUnlock();
     return SCE_ERROR_OK;

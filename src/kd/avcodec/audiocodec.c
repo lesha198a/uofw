@@ -342,9 +342,9 @@ static s32 audiocodecGetInputSize(SceAudiocodecCodec *info, s32 codec)
         }
         return audiocodecGetMpegFrameSize(info->unk56, info->unk60, info->unk68, info->unk72, &info->unk40.v32);
     case AUDIOCODEC_AAC:
-        if (info->unk44.v8.u44 == 0)
-            return 0x600;
-        return 0x609;
+        if (info->unk44.v8.u44 != 0)
+            return 0x609;
+        return 0x600;
     case AUDIOCODEC_1004:
         return audiocodecGetMpegFrameSize(info->unk48, info->unk52, info->unk60, info->unk64, &info->unk40.v32);
     case AUDIOCODEC_1005:

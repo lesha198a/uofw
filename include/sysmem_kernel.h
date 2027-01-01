@@ -292,7 +292,7 @@ s32 sceKernelFreePartitionMemory(SceUID id);
 s32 sceKernelQueryMemoryInfo(u32 address, SceUID *partitionId, SceUID *memoryBlockId);
 void *sceKernelGetBlockHeadAddr(SceUID id);
 u32 SysMemForKernel_CC31DEAD(SceUID id);
-void *sceKernelMemset(void *src, s8 c, u32 size);
+void *sceKernelMemset(void *src, s32 c, u32 size);
 void *sceKernelMemset32(void *src, s32 c, u32 size);
 void *sceKernelMemmove(void *dst, void *src, u32 size);
 void *sceKernelMemmoveWithFill(void *dst, void *src, u32 size, s32 fill);

@@ -851,9 +851,9 @@ s32 sceRtcResume(void)
 /* Subroutine sceRtcReset - Address 0x000014BC */
 s32 sceRtcReset(void)
 {
-    g_rtc.networkTickValid = 0;
     g_rtc.tickValid = 0;
     g_rtc.secureTickValid = 0;
+    g_rtc.networkTickValid = 0;
     return 0;
 }
 

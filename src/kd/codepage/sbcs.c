@@ -10,7 +10,7 @@
 
 static u8 sbcsFromUcs(SceCodepageInfo *info, u32 c);
 static u32 sbcsToUcs(SceCodepageInfo *info, u8 c);
-static u8 sbcsSearchTable(u16 c, const u16 *tbl);
+static u8 sbcsSearchTable(u32 c, const u16 *tbl);
 
 /* Subroutine sbcsStrlen - Address 0x000024F8 */
 s32 sbcsStrlen(SceCodepageInfo *info, const u8 *src)
@@ -178,7 +178,7 @@ static u32 sbcsToUcs(SceCodepageInfo *info, u8 c)
 }
 
 /* Subroutine sbcsSearchTable - Address 0x000028C8 */
-static u8 sbcsSearchTable(u16 c, const u16 *tbl)
+static u8 sbcsSearchTable(u32 c, const u16 *tbl)
 {
     s32 i;
 

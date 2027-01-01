@@ -651,7 +651,9 @@ s32 sceUsbMicInput(s32 maxSamples, s32 sampleRate, s16 *buf)
 /* Subroutine module_stop - Address 0x00000B24 */
 s32 module_stop(SceSize args __attribute__((unused)), void *argp __attribute__((unused)))
 {
-    return (sceUsbbdUnregister(&g_driver) < 0) ? SCE_KERNEL_STOP_FAIL : SCE_KERNEL_STOP_SUCCESS;
+    if (sceUsbbdUnregister(&g_driver) < 0)
+        return SCE_KERNEL_STOP_FAIL;
+    return SCE_KERNEL_STOP_SUCCESS;
 }
 
 /* Subroutine sub_00000B48 - Address 0x00000B48 */

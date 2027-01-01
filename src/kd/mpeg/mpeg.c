@@ -2462,8 +2462,8 @@ static s32 mpegRingbufferCompareData(SceMpegRingbuffer *rb, u8 *a, u8 *b)
 {
     u8 *start = rb->data;
     u8 *end = start + rb->packetSize * rb->packets;
-    u8 *write = start + rb->packetSize * rb->writePos;
     u8 *read = start + rb->packetSize * rb->readPos;
+    u8 *write = start + rb->packetSize * rb->writePos;
 
     if (a < start || a > end || b < start || b > end)
         return SCE_MPEG_ERROR_ILLEGAL_STREAM;

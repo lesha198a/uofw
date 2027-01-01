@@ -903,13 +903,17 @@ s32 sceUsbstorSetSubClass(u32 subClass)
 s32 module_start(SceSize args __attribute__((unused)), void *argp __attribute__((unused)))
 {
     memset(&g_usbstor, 0, sizeof(g_usbstor));
-    return sceUsbbdRegister(&g_usbstorDriver) < 0;
+    if (sceUsbbdRegister(&g_usbstorDriver) < 0)
+        return 1;
+    return 0;
 }
 
 /* Subroutine module_stop - Address 0x000015A8 */
 s32 module_stop(SceSize args __attribute__((unused)), void *argp __attribute__((unused)))
 {
-    return sceUsbbdUnregister(&g_usbstorDriver) < 0;
+    if (sceUsbbdUnregister(&g_usbstorDriver) < 0)
+        return 1;
+    return 0;
 }
 
 /* Subroutine usbstorBulkSend - Address 0x000015CC */

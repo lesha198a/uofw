@@ -717,14 +717,14 @@ _Static_assert(__builtin_offsetof(struct VideoState, resEx) == 0x1B4, "VideoStat
 /* Microphone device state (0x12C bytes). +0x08..0x15 is the 14-byte
    setup block (gain at +0x0A); +0x18..0x34 is the ring-buffer state. */
 struct MicState {
-    u8 started;     /* +0x00 */
-    u8 setupFlags;  /* +0x01 */
-    u8 attached;    /* +0x02 */
-    u8 altSetting;  /* +0x03 */
-    u8 mode;        /* +0x04 */
-    u8 aux;         /* +0x05 */
-    u8 rateFlag;    /* +0x06: nonzero = 132-byte units */
-    u8 pad07;
+    s8 started;     /* +0x00 */
+    s8 setupFlags;  /* +0x01 */
+    s8 attached;    /* +0x02 */
+    s8 altSetting;  /* +0x03 */
+    s8 mode;        /* +0x04 */
+    s8 aux;         /* +0x05 */
+    s8 rateFlag;    /* +0x06: nonzero = 132-byte units */
+    s8 pad07;
     u16 cmdLo;      /* +0x08 */
     u16 gain;       /* +0x0A */
     u32 cmd0C;      /* +0x0C */

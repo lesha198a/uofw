@@ -1297,10 +1297,10 @@ s32 isofsIsSceLbnPath(char *path) {
     if (path[0] != '/' && (sep = strchr(path, '/'), sep == NULL)) {
         return 2;
     }
-    if (strncmp(path, "/sce_lbn", 8) != 0) {
-        return 2;
+    if (strncmp(path, "/sce_lbn", 8) == 0) {
+        return 3;
     }
-    return 3;
+    return 2;
 }
 
 /* Subroutine isofsReadIsoDir - Address 0x000019A0 */

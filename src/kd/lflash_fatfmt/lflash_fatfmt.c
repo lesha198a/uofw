@@ -127,9 +127,9 @@ static s32 fatfmtWrite(SceUID fd, s32 sector, s32 numSectors)
     s32 offset = sector << g_geometry.sectorShift;
     s32 size = numSectors << g_geometry.sectorShift;
 
-    if (sceIoLseek(fd, offset, SCE_SEEK_SET) != offset)
+    if (offset != sceIoLseek(fd, offset, SCE_SEEK_SET))
         return -1;
-    if (sceIoWrite(fd, g_buf, size) != size)
+    if (size != sceIoWrite(fd, g_buf, size))
         return -1;
     return 1;
 }

@@ -387,10 +387,10 @@ s32 sceKernelRegisterModule(SceModule *mod)
     updateUIDName(mod); //0x00006F2C   
     mod->secId = g_loadCore.secModId++; //0x00006F50
     
-    if (g_loadCore.lastRegMod != NULL)
-        g_loadCore.lastRegMod->next = mod;
-    else
+    if (g_loadCore.lastRegMod == NULL)
         g_loadCore.registeredMods = mod;
+    else
+        g_loadCore.lastRegMod->next = mod;
     
     mod->next = NULL; //0x00006F60
     g_loadCore.lastRegMod = mod; //0x00006F6C    

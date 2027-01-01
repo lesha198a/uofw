@@ -672,10 +672,10 @@ s32 sceCtrlSuspend(void)
     s32 cycle;
     
     cycle = g_ctrl.updateCycle;
-    if (cycle != 0)
-        sceSTimerStopCount(g_ctrl.timerID);
-    else
+    if (cycle == 0)
         sceKernelDisableSubIntr(SCE_VBLANK_INT, 0x13);
+    else
+        sceSTimerStopCount(g_ctrl.timerID);
 
     return SCE_ERROR_OK;
 }
@@ -720,7 +720,7 @@ u32 sceCtrlGetSamplingMode(u32 *pMode)
     return SCE_ERROR_OK;
 }
 
-s32 sceCtrlSetSamplingMode(u8 mode) 
+s32 sceCtrlSetSamplingMode(u32 mode)
 {
     s32 intrState;
     s32 index;
@@ -1161,8 +1161,8 @@ s32 sceCtrlSetSpecialButtonCallback(u32 slot, u32 buttonMask, SceKernelButtonCal
 
     g_ctrl.buttonCallback[slot].buttonMask = buttonMask;
     g_ctrl.buttonCallback[slot].callback = callback;
-    g_ctrl.buttonCallback[slot].arg = opt;
     g_ctrl.buttonCallback[slot].gp = pspGetGp();
+    g_ctrl.buttonCallback[slot].arg = opt;
 
     sceKernelCpuResumeIntr(intrState);
     return SCE_ERROR_OK;

@@ -688,7 +688,7 @@ s32 sceUmdCache_driver_D53A5C0D(s32 id)
     u32 bits;
     s32 oldIntr;
     s32 ret = 0;
-    s32 i;
+    u32 i;
 
     sceUmdCache_driver_BBB3F604();
     oldIntr = sceKernelCpuSuspendIntr();

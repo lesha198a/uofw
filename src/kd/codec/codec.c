@@ -98,12 +98,12 @@ int sub_004C(int reg, int flag)
 
 void sub_00A0(int set)
 {
-    if (set == 0) {
+    if (set != 0)
+        sceGpioPortClear(32);
+    else {
         // 0C4
         sceGpioPortSet(32);
     }
-    else
-        sceGpioPortClear(32);
 }
 
 void sub_00D8(void)
@@ -470,10 +470,10 @@ s32 sysEvHandler(s32 ev_id, char* ev_name __attribute__((unused)), void* param _
 
 void sceCodec_driver_376399B6(int enable)
 {
-    if (!enable)
-        sceSysregAudioClkoutClkDisable();
-    else
+    if (enable)
         sceSysregAudioClkoutClkEnable();
+    else
+        sceSysregAudioClkoutClkDisable();
 }
 
 int sceCodecInitEntry(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))

@@ -1831,7 +1831,7 @@ void *memset(void *s, int c, u32 n)
 }
 
 /* Subroutine sceKernelMemset - Address 0x000087E0 */
-void *sceKernelMemset(void *src, s8 c, u32 size)
+void *sceKernelMemset(void *src, s32 c, u32 size)
 {
     u32 byte = (u8)c;
     void *end = src + size;

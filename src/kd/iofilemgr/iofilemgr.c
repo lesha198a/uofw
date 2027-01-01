@@ -1188,9 +1188,9 @@ int sceIoCancel(int fd)
         sceKernelTerminateDeleteThread(iob->asyncThread);
         sceKernelDeleteSema(iob->asyncSema);
         sceKernelDeleteEventFlag(iob->asyncEvFlag);
-        iob->asyncThread = 0;
         iob->asyncEvFlag = 0;
         iob->asyncSema = 0;
+        iob->asyncThread = 0;
     }
     // 252C
     sceKernelCpuResumeIntr(oldIntr);
@@ -1462,10 +1462,10 @@ SceIoDeviceList *alloc_device_list(void)
     if (list != NULL)
     {
         dbg_printf(" -> ok\n");
-        list->next = NULL;
-        list->arg.d_dp = NULL;
-        list->arg.d_private = NULL;
         list->arg.d_userfd_count = 0;
+        list->arg.d_private = NULL;
+        list->arg.d_dp = NULL;
+        list->next = NULL;
     }
     return list;
 }
@@ -1810,10 +1810,10 @@ int iob_power_lock(SceIoIob *iob)
     if (iob->powerLocked == 0)
     {
         iob->powerLocked = 1;
-        if (iob->userMode == 0)
-            sceKernelPowerLock(0);
-        else
+        if (iob->userMode != 0)
             sceKernelPowerLockForUser(0);
+        else
+            sceKernelPowerLock(0);
     }
     return 0;
 }
@@ -1825,10 +1825,10 @@ int iob_power_unlock(SceIoIob *iob)
     if (iob->powerLocked)
     {
         iob->powerLocked = 0;
-        if (iob->userMode == 0)
-            sceKernelPowerUnlock(0);
-        else
+        if (iob->userMode != 0)
             sceKernelPowerUnlockForUser(0);
+        else
+            sceKernelPowerUnlock(0);
     }
     return 0;
 }

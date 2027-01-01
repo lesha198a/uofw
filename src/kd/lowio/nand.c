@@ -1075,7 +1075,8 @@ s32 sceNandEraseAllBlock(void)
 
     for (i = 0; i < g_nandProp.totalBlocks; i++) {
         ret = sceNandEraseBlockWithRetry(i * g_nandProp.pagesPerBlock);
-        count += (ret < 0);
+        if (ret < 0)
+            count++;
         if (ret == (s32)SCE_ERROR_NAND_WRITE_PROTECTED) {
             count = SCE_ERROR_NAND_WRITE_PROTECTED;
             break;

@@ -552,17 +552,17 @@ s32 sceKernelGetAWeDramSaveAddr(void)
 /* Subroutine sceKernelGetMEeDramSaveSize - Address 0x000118EC */
 s32 sceKernelGetMEeDramSaveSize(void)
 {
-    if (gSysmemModel != 0)
-        return 0x400000;
-    return 0x200000;
+    if (gSysmemModel == 0)
+        return 0x200000;
+    return 0x400000;
 }
 
 /* Subroutine sceKernelGetAWeDramSaveSize - Address 0x00011904 */
 s32 sceKernelGetAWeDramSaveSize(void)
 {
-    if (gSysmemModel != 0)
-        return 0x400000;
-    return 0x200000;
+    if (gSysmemModel == 0)
+        return 0x200000;
+    return 0x400000;
 }
 
 /* Subroutine sceKernelDevkitVersion - Address 0x0001191C */

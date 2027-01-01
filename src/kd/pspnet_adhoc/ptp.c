@@ -1272,8 +1272,8 @@ static s32 ptpSetBufSizes(PtpPcb *pcb, u32 sendSize, u32 recvSize)
 /* Subroutine ptpSetRexmtParams - Address 0x0000559C */
 static void ptpSetRexmtParams(PtpPcb *pcb, u32 rexmtInterval, s32 rexmtCount)
 {
-    pcb->rexmtCount = rexmtCount;
     pcb->rexmtInterval = rexmtInterval;
+    pcb->rexmtCount = rexmtCount;
 }
 
 /* Subroutine ptpStartConnect - Address 0x000055A8 */

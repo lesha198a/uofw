@@ -112,8 +112,8 @@ static s32 i2cSysEventHandler(s32 eventId, char *eventName __attribute__((unused
 /* Subroutine sceI2cSetClock - Address 0x00003D24 */
 s32 sceI2cSetClock(s32 clock1, s32 clock2)
 {
-    g_i2c.clock2 = clock2;
     g_i2c.clock1 = clock1;
+    g_i2c.clock2 = clock2;
     return 0;
 }
 
