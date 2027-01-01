@@ -138,6 +138,7 @@ SceSysconPacket g_GetStatus2Cmd;
 
 SceSyscon g_Syscon;
 
+/* Subroutine _sceSysconModuleRebootBefore - Address 0x00000220 */
 s32 _sceSysconModuleRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)))
 {
     if (g_Syscon.unk376 != 0) {
@@ -153,6 +154,7 @@ s32 _sceSysconModuleRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __
     return 0;
 }
 
+/* Subroutine sceSysconInit - Address 0x000002B0 */
 s32 sceSysconInit(void)
 {
     sceSysregSpiClkSelect(0, 1);
@@ -201,10 +203,10 @@ s32 sceSysconInit(void)
     u64 num = 0;
     s8 *str = g_Syscon.timeStampStr;
     while (*str != '\0')
-        num = num * 10 + *(str++);
+        num = num * 10 + (*(str++) - '0');
     g_Syscon.timeStamp = num;
     u8 baryon = g_Syscon.baryonVersion >> 16;
-    if ((baryon & 0xFF) >= 0x30 && (baryon & 0xFF) <= 0x40) {
+    if ((baryon & 0xFF) >= 0x30 && (baryon & 0xFF) < 0x40) {
         g_Syscon.unk72 = -1;
         g_Syscon.unk70 = -1;
         g_Syscon.unk71 = -1;
@@ -222,6 +224,7 @@ s32 sceSysconInit(void)
     return 0;
 }
 
+/* Subroutine _sceSysconInitPowerStatus - Address 0x00000540 */
 s32 _sceSysconInitPowerStatus(void)
 {
     s32 powerStatus;
@@ -277,6 +280,7 @@ s32 _sceSysconInitPowerStatus(void)
     return 0;
 }
 
+/* Subroutine sceSysconEnd - Address 0x000006FC */
 s32 sceSysconEnd(void)
 {
     while (g_Syscon.curPacket != NULL)
@@ -287,6 +291,7 @@ s32 sceSysconEnd(void)
     return 0;
 }
 
+/* Subroutine sceSysconResume - Address 0x0000076C */
 s32 sceSysconResume(void *arg0)
 {   
     // TODO: arg0 is actually a pointer to a ScePowerResumeInfo struct.
@@ -334,6 +339,7 @@ s32 sceSysconResume(void *arg0)
     return 0;
 }
 
+/* Subroutine _sceSysconSysEventHandler - Address 0x00000940 */
 s32 _sceSysconSysEventHandler(s32 ev_id, char *ev_name __attribute__((unused)), void* param, s32 *result __attribute__((unused)))
 {   
     switch (ev_id) {
@@ -366,6 +372,7 @@ s32 _sceSysconSysEventHandler(s32 ev_id, char *ev_name __attribute__((unused)), 
  * This sub interrupt is probably ran at the end of the execution of a syscon packet.
  * It first ends the last executed packet, checks the statuses which changed to run the appropriate callbacks, and runs, if needed, the next packet of the packet list.
  */
+/* Subroutine _sceSysconGpioIntr - Address 0x00000A10 */
 s32 _sceSysconGpioIntr(s32 subIntr __attribute__((unused)), s32 args __attribute__((unused)), void *argp __attribute__((unused)))
 {
     s32 oldIntr = sceKernelCpuSuspendIntr();
@@ -380,7 +387,7 @@ s32 _sceSysconGpioIntr(s32 subIntr __attribute__((unused)), s32 args __attribute
     u32 startTime = sceKernelGetSystemTimeLow();
     g_Syscon.startTime = startTime;
     sceGpioAcquireIntr(4);
-    s8 endFlag = _sceSysconPacketEnd(packet);
+    s32 endFlag = _sceSysconPacketEnd(packet);
     if (endFlag >= 0)
         g_Syscon.hr = endFlag;
     u8 prev = g_Syscon.baryonStatus;
@@ -388,7 +395,7 @@ s32 _sceSysconGpioIntr(s32 subIntr __attribute__((unused)), s32 args __attribute
         packet->status |= 0x800000;
     } else {
         if (g_Syscon.newModel)
-            endFlag = (endFlag & 0xFFFFFFDF) | (prev & 0x20);
+            endFlag = (endFlag & ~0x20) | (prev & 0x20);
         u8 flagDiff = prev ^ endFlag;
         g_Syscon.baryonStatus = endFlag;
         if ((flagDiff & 0x80) != 0) {
@@ -458,27 +465,29 @@ s32 _sceSysconGpioIntr(s32 subIntr __attribute__((unused)), s32 args __attribute
             }
         }
         switch (packet->tx[PSP_SYSCON_TX_CMD]) {
-        case PSP_SYSCON_CMD_GET_STATUS2:
-            g_Syscon.baryonStatus2 = endFlag;
-            if (((g_Syscon.baryonStatus2 ^ packet->rx[PSP_SYSCON_RX_DATA(0)]) & 2) != 0) {
+        case PSP_SYSCON_CMD_GET_STATUS2: {
+            u8 status2 = packet->rx[PSP_SYSCON_RX_DATA(0)];
+            u8 status2Diff = g_Syscon.baryonStatus2 ^ status2;
+            g_Syscon.baryonStatus2 = status2;
+            if ((status2Diff & 2) != 0) {
                 cb = &g_Syscon.callbacks[SYSCON_CB_BT_POWER];
                 if (cb->func != NULL) {
                     s32 oldGp = pspSetGp(cb->gp);
-                    cb->func((endFlag >> 1) & 1, cb->argp);
+                    cb->func((status2 >> 1) & 1, cb->argp);
                     pspSetGp(oldGp);
                 }
             }
-            if ((flagDiff & 4) != 0) {
+            if ((status2Diff & 4) != 0) {
                 cb = &g_Syscon.callbacks[SYSCON_CB_HR_WAKEUP];
-                if (cb != NULL) {
+                if (cb->func != NULL) {
                     s32 oldGp = pspSetGp(cb->gp);
-                    cb->func((endFlag >> 2) & 1, cb->argp);
+                    cb->func((status2 >> 2) & 1, cb->argp);
                     pspSetGp(oldGp);
                 }
             }
-            if ((flagDiff & 8) != 0) {
+            if ((status2Diff & 8) != 0) {
                 s32 enable = 0;
-                if ((g_Syscon.baryonStatus & 0x20) != 0 || (endFlag & 8) != 0) {
+                if ((g_Syscon.baryonStatus & 0x20) != 0 || (status2 & 8) != 0) {
                     enable = 1;
                 }
                 cb = &g_Syscon.callbacks[SYSCON_CB_LOW_BATTERY];
@@ -488,15 +497,16 @@ s32 _sceSysconGpioIntr(s32 subIntr __attribute__((unused)), s32 args __attribute
                     pspSetGp(oldGp);
                 }
             }
-            if ((flagDiff & 0x10) != 0) {
+            if ((status2Diff & 0x10) != 0) {
                 cb = &g_Syscon.callbacks[SYSCON_CB_USB_UNK19];
                 if (cb->func != NULL) {
                     s32 oldGp = pspSetGp(cb->gp);
-                    cb->func((endFlag >> 4) & 1, cb->argp);
+                    cb->func((status2 >> 4) & 1, cb->argp);
                     pspSetGp(oldGp);
                 }
             }
             break;
+        }
         case PSP_SYSCON_CMD_GET_DIGITAL_KEY:
         case PSP_SYSCON_CMD_GET_DIGITAL_KEY_ANALOG:
         case PSP_SYSCON_CMD_GET_KERNEL_DIGITAL_KEY:
@@ -733,6 +743,7 @@ s32 _sceSysconGpioIntr(s32 subIntr __attribute__((unused)), s32 args __attribute
     return -1;
 }
 
+/* Subroutine sceSysconCmdExec - Address 0x0000154C */
 s32 sceSysconCmdExec(SceSysconPacket *packet, u32 flags)
 {   
     if (sceKernelIsIntrContext())
@@ -748,6 +759,7 @@ s32 sceSysconCmdExec(SceSysconPacket *packet, u32 flags)
     return sceSysconCmdSync(packet, 0);
 }
 
+/* Subroutine sceSysconCmdExecAsync - Address 0x00001600 */
 s32 sceSysconCmdExecAsync(SceSysconPacket *packet, u32 flags, s32 (*callback)(SceSysconPacket*, void*), void *argp)
 {
     s32 i;
@@ -791,8 +803,10 @@ s32 sceSysconCmdExecAsync(SceSysconPacket *packet, u32 flags, s32 (*callback)(Sc
         cur->next = packet;
         if (prev == NULL)
             g_Syscon.packetList[off + 4] = packet;
-    } else
+    } else {
         packet->next = cur;
+        g_Syscon.packetList[off] = packet;
+    }
     if (g_Syscon.pollingMode != 0) {
         g_Syscon.curPacket = packet;
         _sceSysconPacketStart(packet);
@@ -833,6 +847,7 @@ s32 sceSysconCmdExecAsync(SceSysconPacket *packet, u32 flags, s32 (*callback)(Sc
     return 0;
 }
 
+/* Subroutine sceSysconCmdCancel - Address 0x00001890 */
 s32 sceSysconCmdCancel(SceSysconPacket *packet)
 {
     s32 oldIntr = sceKernelCpuSuspendIntr();
@@ -877,6 +892,7 @@ end:
     return ret;
 }
 
+/* Subroutine sceSysconCmdSync - Address 0x000019B0 */
 s32 sceSysconCmdSync(SceSysconPacket *packet, u32 noWait)
 {
     if (noWait != 0) {
@@ -943,6 +959,7 @@ s32 sceSysconCmdSync(SceSysconPacket *packet, u32 noWait)
     return 0;
 }
 
+/* Subroutine _sceSysconCommonRead - Address 0x00001C1C */
 s32 _sceSysconCommonRead(s32 *ptr, s32 cmd)
 {   
     if (ptr == NULL)
@@ -962,12 +979,14 @@ s32 _sceSysconCommonRead(s32 *ptr, s32 cmd)
     return 0;
 }
 
+/* Subroutine _sceSysconModuleStart - Address 0x00001CB0 */
 s32 _sceSysconModuleStart(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     sceSysconInit();
     return 0;
 }
 
+/* Subroutine sceSyscon_driver_90EAEA2B - Address 0x00001CD0 */
 s32 sceSyscon_driver_90EAEA2B(u32 timeout, u32 intrTimeout)
 {
     g_Syscon.packetStartTimeoutIntr = intrTimeout;
@@ -975,6 +994,7 @@ s32 sceSyscon_driver_90EAEA2B(u32 timeout, u32 intrTimeout)
     return 0;
 }
 
+/* Subroutine sceSyscon_driver_755CF72B - Address 0x00001CE8 */
 s32 sceSyscon_driver_755CF72B(u32 *timeoutPtr, u32 *intrTimeoutPtr)
 {
     if (timeoutPtr != NULL)
@@ -984,6 +1004,7 @@ s32 sceSyscon_driver_755CF72B(u32 *timeoutPtr, u32 *intrTimeoutPtr)
     return 0;
 }
 
+/* Subroutine sceSysconSuspend - Address 0x00001D10 */
 s32 sceSysconSuspend(void)
 {   
     if (g_Syscon.unk376 != 0) {
@@ -993,24 +1014,28 @@ s32 sceSysconSuspend(void)
     return 0;
 }
 
+/* Subroutine sceSysconSetDebugHandlers - Address 0x00001D54 */
 s32 sceSysconSetDebugHandlers(SceSysconDebugHandlers *handlers)
 {
     g_Syscon.dbgHandlers = handlers;
     return 0;
 }
 
+/* Subroutine sceSysconSetPollingMode - Address 0x00001D64 */
 s32 sceSysconSetPollingMode(u32 pollingMode)
 {
     g_Syscon.pollingMode = pollingMode;
     return 0;
 }
 
+/* Subroutine sceSysconSetAffirmativeRertyMode - Address 0x00001D74 */
 s32 sceSysconSetAffirmativeRertyMode(u32 mode)
 {
     g_Syscon.retryMode = mode;
     return 0;
 }
 
+/* Subroutine _sceSysconGetBaryonVersion - Address 0x00001D84 */
 s32 _sceSysconGetBaryonVersion(void)
 {
     s32 retAddr;
@@ -1019,16 +1044,19 @@ s32 _sceSysconGetBaryonVersion(void)
     return g_Syscon.baryonVersion;
 }
 
+/* Subroutine _sceSysconGetBaryonTimeStamp - Address 0x00001D90 */
 u64 _sceSysconGetBaryonTimeStamp(void)
 {
     return g_Syscon.timeStamp;
 }
 
+/* Subroutine _sceSysconGetPommelVersion - Address 0x00001DA4 */
 s32 _sceSysconGetPommelVersion(void)
 {
     return g_Syscon.pommelVersion;
 }
 
+/* Subroutine _sceSysconGetUsbPowerType - Address 0x00001DB0 */
 s32 _sceSysconGetUsbPowerType(void)
 {   
     u16 type = g_Syscon.baryonVersion >> 16;
@@ -1037,101 +1065,121 @@ s32 _sceSysconGetUsbPowerType(void)
     return 0;
 }
 
+/* Subroutine sceSysconSetGSensorCallback - Address 0x00001DF4 */
 s32 sceSysconSetGSensorCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_GSENSOR);
 }
 
+/* Subroutine sceSysconSetLowBatteryCallback - Address 0x00001E10 */
 s32 sceSysconSetLowBatteryCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_LOW_BATTERY);
 }
 
+/* Subroutine sceSysconSetPowerSwitchCallback - Address 0x00001E2C */
 s32 sceSysconSetPowerSwitchCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_POWER_SWITCH);
 }
 
+/* Subroutine sceSysconSetAlarmCallback - Address 0x00001E48 */
 s32 sceSysconSetAlarmCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_ALARM);
 }
 
+/* Subroutine sceSysconSetAcSupplyCallback - Address 0x00001E64 */
 s32 sceSysconSetAcSupplyCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_AC_SUPPLY);
 }
 
+/* Subroutine sceSysconSetAcSupply2Callback - Address 0x00001E80 */
 s32 sceSysconSetAcSupply2Callback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_AC_SUPPLY2);
 }
 
+/* Subroutine sceSysconSetHPConnectCallback - Address 0x00001E9C */
 s32 sceSysconSetHPConnectCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_HP_CONNECT);
 }
 
+/* Subroutine sceSysconSetHRPowerCallback - Address 0x00001EB8 */
 s32 sceSysconSetHRPowerCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_HR_POWER);
 }
 
+/* Subroutine sceSysconSetHRWakeupCallback - Address 0x00001ED4 */
 s32 sceSysconSetHRWakeupCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_HR_WAKEUP);
 }
 
+/* Subroutine sceSysconSetWlanSwitchCallback - Address 0x00001EF0 */
 s32 sceSysconSetWlanSwitchCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_WLAN_SWITCH);
 }
 
+/* Subroutine sceSysconSetWlanPowerCallback - Address 0x00001F0C */
 s32 sceSysconSetWlanPowerCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_WLAN_POWER);
 }
 
+/* Subroutine sceSysconSetBtSwitchCallback - Address 0x00001F28 */
 s32 sceSysconSetBtSwitchCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_BT_SWITCH);
 }
 
+/* Subroutine sceSysconSetBtPowerCallback - Address 0x00001F44 */
 s32 sceSysconSetBtPowerCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_BT_POWER);
 }
 
+/* Subroutine sceSysconSetHoldSwitchCallback - Address 0x00001F60 */
 s32 sceSysconSetHoldSwitchCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_HOLD_SWITCH);
 }
 
+/* Subroutine sceSysconSetUmdSwitchCallback - Address 0x00001F7C */
 s32 sceSysconSetUmdSwitchCallback(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_UMD_SWITCH);
 }
 
+/* Subroutine sceSyscon_driver_374373A8 - Address 0x00001F98 */
 s32 sceSyscon_driver_374373A8(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_HR_UNK16);
 }
 
+/* Subroutine sceSyscon_driver_B761D385 - Address 0x00001FB4 */
 s32 sceSyscon_driver_B761D385(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_HR_UNK17);
 }
 
+/* Subroutine sceSyscon_driver_26307D84 - Address 0x00001FD0 */
 s32 sceSyscon_driver_26307D84(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_UNK18);
 }
 
+/* Subroutine sceSyscon_driver_6C388E02 - Address 0x00001FEC */
 s32 sceSyscon_driver_6C388E02(SceSysconFunc func, void *argp)
 {
     return _sceSysconSetCallback(func, argp, SYSCON_CB_USB_UNK19);
 }
 
+/* Subroutine _sceSysconCommonWrite - Address 0x00002008 */
 s32 _sceSysconCommonWrite(u32 val, u32 cmd, u32 size)
 {   
     SceSysconPacket packet;
@@ -1144,46 +1192,55 @@ s32 _sceSysconCommonWrite(u32 val, u32 cmd, u32 size)
     return pspMin(sceSysconCmdExec(&packet, 0), 0);
 }
 
+/* Subroutine sceSysconGetBaryonStatus - Address 0x0000205C */
 u8 sceSysconGetBaryonStatus(void)
 {
     return g_Syscon.baryonStatus;
 }
 
+/* Subroutine sceSysconGetBaryonStatus2 - Address 0x00002068 */
 u8 sceSysconGetBaryonStatus2(void)
 {
     return g_Syscon.baryonStatus2;
 }
 
+/* Subroutine sceSysconIsFalling - Address 0x00002074 */
 u8 sceSysconIsFalling(void)
 {
     return (g_Syscon.baryonStatus & 0x80) ? 1 : 0;
 }
 
+/* Subroutine sceSysconIsLowBattery - Address 0x00002084 */
 u8 sceSysconIsLowBattery(void)
 {
     return ((g_Syscon.baryonStatus >> 5) & 1) | ((g_Syscon.baryonStatus2 >> 3) & 1);
 }
 
+/* Subroutine sceSysconGetPowerSwitch - Address 0x000020A4 */
 u8 sceSysconGetPowerSwitch(void)
 {
     return (g_Syscon.baryonStatus >> 4) & 1;
 }
 
+/* Subroutine sceSysconIsAlarmed - Address 0x000020B4 */
 u8 sceSysconIsAlarmed(void)
 {
     return ((g_Syscon.baryonStatus ^ 8) >> 3) & 1;
 }
 
+/* Subroutine sceSysconIsAcSupplied - Address 0x000020C8 */
 u8 sceSysconIsAcSupplied(void)
 {
     return g_Syscon.baryonStatus & 1;
 }
 
+/* Subroutine sceSysconGetHPConnect - Address 0x000020D8 */
 s8 sceSysconGetHPConnect(void)
 {
     return g_Syscon.hpConnect;
 }
 
+/* Subroutine sceSysconGetWlanSwitch - Address 0x000020E4 */
 s8 sceSysconGetWlanSwitch(void)
 {
     if (g_Syscon.wlanOverride < 0)
@@ -1191,6 +1248,7 @@ s8 sceSysconGetWlanSwitch(void)
     return g_Syscon.wlanOverride;
 }
 
+/* Subroutine sceSyscon_driver_0B51E34D - Address 0x00002108 */
 s8 sceSyscon_driver_0B51E34D(s8 wlanSwitch)
 {
     s8 prev = g_Syscon.wlanOverride;
@@ -1198,6 +1256,7 @@ s8 sceSyscon_driver_0B51E34D(s8 wlanSwitch)
     return prev;
 }
 
+/* Subroutine sceSysconGetBtSwitch - Address 0x0000211C */
 s8 sceSysconGetBtSwitch(void)
 {
     if (g_Syscon.btOverride < 0)
@@ -1205,6 +1264,7 @@ s8 sceSysconGetBtSwitch(void)
     return g_Syscon.btOverride;
 }
 
+/* Subroutine sceSyscon_driver_BADF1260 - Address 0x00002140 */
 s8 sceSyscon_driver_BADF1260(s8 btSwitch)
 {
     s8 prev = g_Syscon.btOverride;
@@ -1212,121 +1272,145 @@ s8 sceSyscon_driver_BADF1260(s8 btSwitch)
     return prev;
 }
 
+/* Subroutine sceSysconGetHoldSwitch - Address 0x00002154 */
 s8 sceSysconGetHoldSwitch(void)
 {
     return g_Syscon.holdSwitch;
 }
 
+/* Subroutine sceSysconGetUmdSwitch - Address 0x00002160 */
 s8 sceSysconGetUmdSwitch(void)
 {
     return g_Syscon.umdSwitch;
 }
 
+/* Subroutine sceSyscon_driver_248335CD - Address 0x0000216C */
 s8 sceSyscon_driver_248335CD(void)
 {
     return g_Syscon.unk70;
 }
 
+/* Subroutine sceSyscon_driver_040982CD - Address 0x00002178 */
 s8 sceSyscon_driver_040982CD(void)
 {
     return g_Syscon.unk71;
 }
 
+/* Subroutine sceSyscon_driver_97765E27 - Address 0x00002184 */
 s8 sceSyscon_driver_97765E27(void)
 {
     return g_Syscon.unk72;
 }
 
+/* Subroutine sceSysconGetHRPowerStatus - Address 0x00002190 */
 u8 sceSysconGetHRPowerStatus(void)
 {
     return (g_Syscon.baryonStatus >> 2) & 1;
 }
 
+/* Subroutine sceSysconGetHRWakeupStatus - Address 0x000021A0 */
 u8 sceSysconGetHRWakeupStatus(void)
 {
     return (g_Syscon.baryonStatus2 >> 2) & 1;
 }
 
+/* Subroutine sceSysconGetWlanPowerStatus - Address 0x000021B0 */
 u8 sceSysconGetWlanPowerStatus(void)
 {
     return (g_Syscon.baryonStatus >> 1) & 1;
 }
 
+/* Subroutine sceSysconGetBtPowerStatus - Address 0x000021C0 */
 u8 sceSysconGetBtPowerStatus(void)
 {
     return (g_Syscon.baryonStatus2 >> 1) & 1;
 }
 
+/* Subroutine sceSyscon_driver_DF20C984 - Address 0x000021D0 */
 u8 sceSyscon_driver_DF20C984(void)
 {
     return (g_Syscon.baryonStatus2 >> 4) & 1;
 }
 
+/* Subroutine sceSysconGetLeptonPowerCtrl - Address 0x000021E0 */
 s8 sceSysconGetLeptonPowerCtrl(void)
 {
     return g_Syscon.leptonPower;
 }
 
+/* Subroutine sceSysconGetMsPowerCtrl - Address 0x000021EC */
 s8 sceSysconGetMsPowerCtrl(void)
 {
     return g_Syscon.msPower;
 }
 
+/* Subroutine sceSysconGetWlanPowerCtrl - Address 0x000021F8 */
 s8 sceSysconGetWlanPowerCtrl(void)
 {
     return g_Syscon.wlanPower;
 }
 
+/* Subroutine sceSysconGetHddPowerCtrl - Address 0x00002204 */
 s8 sceSysconGetHddPowerCtrl(void)
 {
     return g_Syscon.hddPower;
 }
 
+/* Subroutine sceSysconGetDvePowerCtrl - Address 0x00002210 */
 s8 sceSysconGetDvePowerCtrl(void)
 {
     return g_Syscon.dvePower;
 }
 
+/* Subroutine sceSysconGetBtPowerCtrl - Address 0x0000221C */
 s8 sceSysconGetBtPowerCtrl(void)
 {
     return g_Syscon.btPower;
 }
 
+/* Subroutine sceSysconGetUsbPowerCtrl - Address 0x00002228 */
 s8 sceSysconGetUsbPowerCtrl(void)
 {
     return g_Syscon.usbPower;
 }
 
+/* Subroutine sceSysconGetTachyonVmePowerCtrl - Address 0x00002234 */
 s8 sceSysconGetTachyonVmePowerCtrl(void)
 {
     return g_Syscon.tachyonVmePower;
 }
 
+/* Subroutine sceSysconGetTachyonAwPowerCtrl - Address 0x00002240 */
 s8 sceSysconGetTachyonAwPowerCtrl(void)
 {
     return g_Syscon.tachyonAwPower;
 }
 
+/* Subroutine sceSysconGetTachyonAvcPowerCtrl - Address 0x0000224C */
 s8 sceSysconGetTachyonAvcPowerCtrl(void)
 {
     return g_Syscon.tachyonAvcPower;
 }
 
+/* Subroutine sceSysconGetLcdPowerCtrl - Address 0x00002258 */
 s8 sceSysconGetLcdPowerCtrl(void)
 {
     return g_Syscon.lcdPower;
 }
 
+/* Subroutine sceSysconGetHRPowerCtrl - Address 0x00002264 */
 s8 sceSysconGetHRPowerCtrl(void)
 {
     return g_Syscon.hrPower;
 }
 
+/* Subroutine sceSysconGetWlanLedCtrl - Address 0x00002270 */
 s8 sceSysconGetWlanLedCtrl(void)
 {
     return g_Syscon.wlanLed;
 }
 
+/* Subroutine _sceSysconSetCallback - Address 0x0000227C */
 s32 _sceSysconSetCallback(SceSysconFunc func, void *argp, s32 cbId)
 {   
     s32 oldIntr = sceKernelCpuSuspendIntr();
@@ -1337,6 +1421,7 @@ s32 _sceSysconSetCallback(SceSysconFunc func, void *argp, s32 cbId)
     return 0;
 }
 
+/* Subroutine _sceSysconPacketStart - Address 0x000022F0 */
 s32 _sceSysconPacketStart(SceSysconPacket *packet)
 {
     packet->time = sceKernelGetSystemTimeLow();
@@ -1365,6 +1450,7 @@ s32 _sceSysconPacketStart(SceSysconPacket *packet)
     return 0;
 }
 
+/* Subroutine _sceSysconPacketEnd - Address 0x00002434 */
 s32 _sceSysconPacketEnd(SceSysconPacket *packet)
 {
     s32 ret = 0;
@@ -1415,6 +1501,7 @@ s32 _sceSysconPacketEnd(SceSysconPacket *packet)
     return ret;
 }
 
+/* Subroutine sceSysconGetTimeStamp - Address 0x000025F0 */
 s32 sceSysconGetTimeStamp(s8 *timeStamp)
 {   
     SceSysconPacket packet;
@@ -1430,6 +1517,7 @@ s32 sceSysconGetTimeStamp(s8 *timeStamp)
     return 0;
 }
 
+/* Subroutine sceSysconWriteScratchPad - Address 0x0000267C */
 s32 sceSysconWriteScratchPad(u32 dst, void *src, u32 size)
 {   
     SceSysconPacket packet;
@@ -1446,6 +1534,7 @@ s32 sceSysconWriteScratchPad(u32 dst, void *src, u32 size)
     return pspMin(sceSysconCmdExec(&packet, 0), dst % size);
 }
 
+/* Subroutine sceSysconReadScratchPad - Address 0x0000274C */
 s32 sceSysconReadScratchPad(u32 src, void *dst, u32 size)
 {
     SceSysconPacket packet;
@@ -1457,7 +1546,7 @@ s32 sceSysconReadScratchPad(u32 src, void *dst, u32 size)
         return SCE_ERROR_INVALID_INDEX;
     packet.tx[PSP_SYSCON_TX_CMD] = PSP_SYSCON_CMD_READ_SCRATCHPAD;
     packet.tx[PSP_SYSCON_TX_LEN] = 3;
-    packet.tx[PSP_SYSCON_TX_DATA(0)] = (src << 2) | ((size >> 1) != 4) ? (size >> 1) : 3;
+    packet.tx[PSP_SYSCON_TX_DATA(0)] = (src << 2) | ((size >> 1) != 4 ? (size >> 1) : 3);
     s32 ret = sceSysconCmdExec(&packet, 0);
     if (ret < 0)
         return ret;
@@ -1465,6 +1554,7 @@ s32 sceSysconReadScratchPad(u32 src, void *dst, u32 size)
     return 0;
 }
 
+/* Subroutine sceSysconSendSetParam - Address 0x0000282C */
 s32 sceSysconSendSetParam(u32 id, void *param)
 {
     SceSysconPacket packet;
@@ -1486,6 +1576,7 @@ s32 sceSysconSendSetParam(u32 id, void *param)
     return pspMin(sceSysconCmdExec(&packet, 0), 0);
 }
 
+/* Subroutine sceSysconReceiveSetParam - Address 0x00002944 */
 s32 sceSysconReceiveSetParam(u32 id, void *param)
 {   
     SceSysconPacket packet;
@@ -1508,13 +1599,15 @@ s32 sceSysconReceiveSetParam(u32 id, void *param)
     return 0;
 }
 
+/* Subroutine sceSysconCtrlTachyonWDT - Address 0x00002A40 */
 s32 sceSysconCtrlTachyonWDT(s32 wdt)
 {   
-    if (wdt >= 0x80)
+    if ((u32)wdt >= 0x80)
         return SCE_ERROR_INVALID_VALUE;
     return _sceSysconCommonWrite(wdt == 0 ? 0 : wdt | 0x80, PSP_SYSCON_CMD_CTRL_TACHYON_WDT, 3);
 }
 
+/* Subroutine sceSysconResetDevice - Address 0x00002A88 */
 s32 sceSysconResetDevice(u32 reset, u32 mode)
 {
     if (reset == 1) {
@@ -1533,6 +1626,7 @@ s32 sceSysconResetDevice(u32 reset, u32 mode)
     return ret;
 }
 
+/* Subroutine sceSysconPowerStandby - Address 0x00002B40 */
 s32 sceSysconPowerStandby(u32 wakeUpCondition)
 {   
     if (((_sceSysconGetBaryonVersion() >> 16) & 0xF0) >= 0x30) {
@@ -1552,6 +1646,7 @@ s32 sceSysconPowerStandby(u32 wakeUpCondition)
     return 0;
 }
 
+/* Subroutine sceSysconPowerSuspend - Address 0x00002BF4 */
 s32 sceSysconPowerSuspend(u32 wakeUpCondition, u32 arg1)
 {   
     u32 set = 0;
@@ -1559,7 +1654,7 @@ s32 sceSysconPowerSuspend(u32 wakeUpCondition, u32 arg1)
     if (sm1 != NULL) {
         s32 (*func)() = *(void**)(sm1 + 16);
         if (func() == 21325) {
-            func = *(void**)(sm1 + 16);
+            func = *(void**)(sm1 + 24);
             set = (func() < 6);
         }
     }
@@ -1580,6 +1675,7 @@ s32 sceSysconPowerSuspend(u32 wakeUpCondition, u32 arg1)
     return 0;
 }
 
+/* Subroutine sub_2D08 - Address 0x00002D08 */
 s32 sub_2D08(u32 addr, u32 arg1, u32 arg2)
 {   
     sceKernelCpuSuspendIntr();
@@ -1591,6 +1687,7 @@ s32 sub_2D08(u32 addr, u32 arg1, u32 arg2)
     return 0;
 }
 
+/* Subroutine sceSysconNop - Address 0x00002D88 */
 s32 sceSysconNop(void)
 {
     SceSysconPacket packet;
@@ -1599,36 +1696,43 @@ s32 sceSysconNop(void)
     return sceSysconCmdExec(&packet, 0);
 }
 
+/* Subroutine sceSysconGetBaryonVersion - Address 0x00002DB4 */
 s32 sceSysconGetBaryonVersion(s32 *baryonVersion)
 {
     return _sceSysconCommonRead(baryonVersion, PSP_SYSCON_CMD_GET_BARYON_VERSION);
 }
 
+/* Subroutine sceSysconGetGValue - Address 0x00002DD0 */
 s32 sceSysconGetGValue(void)
 {
     return SCE_ERROR_NOT_SUPPORTED;
 }
 
+/* Subroutine sceSysconGetPowerSupplyStatus - Address 0x00002DDC */
 s32 sceSysconGetPowerSupplyStatus(s32 *status)
 {
     return _sceSysconCommonRead(status, PSP_SYSCON_CMD_GET_POWER_SUPPLY_STATUS);
 }
 
+/* Subroutine sceSysconGetFallingDetectTime - Address 0x00002DF8 */
 s32 sceSysconGetFallingDetectTime(void)
 {
     return SCE_ERROR_NOT_SUPPORTED;
 }
 
+/* Subroutine sceSysconGetWakeUpFactor - Address 0x00002E04 */
 s32 sceSysconGetWakeUpFactor(u32 *pFactor)
 {
     return _sceSysconCommonRead((s32 *)pFactor, PSP_SYSCON_CMD_GET_WAKE_UP_FACTOR);
 }
 
+/* Subroutine sceSysconGetWakeUpReq - Address 0x00002E20 */
 s32 sceSysconGetWakeUpReq(void *req)
 {
     return _sceSysconCommonRead(req, PSP_SYSCON_CMD_GET_WAKE_UP_REQ);
 }
 
+/* Subroutine sceSysconGetVideoCable - Address 0x00002E3C */
 s32 sceSysconGetVideoCable(s32 *cable)
 {
     u32 ver = _sceSysconGetBaryonVersion() >> 16;
@@ -1639,26 +1743,31 @@ s32 sceSysconGetVideoCable(s32 *cable)
     return _sceSysconCommonRead(cable, PSP_SYSCON_CMD_GET_VIDEO_CABLE);
 }
 
+/* Subroutine sceSysconReadClock - Address 0x00002EA4 */
 s32 sceSysconReadClock(s32 *clock)
 {
     return _sceSysconCommonRead(clock, PSP_SYSCON_CMD_READ_CLOCK);
 }
 
+/* Subroutine sceSysconWriteClock - Address 0x00002EC0 */
 s32 sceSysconWriteClock(s32 clock)
 {
     return _sceSysconCommonWrite(clock, PSP_SYSCON_CMD_WRITE_CLOCK, 6);
 }
 
+/* Subroutine sceSysconReadAlarm - Address 0x00002EE0 */
 s32 sceSysconReadAlarm(s32 *alarm)
 {
     return _sceSysconCommonRead(alarm, PSP_SYSCON_CMD_READ_ALARM);
 }
 
+/* Subroutine sceSysconWriteAlarm - Address 0x00002EFC */
 s32 sceSysconWriteAlarm(s32 alarm)
 {
     return _sceSysconCommonWrite(alarm, PSP_SYSCON_CMD_WRITE_ALARM, 6);
 }
 
+/* Subroutine sceSysconSetUSBStatus - Address 0x00002F1C */
 s32 sceSysconSetUSBStatus(u8 status)
 {
     SceSysconPacket packet;
@@ -1668,16 +1777,19 @@ s32 sceSysconSetUSBStatus(u8 status)
     return sceSysconCmdExec(&packet, (status & 3) == 0);
 }
 
+/* Subroutine sceSysconGetTachyonWDTStatus - Address 0x00002F58 */
 s32 sceSysconGetTachyonWDTStatus(s32 *status)
 {
     return _sceSysconCommonRead(status, PSP_SYSCON_CMD_GET_TACHYON_WDT_STATUS);
 }
 
+/* Subroutine sceSysconCtrlAnalogXYPolling - Address 0x00002F74 */
 s32 sceSysconCtrlAnalogXYPolling(s8 polling)
 {
     return _sceSysconCommonWrite(polling, PSP_SYSCON_CMD_CTRL_ANALOG_XY_POLLING, 3);
 }
 
+/* Subroutine sceSysconCtrlHRPower - Address 0x00002F94 */
 s32 sceSysconCtrlHRPower(s8 power)
 {
     s32 ret = _sceSysconCommonWrite(power, PSP_SYSCON_CMD_CTRL_HR_POWER, 3);
@@ -1686,6 +1798,7 @@ s32 sceSysconCtrlHRPower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlPower - Address 0x00002FCC */
 s32 sceSysconCtrlPower(u32 arg0, u32 arg1)
 {
     s32 ret = _sceSysconCommonWrite(((arg1 & 1) << 23) | (arg0 & 0x003FFFFF), PSP_SYSCON_CMD_CTRL_POWER, 5);
@@ -1694,6 +1807,7 @@ s32 sceSysconCtrlPower(u32 arg0, u32 arg1)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlLED - Address 0x0000301C */
 s32 sceSysconCtrlLED(u32 led, u32 set)
 {
     u8 ledMask, setMask;
@@ -1726,9 +1840,10 @@ s32 sceSysconCtrlLED(u32 led, u32 set)
     return _sceSysconCommonWrite(ledMask | setMask, PSP_SYSCON_CMD_CTRL_LED, 3);
 }
 
+/* Subroutine sceSysconCtrlDvePower - Address 0x000030F0 */
 s32 sceSysconCtrlDvePower(s8 power)
 {
-    u32 type = _sceSysconGetPommelType();
+    s32 type = _sceSysconGetPommelType();
     if (type < 0x300)
         return SCE_ERROR_NOT_SUPPORTED;
     if (type >= 0x301) {
@@ -1740,6 +1855,7 @@ s32 sceSysconCtrlDvePower(s8 power)
     return 0;
 }
 
+/* Subroutine sceSyscon_driver_765775EB - Address 0x0000315C */
 s32 sceSyscon_driver_765775EB(s32 arg0)
 {   
     if (((g_Syscon.baryonVersion >> 16) & 0xFF) >= 0x30 &&
@@ -1757,6 +1873,7 @@ s32 sceSyscon_driver_765775EB(s32 arg0)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlCharge - Address 0x00003214 */
 s32 sceSysconCtrlCharge(u8 allow)
 {   
     u8 version = (_sceSysconGetBaryonVersion() >> 16) & 0xF0;
@@ -1769,6 +1886,7 @@ s32 sceSysconCtrlCharge(u8 allow)
     return sub_32D8();
 }
 
+/* Subroutine sceSysconCtrlTachyonAvcPower - Address 0x00003290 */
 s32 sceSysconCtrlTachyonAvcPower(s8 power)
 {
     s32 ret = sceSysconCtrlPower((_sceSysconGetPommelType() >= 0x300) ? 2 : 8, power);
@@ -1777,6 +1895,7 @@ s32 sceSysconCtrlTachyonAvcPower(s8 power)
     return ret;
 }
 
+/* Subroutine sub_32D8 - Address 0x000032D8 */
 s32 sub_32D8(void)
 {   
     SceSysconPacket packet;
@@ -1797,6 +1916,7 @@ s32 sub_32D8(void)
     return ret;
 }
 
+/* Subroutine sub_3360 - Address 0x00003360 */
 s32 sub_3360(void)
 {   
     u32 flag;
@@ -1817,16 +1937,19 @@ s32 sub_3360(void)
     return ret;
 }
 
+/* Subroutine sceSysconGetPommelVersion - Address 0x000033E8 */
 s32 sceSysconGetPommelVersion(s32 *pommel)
 {
     return _sceSysconCommonRead(pommel, PSP_SYSCON_CMD_GET_POMMEL_VERSION);
 }
 
+/* Subroutine sceSysconGetPolestarVersion - Address 0x00003404 */
 s32 sceSysconGetPolestarVersion(s32 *polestar)
 {
     return _sceSysconCommonRead(polestar, PSP_SYSCON_CMD_GET_POLESTAR_VERSION);
 }
 
+/* Subroutine sceSysconCtrlVoltage - Address 0x00003420 */
 s32 sceSysconCtrlVoltage(s32 arg0, s32 arg1)
 {   
     if (_sceSysconGetPommelType() != 0x100 && arg0 >= 4 && arg0 < 6)
@@ -1834,27 +1957,32 @@ s32 sceSysconCtrlVoltage(s32 arg0, s32 arg1)
     return _sceSysconCommonWrite(((arg1 & 0xFFFF) << 8) | (arg0 & 0xFF), PSP_SYSCON_CMD_CTRL_VOLTAGE, 5);
 }
 
+/* Subroutine sceSysconGetGSensorVersion - Address 0x00003494 */
 s32 sceSysconGetGSensorVersion(void)
 {
     return SCE_ERROR_NOT_SUPPORTED;
 }
 
+/* Subroutine sceSysconCtrlGSensor - Address 0x000034A0 */
 s32 sceSysconCtrlGSensor(void)
 {
     return SCE_ERROR_NOT_SUPPORTED;
 }
 
+/* Subroutine sceSysconGetPowerStatus - Address 0x000034AC */
 s32 sceSysconGetPowerStatus(s32 *status)
 {
     return _sceSysconCommonRead(status, PSP_SYSCON_CMD_GET_POWER_STATUS);
 }
 
+/* Subroutine sceSysconWritePommelReg - Address 0x000034C8 */
 s32 sceSysconWritePommelReg(u8 reg, s16 value)
 {
     return _sceSysconCommonWrite(((value & 0xFFFF) << 8) | (reg & 0xFF), PSP_SYSCON_CMD_WRITE_POMMEL_REG, 5);
 }
 
-s32 sceSysconReadPommelReg(u8 reg, s16 *value)
+/* Subroutine sceSysconReadPommelReg - Address 0x000034FC */
+s32 sceSysconReadPommelReg(u8 reg, s32 *value)
 {
     SceSysconPacket packet;
     packet.tx[PSP_SYSCON_TX_CMD] = PSP_SYSCON_CMD_READ_POMMEL_REG;
@@ -1868,6 +1996,7 @@ s32 sceSysconReadPommelReg(u8 reg, s16 *value)
     return 0;
 }
 
+/* Subroutine sceSysconGetPowerError - Address 0x00003564 */
 s32 sceSysconGetPowerError(s32 *error)
 {
     if (error != NULL)
@@ -1875,6 +2004,7 @@ s32 sceSysconGetPowerError(s32 *error)
     return 0;
 }
 
+/* Subroutine sceSysconCtrlLeptonPower - Address 0x00003574 */
 s32 sceSysconCtrlLeptonPower(s8 power)
 {
     s32 ret = _sceSysconCommonWrite(power, PSP_SYSCON_CMD_CTRL_LEPTON_POWER, 3);
@@ -1883,6 +2013,7 @@ s32 sceSysconCtrlLeptonPower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlMsPower - Address 0x000035AC */
 s32 sceSysconCtrlMsPower(s8 power)
 {
     s32 ret = _sceSysconCommonWrite(power, PSP_SYSCON_CMD_CTRL_MS_POWER, 3);
@@ -1891,17 +2022,19 @@ s32 sceSysconCtrlMsPower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlWlanPower - Address 0x000035E4 */
 s32 sceSysconCtrlWlanPower(s8 power)
 {
     s32 ret = _sceSysconCommonWrite(power, PSP_SYSCON_CMD_CTRL_WLAN_POWER, 3);
     if (ret >= 0) {
         g_Syscon.wlanPower = power;
-        if (power != 0 && sceSysconGetWlanLedCtrl())
+        if (power != 0 && sceSysconGetWlanLedCtrl() == 1)
             sceSysconCtrlLED(1, 1);
     }
     return ret;
 }
 
+/* Subroutine sceSysconCtrlHddPower - Address 0x00003658 */
 s32 sceSysconCtrlHddPower(s8 power)
 {
     if (_sceSysconGetPommelType() < 0x500)
@@ -1912,6 +2045,7 @@ s32 sceSysconCtrlHddPower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlBtPower - Address 0x000036B4 */
 s32 sceSysconCtrlBtPower(s8 power)
 {
     if (g_Syscon.unk376 != 0)
@@ -1922,6 +2056,7 @@ s32 sceSysconCtrlBtPower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlUsbPower - Address 0x00003714 */
 s32 sceSysconCtrlUsbPower(s8 power)
 {   
     u8 version = _sceSysconGetBaryonVersion() >> 16;
@@ -1933,16 +2068,19 @@ s32 sceSysconCtrlUsbPower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconPermitChargeBattery - Address 0x0000379C */
 s32 sceSysconPermitChargeBattery(void)
 {
     return sceSysconCtrlCharge(1);
 }
 
+/* Subroutine sceSysconForbidChargeBattery - Address 0x000037B8 */
 s32 sceSysconForbidChargeBattery(void)
 {
     return sceSysconCtrlCharge(0);
 }
 
+/* Subroutine sceSysconCtrlTachyonVmePower - Address 0x000037D4 */
 s32 sceSysconCtrlTachyonVmePower(s8 power)
 {
     if (_sceSysconGetPommelType() != 0x100)
@@ -1953,6 +2091,7 @@ s32 sceSysconCtrlTachyonVmePower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlTachyonAwPower - Address 0x00003830 */
 s32 sceSysconCtrlTachyonAwPower(s8 power)
 {
     if (_sceSysconGetPommelType() != 0x100)
@@ -1963,6 +2102,7 @@ s32 sceSysconCtrlTachyonAwPower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconCtrlLcdPower - Address 0x0000388C */
 s32 sceSysconCtrlLcdPower(s8 power)
 {
     if (_sceSysconGetPommelType() >= 0x300)
@@ -1973,22 +2113,26 @@ s32 sceSysconCtrlLcdPower(s8 power)
     return ret;
 }
 
+/* Subroutine sceSysconGetGSensorCarib - Address 0x000038E4 */
 s32 sceSysconGetGSensorCarib(void)
 {
     return SCE_ERROR_NOT_SUPPORTED;
 }
 
+/* Subroutine sceSysconSetGSensorCarib - Address 0x000038F0 */
 s32 sceSysconSetGSensorCarib(void)
 {
     return SCE_ERROR_NOT_SUPPORTED;
 }
 
+/* Subroutine sceSysconWritePolestarReg - Address 0x000038FC */
 s32 sceSysconWritePolestarReg(u8 reg, s16 val)
 {
     return _sceSysconCommonWrite(((val & 0xFFFF) << 8) | (reg & 0xFF), PSP_SYSCON_CMD_WRITE_POLESTAR_REG, 5);
 }
 
-s32 sceSysconReadPolestarReg(u8 reg, s16 *val)
+/* Subroutine sceSysconReadPolestarReg - Address 0x00003930 */
+s32 sceSysconReadPolestarReg(u8 reg, s32 *val)
 {
     SceSysconPacket packet;
     packet.tx[PSP_SYSCON_TX_CMD] = PSP_SYSCON_CMD_READ_POLESTAR_REG;
@@ -2002,16 +2146,19 @@ s32 sceSysconReadPolestarReg(u8 reg, s16 *val)
     return 0;
 }
 
+/* Subroutine sceSysconWriteGSensorReg - Address 0x00003998 */
 s32 sceSysconWriteGSensorReg(void)
 {
     return SCE_ERROR_NOT_SUPPORTED;
 }
 
+/* Subroutine sceSysconReadGSensorReg - Address 0x000039A4 */
 s32 sceSysconReadGSensorReg(void)
 {
     return SCE_ERROR_NOT_SUPPORTED;
 }
 
+/* Subroutine sceSysconBatteryGetStatusCap - Address 0x000039B0 */
 s32 sceSysconBatteryGetStatusCap(u32 *pStatus, s32 *pRemainCap)
 {   
     SceSysconPacket packet;
@@ -2023,10 +2170,11 @@ s32 sceSysconBatteryGetStatusCap(u32 *pStatus, s32 *pRemainCap)
     if (pStatus != NULL)
         *pStatus = packet.rx[PSP_SYSCON_RX_DATA(0)];
     if (pRemainCap != NULL)
-        *pRemainCap = (packet.tx[PSP_SYSCON_TX_DATA(3)] << 8) | packet.tx[PSP_SYSCON_TX_DATA(2)];
+        *pRemainCap = (packet.rx[PSP_SYSCON_RX_DATA(2)] << 8) | packet.rx[PSP_SYSCON_RX_DATA(1)];
     return 0;
 }
 
+/* Subroutine sceSysconBatteryGetInfo - Address 0x00003A2C */
 s32 sceSysconBatteryGetInfo(s32 *info)
 {
     SceSysconPacket packet;
@@ -2044,6 +2192,7 @@ s32 sceSysconBatteryGetInfo(s32 *info)
     return 0;
 }
 
+/* Subroutine sceSysconGetBattVolt - Address 0x00003AA8 */
 s32 sceSysconGetBattVolt(s32 *volt)
 {   
     u8 version =_sceSysconGetBaryonVersion() >> 16;
@@ -2062,6 +2211,7 @@ s32 sceSysconGetBattVolt(s32 *volt)
     return 0;
 }
 
+/* Subroutine sceSysconGetBattVoltAD - Address 0x00003B34 */
 s32 sceSysconGetBattVoltAD(s32 *volt1, s32 *volt2)
 {
     u8 version = _sceSysconGetBaryonVersion() >> 16;
@@ -2083,6 +2233,7 @@ s32 sceSysconGetBattVoltAD(s32 *volt1, s32 *volt2)
     return 0;
 }
 
+/* Subroutine sceSysconBatteryNop - Address 0x00003BD8 */
 s32 sceSysconBatteryNop(void)
 {
     SceSysconPacket packet;
@@ -2091,46 +2242,55 @@ s32 sceSysconBatteryNop(void)
     return pspMin(sceSysconCmdExec(&packet, 0), 0);
 }
 
+/* Subroutine sceSysconBatteryGetTemp - Address 0x00003C10 */
 s32 sceSysconBatteryGetTemp(s32 *temp)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_TEMP, temp);
 }
 
+/* Subroutine sceSysconBatteryGetVolt - Address 0x00003C30 */
 s32 sceSysconBatteryGetVolt(s32 *volt)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_VOLT, volt);
 }
 
+/* Subroutine sceSysconBatteryGetElec - Address 0x00003C50 */
 s32 sceSysconBatteryGetElec(s32 *elec)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_ELEC, elec);
 }
 
+/* Subroutine sceSysconBatteryGetRCap - Address 0x00003C70 */
 s32 sceSysconBatteryGetRCap(s32 *rcap)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_RCAP, rcap);
 }
 
+/* Subroutine sceSysconBatteryGetCap - Address 0x00003C90 */
 s32 sceSysconBatteryGetCap(s32 *cap)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_CAP, cap);
 }
 
+/* Subroutine sceSysconBatteryGetFullCap - Address 0x00003CB0 */
 s32 sceSysconBatteryGetFullCap(s32 *cap)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_FULL_CAP, cap);
 }
 
+/* Subroutine sceSysconBatteryGetIFC - Address 0x00003CD0 */
 s32 sceSysconBatteryGetIFC(s32 *ifc)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_IFC, ifc);
 }
 
+/* Subroutine sceSysconBatteryGetLimitTime - Address 0x00003CF0 */
 s32 sceSysconBatteryGetLimitTime(s32 *time)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_LIMIT_TIME, time);
 }
 
+/* Subroutine sceSysconBatteryGetStatus - Address 0x00003D10 */
 s32 sceSysconBatteryGetStatus(s32 *status)
 {
     s32 stat;
@@ -2138,45 +2298,53 @@ s32 sceSysconBatteryGetStatus(s32 *status)
     if (ret < 0)
         return ret;
     if (status != NULL)
-        *status = stat;
+        *status = (u8)stat;
     return 0;
 }
 
+/* Subroutine sceSysconBatteryGetCycle - Address 0x00003D58 */
 s32 sceSysconBatteryGetCycle(s32 *cycle)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_CYCLE, cycle);
 }
 
+/* Subroutine sceSysconBatteryGetSerial - Address 0x00003D78 */
 s32 sceSysconBatteryGetSerial(s32 *serial)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_SERIAL, serial);
 }
 
+/* Subroutine sceSysconBatteryGetTempAD - Address 0x00003D98 */
 s32 sceSysconBatteryGetTempAD(s32 *temp)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_TEMP_AD, temp);
 }
 
+/* Subroutine sceSysconBatteryGetVoltAD - Address 0x00003DB8 */
 s32 sceSysconBatteryGetVoltAD(s32 *volt)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_VOLT_AD, volt);
 }
 
+/* Subroutine sceSysconBatteryGetElecAD - Address 0x00003DD8 */
 s32 sceSysconBatteryGetElecAD(s32 *elec)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_ELEC_AD, elec);
 }
 
+/* Subroutine sceSysconBatteryGetTotalElec - Address 0x00003DF8 */
 s32 sceSysconBatteryGetTotalElec(s32 *elec)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_TOTAL_ELEC, elec);
 }
 
+/* Subroutine sceSysconBatteryGetChargeTime - Address 0x00003E18 */
 s32 sceSysconBatteryGetChargeTime(s32 *time)
 {
     return _sceSysconBatteryCommon(PSP_SYSCON_CMD_BATTERY_GET_CHARGE_TIME, time);
 }
 
+/* Subroutine _sceSysconBatteryCommon - Address 0x00003E38 */
 s32 _sceSysconBatteryCommon(u32 cmd, s32 *ptr)
 {
     u32 version = _sceSysconGetBaryonVersion() >> 16;
@@ -2195,7 +2363,7 @@ s32 _sceSysconBatteryCommon(u32 cmd, s32 *ptr)
     if (ret < 0)
         return ret;
     if (packet.rx[PSP_SYSCON_RX_LEN] == 4) {
-        val = packet.rx[PSP_SYSCON_RX_DATA(0)];
+        val = (s8)packet.rx[PSP_SYSCON_RX_DATA(0)];
     } else if (packet.rx[PSP_SYSCON_RX_LEN] == 5) {
         val = (s16)((packet.rx[PSP_SYSCON_RX_DATA(1)] << 8) | packet.rx[PSP_SYSCON_RX_DATA(0)]);
     } else if (packet.rx[PSP_SYSCON_RX_LEN] == 6) {
@@ -2208,6 +2376,7 @@ s32 _sceSysconBatteryCommon(u32 cmd, s32 *ptr)
     return 0;
 }
 
+/* Subroutine sceSysconCtrlTachyonVoltage - Address 0x00003F68 */
 s32 sceSysconCtrlTachyonVoltage(s32 voltage)
 {   
     s32 status;
@@ -2242,6 +2411,7 @@ s32 sceSysconCtrlTachyonVoltage(s32 voltage)
     return ret;
 }
 
+/* Subroutine sub_406C - Address 0x0000406C */
 s32 sub_406C(s32 arg0)
 {
     if (arg0 == 0) {
@@ -2270,6 +2440,7 @@ s32 sub_406C(s32 arg0)
     return ret;
 }
 
+/* Subroutine sub_4150 - Address 0x00004150 */
 s32 sub_4150(s32 arg0, s32 arg1, s32 arg2)
 {
     SceSysconPacket packet;
@@ -2288,6 +2459,7 @@ s32 sub_4150(s32 arg0, s32 arg1, s32 arg2)
     return 0;
 }
 
+/* Subroutine _sceSysconGetPommelType - Address 0x000041C4 */
 s32 _sceSysconGetPommelType(void)
 {
     u32 baryon = _sceSysconGetBaryonVersion();
@@ -2336,6 +2508,7 @@ s32 _sceSysconGetPommelType(void)
     return -1;
 }
 
+/* Subroutine sceSysconGetDigitalKey - Address 0x00004474 */
 s32 sceSysconGetDigitalKey(s8 *key)
 {
     SceSysconPacket packet;

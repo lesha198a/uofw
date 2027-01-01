@@ -1214,11 +1214,11 @@ s32 sceSysconWritePommelReg(u8 reg, s16 value);
  * Read a value from a pommel register.
  *
  * @param reg The register id to read the value from.
- * @param value Pointer to a s16 where the contents of the register will be stored.
+ * @param value Pointer to a s32 where the contents of the register will be stored.
  *
  * @return 0 on success.
  */
-s32 sceSysconReadPommelReg(u8 reg, s16 *value);
+s32 sceSysconReadPommelReg(u8 reg, s32 *value);
 
 /**
  * Get the power error (function seems disabled).
@@ -1355,11 +1355,11 @@ s32 sceSysconWritePolestarReg(u8 reg, s16 val);
  * Read a value from a polestar register.
  *
  * @param reg The register to read the value from.
- * @param val Pointer to a s16 where will be stored the read content of the register.
+ * @param val Pointer to a s32 where will be stored the read content of the register.
  *
  * @return 0 on sucess.
  */
-s32 sceSysconReadPolestarReg(u8 reg, s16 *val);
+s32 sceSysconReadPolestarReg(u8 reg, s32 *val);
 
 /**
  * Debugging function, disabled for production.

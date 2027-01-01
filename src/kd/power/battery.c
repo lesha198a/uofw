@@ -873,7 +873,7 @@ static s32 _scePowerBatteryThread(SceSize args, void* argp)
                  * 
                  */
                 // 0x00004A14
-                s16 polestarR2Val;
+                s32 polestarR2Val;
                 status = sceSysconReadPolestarReg(2, &polestarR2Val); // 0x00004A18
                 if (status < SCE_ERROR_OK) // 0x00004A20
                 {
@@ -903,7 +903,7 @@ static s32 _scePowerBatteryThread(SceSize args, void* argp)
                 /* Sets the USB status. This operation is only run if USB charging is enabled. */
 
                 s32 powerSupplyStatus; // $sp + 16
-                s16 polestarR2Val; // $sp + 20
+                s32 polestarR2Val; // $sp + 20
 
                 // 0x00004AA0 - 0x00004AD4
                 if (sceSysconGetPowerSupplyStatus(&powerSupplyStatus) >= SCE_ERROR_OK
