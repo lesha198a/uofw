@@ -12,7 +12,10 @@
 #include "libcUtils.h"
 
 #define IS_JUMP(op) (((op) & 0xFC000000) == 0x0C000000)
-#define JUMP(ref, addr) (((ref) & 0xF0000000) | (((addr) & 0x03FFFFFFF) << 2))
+/* The target of the jal instruction 'op' at the address 'ref'. */
+#define JUMP_TARGET(ref, op) (((ref) & 0xF0000000) | (((op) & 0x03FFFFFF) << 2))
+/* A jal instruction to 'addr'. */
+#define MAKE_JUMP(addr) (0x0C000000 | (((addr) & 0x0FFFFFFC) >> 2))
 
 #define MEDAL_OF_HONORS_HEROES_GAME_ID_US               "ULUS10141"
 #define MEDAL_OF_HONORS_HEROES_GAME_ID_UK               "ULAS42082"
@@ -64,6 +67,7 @@ SceJumpFixup jumpFixups[INIT_PATCH_GAMES_NUM] = {
     {MEDAL_OF_HONORS_HEROES_GAME_ID_JAP, g_2860, 1, g_2864, 1}
 };
 
+/* Subroutine patchGames - Address 0x00000080 */
 void patchGames(void)
 {   
     SceGameInfo *gameInfo;
@@ -83,15 +87,15 @@ void patchGames(void)
             for (i = 0; i < jumpFixups[j].numStrcpy256; i++) {
                 s32 *ptr = jumpFixups[j].strcpy256[i];
                 if (IS_JUMP(*ptr)) {
-                    lastStrcpyOp = JUMP((s32)ptr, *ptr);
-                    *ptr = JUMP(0, SCE_USERSPACE_ADDR_KU0);
+                    lastStrcpyOp = JUMP_TARGET((s32)ptr, *ptr);
+                    *ptr = MAKE_JUMP(SCE_USERSPACE_ADDR_KU0); // 0x0E200000
                 }
             }
             for (i = 0; i < jumpFixups[j].numWcscpy256; i++) {
                 s32 *ptr = jumpFixups[j].wcscpy256[i];
                 if (IS_JUMP(*ptr)) {
-                    lastWcscpyOp = JUMP((s32)ptr, *ptr);
-                    *ptr = JUMP(0, SCE_USERSPACE_ADDR_KU0 + (u32)wcscpy256 - (u32)strcpy256);
+                    lastWcscpyOp = JUMP_TARGET((s32)ptr, *ptr);
+                    *ptr = MAKE_JUMP(SCE_USERSPACE_ADDR_KU0 + (u32)wcscpy256 - (u32)strcpy256); // 0x0E20000B
                 }
             }
         }

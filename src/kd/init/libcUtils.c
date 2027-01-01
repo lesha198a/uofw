@@ -6,28 +6,30 @@
 
 #include "libcUtils.h"
 
+/* Subroutine strcpy256 - Address 0x00000028 */
 void strcpy256(char *dest, char *src)
 {
     s32 i;
-    for (i = 255; i >= 0; i--) {
-        char c = (i == 0) ? '\0' : *dest;
-        dest++;
-        *src = c;
+    for (i = 254; i >= 0; i--) {
+        char c = (i == 0) ? '\0' : *src;
+        src++;
+        *dest = c;
         if (c == '\0')
             break;
-        src++;
+        dest++;
     }
 }
 
+/* Subroutine wcscpy256 - Address 0x00000054 */
 void wcscpy256(short *dest, short *src) 
 {
     s32 i;
-    for (i = 255; i >= 0; i--) {
-        short c = (i == 0) ? '\0' : *dest;
-        dest++;
-        *src = c;
+    for (i = 254; i >= 0; i--) {
+        short c = (i == 0) ? '\0' : *src;
+        src++;
+        *dest = c;
         if (c == '\0')
             break;
-        src++;
+        dest++;
     }
 }

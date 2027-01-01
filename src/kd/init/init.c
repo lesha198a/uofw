@@ -60,6 +60,8 @@ SceInit *g_init;
 
 /* Pointer to a memory clear function executed in StopInit(). */
 void (*g_MemClearFunc)(void *, SceSize);
+/* Set once CleanupPhase1() was executed. */
+s32 g_isCleanupPhase1Done; // 0x000028A8
 /* The start address of the memory block to clear. */
 void *g_MemBase;
 /* The size of the particular memory block to clear. */
@@ -77,6 +79,7 @@ SceNpDrm g_npDrmData;
 SceLoadCoreBootModuleInfo g_mod;
 
 /* Initialize Init's control block. */
+/* Subroutine InitCBInit - Address 0x00000218 */
 static void InitCBInit(const SceLoadCoreBootInfo *bootInfo)
 {   
     if (bootInfo->configFile == NULL)
@@ -100,7 +103,7 @@ static void InitCBInit(const SceLoadCoreBootInfo *bootInfo)
     g_init->curBootCallback2 = NULL;
     
     g_npDrmData.size = sizeof(SceNpDrm);
-    g_npDrmData.fileOffset = SCE_KERNEL_VALUE_UNITIALIZED;
+    g_npDrmData.fileOffset = (u32)SCE_KERNEL_VALUE_UNITIALIZED; // the upper word is 0 (0x00000274)
     
     u32 i;
     for (i = 0; i < sizeof g_npDrmData.keyData; i++)
@@ -108,6 +111,7 @@ static void InitCBInit(const SceLoadCoreBootInfo *bootInfo)
 }
 
 /* Exit Init and restart the kernel. */
+/* Subroutine ExitInit - Address 0x000002E0 */
 static s32 ExitInit(s32 error)
 {
     void *blk;
@@ -147,6 +151,7 @@ static s32 ExitInit(s32 error)
 }
 
 /* Check if the kernel has to be re-started. */
+/* Subroutine ExitCheck - Address 0x000003F4 */
 static u32 ExitCheck(void)
 {
     SceUID blkId;
@@ -164,6 +169,7 @@ static u32 ExitCheck(void)
     return SCE_ERROR_OK;
 }
 
+/* Subroutine PowerUnlock - Address 0x00000438 */
 static void PowerUnlock(void)
 {
     sceKernelSetSystemStatus(0x20000);
@@ -172,10 +178,11 @@ static void PowerUnlock(void)
 }
 
 /* Call the registered boot callbacks of the loaded modules. */
-static void invoke_init_callback(s32 arg)
+/* Subroutine invoke_init_callback - Address 0x0000048C */
+static void invoke_init_callback(u32 arg)
 {
-    s32 i; 
-    s32 unk;
+    u32 i; 
+    u32 unk;
     SceBootCallback *bootCallBacks;
     SceKernelBootCallbackFunction bootCbFunc;
     
@@ -188,7 +195,7 @@ static void invoke_init_callback(s32 arg)
         i = 0;
         unk = 4;
     }
-    s32 starti = i;
+    u32 starti = i;
     
     for (; i <= arg; i++) {
         if ((arg == (unk - 1)) && (arg == i)) {
@@ -199,7 +206,7 @@ static void invoke_init_callback(s32 arg)
         }
         s32 j;
         for (j = 0; bootCallBacks[j].bootCBFunc != NULL; j++) { 
-            if ((starti + ((s32)bootCallBacks[j].bootCBFunc & 3)) == i) {
+            if ((starti + ((u32)bootCallBacks[j].bootCBFunc & 3)) == i) {
                 bootCbFunc = (SceKernelBootCallbackFunction)((s32)bootCallBacks[j].bootCBFunc & ~0x3);
                 if (i != (unk - 1))
                     bootCbFunc((void *)bootCallBacks, 1, NULL);
@@ -210,7 +217,7 @@ static void invoke_init_callback(s32 arg)
         if (i == (arg - 1)) {
             while (j > 0) {
                 j--; //0x00000590
-                if ((((s32)bootCallBacks[j].bootCBFunc & 3) + starti) >= arg)
+                if ((((u32)bootCallBacks[j].bootCBFunc & 3) + starti) >= arg)
                     break;
                 bootCallBacks[j].bootCBFunc = NULL;
             }
@@ -218,6 +225,7 @@ static void invoke_init_callback(s32 arg)
     }
 }
 
+/* Subroutine sub_05F0 - Address 0x000005F0 */
 static u32 sub_05F0(void)
 {   
     s32 pspModel;
@@ -253,16 +261,17 @@ static u32 sub_05F0(void)
  * Free memory used by protected modules and free the memory containing the 
  * information about the modules to boot on a kernel (re-)start.
  */
+/* Subroutine CleanupPhase1 - Address 0x000006A8 */
 static s32 CleanupPhase1(SceLoadCoreBootInfo *bootInfo)
 {
     SceUID partId;
     SceUID blkId;
     s32 status;
     
-    if ((u32)g_init->discModAddr > 0)
+    if (g_isCleanupPhase1Done > 0)
         return SCE_ERROR_OK;
     
-    g_init->discModAddr += 1;
+    g_isCleanupPhase1Done++;
     
     s32 i;
     for (i = 0; i < bootInfo->numProtects; i++) {
@@ -288,6 +297,7 @@ static s32 CleanupPhase1(SceLoadCoreBootInfo *bootInfo)
  * Free memory used by protected modules, free the memory containing protection
  * information and free the memory holding the kernel boot information.
  */
+/* Subroutine CleanupPhase2 - Address 0x00000790 */
 static s32 CleanupPhase2(SceLoadCoreBootInfo *bootInfo)
 {
     SceUID partId;
@@ -318,14 +328,15 @@ static s32 CleanupPhase2(SceLoadCoreBootInfo *bootInfo)
         if (status < SCE_ERROR_OK)
             return status;
         
-        sceKernelFreePartitionMemory(partId);
+        sceKernelFreePartitionMemory(blkId);
     }
     sceKernelQueryMemoryInfo((u32)bootInfo, &partId, &blkId);
-    sceKernelFreePartitionMemory(partId);
+    sceKernelFreePartitionMemory(blkId);
     return SCE_ERROR_OK;
 }
 
 /* Allocate memory for protected modules. */
+/* Subroutine ProtectHandling - Address 0x000008F8 */
 static void ProtectHandling(const SceLoadCoreBootInfo *bootInfo)
 {
     SceUID partId;
@@ -448,6 +459,7 @@ static void ProtectHandling(const SceLoadCoreBootInfo *bootInfo)
     }
 }
 
+/* Subroutine sub_0CFC - Address 0x00000CFC */
 static SceBool sub_0CFC(SceLoadCoreBootModuleInfo *mod)
 {
     SceSysmemPartitionInfo partInfo;
@@ -459,6 +471,7 @@ static SceBool sub_0CFC(SceLoadCoreBootModuleInfo *mod)
 }
 
 /* Clear memory blocks used by booted modules. */
+/* Subroutine ClearFreeBlock - Address 0x00000D4C */
 static s32 ClearFreeBlock(void)
 {
     s32 status;
@@ -481,6 +494,7 @@ static s32 ClearFreeBlock(void)
     return status;
 }
 
+/* Subroutine sub_0DD0 - Address 0x00000DD0 */
 static u32 sub_0DD0(SceLoadCoreBootInfo *bootInfo)
 {
     if (sceKernelIsDevelopmentToolMode() == SCE_FALSE || bootInfo->unk24 != 0)
@@ -489,6 +503,7 @@ static u32 sub_0DD0(SceLoadCoreBootInfo *bootInfo)
 }
 
 /* Load the modules listed in the PSP boot configuration file. */
+/* Subroutine LoadModuleAnchorInBtcnf - Address 0x00000E1C */
 static SceUID LoadModuleAnchorInBtcnf(char *file)
 {
     char *uFile = file;
@@ -571,6 +586,7 @@ static SceUID LoadModuleAnchorInBtcnf(char *file)
 }
 
 /* Load modules (via their buffers) listed in the PSP boot configuration file. */
+/* Subroutine LoadModuleBufferAnchorInBtcnf - Address 0x00001038 */
 static SceUID LoadModuleBufferAnchorInBtcnf(void *modBuf, s32 opt)
 {
     SceUID status;
@@ -608,15 +624,15 @@ static SceUID LoadModuleBufferAnchorInBtcnf(void *modBuf, s32 opt)
 }
 
 /* Stop the kernel initialization process. */
+/* Subroutine StopInit - Address 0x00001198 */
 static void StopInit(const char *str __attribute__((unused)), s32 line __attribute__((unused)))
 {
     s32 intrState = sceKernelCpuSuspendIntr();
     
-    HW(HW_RAM_SIZE) &= ~(RAM_TYPE_32_MB | RAM_TYPE_64_MB);
     if (g_MemSize > RAM_SIZE_32_MB)
-        HW(HW_RAM_SIZE) |= RAM_TYPE_64_MB;
+        HW(HW_RAM_SIZE) = (HW(HW_RAM_SIZE) & ~(RAM_TYPE_32_MB | RAM_TYPE_64_MB)) | RAM_TYPE_64_MB;
     else
-        HW(HW_RAM_SIZE) |= RAM_TYPE_32_MB;
+        HW(HW_RAM_SIZE) = (HW(HW_RAM_SIZE) & ~(RAM_TYPE_32_MB | RAM_TYPE_64_MB)) | RAM_TYPE_32_MB;
     
     sceKernelMemset32((void *)HWPTR(HW_RESET_VECTOR), 0, HW_RESET_VECTOR_SIZE);
     memcpy((void *)HWPTR(HW_RESET_VECTOR), initClearMem, INIT_CLEAR_MEM_SIZE);
@@ -633,6 +649,7 @@ static void StopInit(const char *str __attribute__((unused)), s32 line __attribu
  * Load all the modules listed in the PSP boot config file right below init. 
  * Also load game modules if the user restarts the kernel by executing a game.
  */
+/* Subroutine InitThreadEntry - Address 0x00001240 */
 static void InitThreadEntry(SceSize args, void *argp)
 {
     SceBool foundMod;
@@ -656,14 +673,12 @@ static void InitThreadEntry(SceSize args, void *argp)
     if (bootInfo->buildVersion != 0)
         printf("build version 0x%08x\n", bootInfo->buildVersion);
     
-    SceBootCallback bootCallbacks[bootInfo->numModules];
-    SceBootCallback *tmpBootCb = (SceBootCallback *)UPALIGN16((u32)bootCallbacks);
+    SceBootCallback *tmpBootCb = __builtin_alloca(bootInfo->numModules * sizeof(SceBootCallback));
     tmpBootCb->bootCBFunc = NULL;
     g_init->bootCallbacks1 = tmpBootCb;
     g_init->curBootCallback1 = tmpBootCb;
     
-    SceBootCallback bootCallbacks2[bootInfo->numModules];
-    tmpBootCb = (SceBootCallback *)UPALIGN16((u32)bootCallbacks2);
+    tmpBootCb = __builtin_alloca(bootInfo->numModules * sizeof(SceBootCallback));
     tmpBootCb->bootCBFunc = NULL;
     g_init->bootCallbacks2 = tmpBootCb;
     g_init->curBootCallback2 = tmpBootCb;
@@ -719,7 +734,7 @@ static void InitThreadEntry(SceSize args, void *argp)
     }
     switch (g_init->apiType) {
     case SCE_EXEC_FILE_APITYPE_EMU_EBOOT_EF: case SCE_EXEC_FILE_APITYPE_EMU_BOOT_EF: case SCE_EXEC_FILE_APITYPE_NPDRM_EF: 
-    case SCE_EXEC_FILE_APITYPE_DISC_EMU_EF1: 
+    case SCE_EXEC_FILE_APITYPE_DISC_EMU_EF1: case SCE_EXEC_FILE_APITYPE_DISC_EMU_EF2:
     case SCE_EXEC_FILE_APITYPE_UNK132: case SCE_EXEC_FILE_APITYPE_UNK133:
     case SCE_EXEC_FILE_APITYPE_EF2: case SCE_EXEC_FILE_APITYPE_EF3: case SCE_EXEC_FILE_APITYPE_EF4: 
     case SCE_EXEC_FILE_APITYPE_EF5: case SCE_EXEC_FILE_APITYPE_EF6: 
@@ -755,7 +770,7 @@ static void InitThreadEntry(SceSize args, void *argp)
             }
         }
         
-        for (i = bootInfo->numModules - 1; i >= 0; i--) {
+        for (i = bootInfo->numModules - 1; i >= curMod; i--) { // 0x00001638
             SceLoadCoreBootModuleInfo *mod = &bootInfo->modules[i];
             if (mod->attr & 2) {
                 foundMod = SCE_TRUE;
@@ -812,7 +827,8 @@ static void InitThreadEntry(SceSize args, void *argp)
                             sceKernelUnloadModule(modId);
                             sceIoRemove((char *)opnssmpFile);
                         }
-                    }
+                    } else
+                        sceIoRemove((char *)opnssmpFile); // 0x0000173C
                 }
             }
             SceLoadCoreBootModuleInfo *mod = &bootInfo->modules[i];
@@ -836,7 +852,11 @@ static void InitThreadEntry(SceSize args, void *argp)
                 } else
                     modId = sceKernelLoadModuleBootInitBtcnf((u32 *)mod->modBuf, 0, &options);
             } else {
+                s32 opt = (mod->attr >> 8) & 1;
+                
+                /* CleanupPhase1() frees the module list, only the copy can be used from here on. */
                 memmove(&g_mod, mod, sizeof(SceLoadCoreBootModuleInfo));
+                mod = &g_mod; // 0x000017A8
                 
                 CleanupPhase1(bootInfo);
                 ExitCheck();
@@ -845,7 +865,7 @@ static void InitThreadEntry(SceSize args, void *argp)
                     if (g_mod.attr & 4)
                         modId = LoadModuleAnchorInBtcnf((char *)g_mod.modBuf); //TODO: Shouldn't it be g_mod.modPath?
                     else {
-                        modId = LoadModuleBufferAnchorInBtcnf(g_mod.modBuf, (mod->attr >> 8) & 1);
+                        modId = LoadModuleBufferAnchorInBtcnf(g_mod.modBuf, opt);
                         if (modId > SCE_ERROR_OK)
                             sceKernelMemset32(g_mod.modBuf, 0, g_mod.modSize);
                     }
@@ -912,6 +932,7 @@ asm(".word init_patch\n");
 #endif
 
 /* Setup the boot process of the rest of the PSP kernel modules. */
+/* Subroutine InitInit - Address 0x00001A4C */
 s32 InitInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     SceUID threadId;
@@ -930,7 +951,7 @@ s32 InitInit(SceSize argSize __attribute__((unused)), const void *argBlock __att
     ProtectHandling(bootInfo);
     
     SceLoadCoreBootModuleInfo *modules = bootInfo->modules;
-    if (bootInfo->unk24 == 0 && (u32)modules->modBuf <= (SCE_USERSPACE_GAME_ADDR_K0 - 1)) {
+    if (bootInfo->unk24 == 0 && (u32)modules->modBuf < 0x89000000) {
         void *minStart = (void *)SCE_KERNEL_VALUE_UNITIALIZED;
         void *maxEnd = NULL;
         
