@@ -58,7 +58,7 @@ kd/np_inst                         5   11
 kd/modulemgr                      71  104
 kd/mpeg                          121  174
 kd/mpegbase                        5   18
-kd/openpsid                        7   28
+kd/openpsid                       28   30
 kd/power                          92  139
 kd/psheet                         15   30
 kd/pspnet                        162  204
