@@ -32,32 +32,44 @@ static inline s32 _checkCallConditionUser(void)
 
 static inline s32 _checkPathConditions(const char *path)
 {
-    if (path == NULL || !pspK1PtrOk(path))
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    s32 status;
 
-    /* Protection against formatted string attacks, path cannot contain a '%'. */
-    if (strchr(path, '%'))
-        return SCE_ERROR_KERNEL_UNKNOWN_MODULE_FILE;
+    if (path == NULL)
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    else if (!pspK1PtrOk(path))
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    else if (strchr(path, '%') != NULL) /* Protection against formatted string attacks, path cannot contain a '%'. */
+        status = SCE_ERROR_KERNEL_UNKNOWN_MODULE_FILE;
+    else
+        status = SCE_ERROR_OK;
 
-    return SCE_ERROR_OK;
+    return status;
 }
 
 // sub_00007620
 static inline s32 _checkLMOptionConditions(const SceKernelLMOption *pOption)
 {
-    u32 sdkVersion;
+    if (pOption != NULL) {
+        if (!pspK1StaBufOk(pOption, sizeof(SceKernelLMOption)))
+            return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
 
-    if (pOption == NULL)
-        return SCE_ERROR_OK;
-
-    if (!pspK1StaBufOk(pOption, sizeof(SceKernelLMOption)))
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
-
-    sdkVersion = sceKernelGetCompiledSdkVersion() & 0xFFFF0000;
-    if (sdkVersion >= 0x02080000 && pOption->size != sizeof(SceKernelLMOption))
-        return SCE_ERROR_KERNEL_ILLEGAL_SIZE;
+        if ((sceKernelGetCompiledSdkVersion() & 0xFFFF0000) >= 0x02080000
+                && pOption->size != sizeof(SceKernelLMOption))
+            return SCE_ERROR_KERNEL_ILLEGAL_SIZE;
+    }
 
     return SCE_ERROR_OK;
+}
+
+static inline s32 _checkPathLMOption(const char *path, const SceKernelLMOption *pOption)
+{
+    s32 status;
+
+    status = _checkPathConditions(path);
+    if (status < 0)
+        return status;
+
+    return _checkLMOptionConditions(pOption);
 }
 
 // sub_00007620
@@ -77,30 +89,6 @@ static inline s32 _checkSMOptionConditions(const SceKernelSMOption *pOption)
 
     if (pOption->attribute & ~THREAD_SM_LEGAL_ATTR)
         return SCE_ERROR_KERNEL_ERROR;
-
-    return SCE_ERROR_OK;
-}
-
-static inline s32 _checkMemoryBlockInfoConditions(const SceSysmemMemoryBlockInfo *pBlkInfo, SceOff offset)
-{
-    if (!pspK1DynBufOk((void *)pBlkInfo->addr, pBlkInfo->memSize)) // 0x00000D00
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
-
-    // UOFW: a negative offset is not refused here.
-    if (offset > (SceOff)pBlkInfo->memSize) //0x00000D10 & 0x00000D18 & 0x00000E08
-        return SCE_ERROR_KERNEL_INVALID_ARGUMENT;
-
-    /* Only allow offsets which are a multiple of 64. */
-    if (offset & 0x3F) // 0x00000D38
-        return SCE_ERROR_KERNEL_INVALID_ARGUMENT;
-
-    return SCE_ERROR_OK;
-}
-
-static inline s32 _checkSecureInstalledIdConditions(const char *secureInstallId)
-{
-    if (secureInstallId == NULL || !pspK1StaBufOk(secureInstallId, SCE_SECURE_INSTALL_ID_LEN))
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
 
     return SCE_ERROR_OK;
 }

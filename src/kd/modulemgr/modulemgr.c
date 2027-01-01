@@ -122,7 +122,7 @@ static s32 _EpilogueModule(SceModule *pMod)
     return status;
 }
 
-// 0x000000B0
+// Subroutine _UnloadModule - Address 0x000000B0
 /* 
  * Unload the specified module. Only modules which have not been started or
  * have been stopped can be unloaded successfully.
@@ -137,7 +137,7 @@ static s32 _UnloadModule(SceModule *pMod)
         return SCE_ERROR_KERNEL_MODULE_CANNOT_REMOVE;
 
     sceKernelMemset32((void *)pMod->textAddr, MAKE_BREAKCODE_INSTR(SCE_BREAKCODE_ONE), UPALIGN4(pMod->textSize)); // 0x00000110
-    sceKernelMemset((void *)(pMod->textAddr + pMod->textSize), 0xFF, pMod->dataSize + pMod->bssSize); //0x00000130
+    sceKernelMemset((void *)(pMod->textAddr + pMod->textSize), -1, pMod->dataSize + pMod->bssSize); //0x00000130
 
     sceKernelIcacheInvalidateAll(); //0x00000138
     sceKernelReleaseModule(pMod); //0x00000140
@@ -159,7 +159,7 @@ s32 __attribute__ ((noinline)) installerStartModule(SceModuleMgrParam *pModParam
 }
 #endif
 
-// 0x00000178
+// Subroutine exe_thread - Address 0x00000178
 /* 
  * Perform the {load, relocate, start, stop, unload} operations for a module. 
  */
@@ -321,19 +321,19 @@ static s32 exe_thread(SceSize args, void *argp)
     return SCE_ERROR_OK;
 }
 
-// 0x0000501C
+// Subroutine ModuleMgrRebootPhase - Address 0x0000501C
 s32 ModuleMgrRebootPhase(s32 arg0 __attribute__((unused)), void *arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)))
 {
     return SCE_ERROR_OK;
 }
 
-// 0x00005024
+// Subroutine ModuleMgrRebootBefore - Address 0x00005024
 s32 ModuleMgrRebootBefore(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)))
 {
     return sceKernelSuspendThread(g_ModuleManager.threadId); //0x00005034
 }
 
-// 0x00005048
+// Subroutine ModuleMgrInit - Address 0x00005048
 /*
  * Create the work objects (threads,...) for the module manager.
  */
@@ -346,10 +346,9 @@ s32 ModuleMgrInit(SceSize argSize __attribute__((unused)), const void *argBlock 
     g_ModuleManager.mutexId = sceKernelCreateMutex("SceKernelModmgr", SCE_KERNEL_MUTEX_ATTR_TH_FIFO, 0, NULL); // 0x0000509C
     g_ModuleManager.eventId = sceKernelCreateEventFlag("SceKernelModmgr", SCE_KERNEL_EW_AND, 0, NULL); // 0x000050B8
 
+    g_ModuleManager.unk20 = &g_ModuleManager.unk20; // 0x000050D8
     g_ModuleManager.userThreadId = SCE_KERNEL_VALUE_UNITIALIZED; // 0x000050DC
     g_ModuleManager.unk16 = SCE_KERNEL_VALUE_UNITIALIZED; // 0x000050D0
-
-    g_ModuleManager.unk20 = &g_ModuleManager.unk20; // 0x000050D8
     g_ModuleManager.unk24 = &g_ModuleManager.unk20; //0x000050F0
     g_ModuleManager.npDrmGetModuleKeyFunction = NULL; // 0x000050E0
     g_ModuleManager.pModule = NULL; // 0x000050D4
@@ -393,7 +392,9 @@ s32 sceKernelNpDrmGetModuleKey(SceUID fd, void *arg2, void *arg3)
 {
     s32 status;
 
-    if (arg2 == NULL || arg3 == NULL)
+    if (arg2 == NULL)
+        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    if (arg3 == NULL)
         return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
 
     if (g_ModuleManager.npDrmGetModuleKeyFunction == NULL)
@@ -1438,17 +1439,17 @@ s32 _start_exe_thread(SceModuleMgrParam *pModParams)
     status = sceKernelLockMutex(g_ModuleManager.mutexId, 1, NULL);
     if (status < SCE_ERROR_OK)
         return status;
-    
+
     status = sceKernelStartThread(g_ModuleManager.threadId, sizeof(SceModuleMgrParam), pModParams);
-    if (status < SCE_ERROR_OK) {
+    if (status >= SCE_ERROR_OK) {
+        /* Wait for the module {load, start, stop, unload}-operation to finish. */
+        sceKernelWaitEventFlag(g_ModuleManager.eventId, 1, SCE_KERNEL_EW_CLEAR_ALL | SCE_KERNEL_EW_OR, NULL, NULL);
+
         sceKernelUnlockMutex(g_ModuleManager.mutexId, 1);
-        /* UOFW: 'status' should be returned here to return the correct error code. 'result' might be undefined. */
         return result;
     }
-    /* Wait for the module {load, start, stop, unload}-operation to finish. */
-    sceKernelWaitEventFlag(g_ModuleManager.eventId, 1, SCE_KERNEL_EW_CLEAR_ALL | SCE_KERNEL_EW_OR, NULL, NULL);
-
     sceKernelUnlockMutex(g_ModuleManager.mutexId, 1);
+    /* UOFW: 'status' should be returned here to return the correct error code. 'result' might be undefined. */
     return result;
 }
 

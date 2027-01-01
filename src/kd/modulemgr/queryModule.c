@@ -29,13 +29,25 @@ s32 sceKernelGetModuleIdList(SceUID *pModIdList, SceSize size, u32 *pIdCount)
 
     oldK1 = pspShiftK1();
 
-    if (pModIdList == NULL || pIdCount == NULL || !pspK1DynBufOk(pModIdList, size) || !pspK1StaBufOk(pIdCount, sizeof *pIdCount)) { // 0x00004200, 0x00004220, 0x00004238, 0x00004244 
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    if (pModIdList == NULL) { // 0x00004200, 0x00004220, 0x00004238, 0x00004244
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
+    }
+    if (pIdCount == NULL) {
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
+    }
+    if (!pspK1DynBufOk(pModIdList, size)) {
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
+    }
+    if (!pspK1StaBufOk(pIdCount, sizeof *pIdCount)) {
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     status = sceKernelGetModuleIdListForKernel(pModIdList, size, pIdCount, pspK1IsUserMode());
-
+end:
     pspSetK1(oldK1);
     return status;
 }
@@ -214,13 +226,13 @@ SceUID sceKernelGetModuleIdByAddress(const void *addr)
     oldK1 = pspShiftK1();
 
     if (sceKernelIsIntrContext()) { // 0x000045B4
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        modId = SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        goto end;
     }
 
     if (!pspK1PtrOk(addr)) { // 0x000045D0
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        modId = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     intrState = sceKernelLoadCoreLock(); // 0x000045D8
@@ -232,7 +244,7 @@ SceUID sceKernelGetModuleIdByAddress(const void *addr)
         modId = pMod->modId;
 
     sceKernelLoadCoreUnlock(intrState); // 0x00004600
-
+end:
     pspSetK1(oldK1);
     return modId;
 }
@@ -257,22 +269,31 @@ s32 sceKernelGetModuleGPByAddress(const void *addr, u32 *pGP)
 
     oldK1 = pspShiftK1(); // 0x0000463C
 
-    if (!pspK1PtrOk(addr) || pGP == NULL || !pspK1PtrOk(pGP)) { // 0x00004660, 0x00004670, 0x0000467C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    if (!pspK1PtrOk(addr)) { // 0x00004660, 0x00004670, 0x0000467C
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
+    }
+    if (pGP == NULL) { // 0x00004660, 0x00004670, 0x0000467C
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
+    }
+    if (!pspK1PtrOk(pGP)) { // 0x00004660, 0x00004670, 0x0000467C
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     intrState = sceKernelLoadCoreLock(); // 0x00004684
 
     pMod = sceKernelFindModuleByAddress((u32)addr); // 0x00004698
-    if (pMod == NULL) // 0x000046A0
+    if (pMod == NULL) { // 0x000046A0
         status = SCE_ERROR_KERNEL_UNKNOWN_MODULE; // 0x0000469C
-    else {
+    } else {
         status = SCE_ERROR_OK; // 0x000046AC
         *pGP = pMod->gpValue; // 0x000046B0
     }
 
     sceKernelLoadCoreUnlock(intrState); // 0x000046B4
+end:
     pspSetK1(oldK1);
     return status;
 }

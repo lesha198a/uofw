@@ -27,31 +27,29 @@ s32 sceKernelStartModule(SceUID modId, SceSize args, const void *argp, s32 *pMod
     oldK1 = pspShiftK1();
 
     if (sceKernelIsIntrContext()) { //0x00003DA4
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        status = SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        goto end;
     }
 
     if (argp != NULL && !pspK1DynBufOk(argp, args)) { //0x00003DE4, 0x00003DFC
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     if (pModResult != NULL && !pspK1PtrOk(pModResult)) { //0x00003E18, 0x00003E10
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     status = _checkSMOptionConditions(pOption); //0x00003FB8 - 0x00003EAC
-    if (status < 0) {
-        pspSetK1(oldK1);
-        return status;
-    }
+    if (status < 0)
+        goto end;
 
-    pspClearMemory32(&modParams, sizeof modParams); //0x00003EBC
+    __builtin_memset(&modParams, 0, sizeof modParams); //0x00003EBC
 
     // 0x00003EC8
-    modParams.modeFinish = CMD_START_MODULE;
     modParams.modeStart = CMD_START_MODULE;
+    modParams.modeFinish = CMD_START_MODULE;
     modParams.modId = modId; // 0x00003ECC
     modParams.argSize = args;
     modParams.argp = (void *)argp;
@@ -70,7 +68,7 @@ s32 sceKernelStartModule(SceUID modId, SceSize args, const void *argp, s32 *pMod
     }
 
     status = _start_exe_thread(&modParams); //0x00003F04
-
+end:
     pspSetK1(oldK1);
     return status;
 }
@@ -88,44 +86,42 @@ s32 sceKernelStopModule(SceUID modId, SceSize args, const void *argp, s32 *pModR
     callerAddr = (void *)pspGetRa();
 
     if (sceKernelIsIntrContext()) { //0x00003F68
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        status = SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        goto end;
     }
 
     if (argp != NULL && !pspK1DynBufOk(argp, args)) { //0x00003F7C, 0x00003F94
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     if (pModResult != NULL && !pspK1StaBufOk(pModResult, sizeof *pModResult)) { //0x00003F9C, 0x00003FB0
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     status = _checkSMOptionConditions(pOption); //0x00003FB8 - 0x0000404C
-    if (status < 0) {
-        pspSetK1(oldK1);
-        return status;
-    }
+    if (status < 0)
+        goto end;
 
     // TODO: Why do we need to check if the module which calls this API is still loaded?
     pMod = sceKernelFindModuleByAddress((u32)callerAddr); //0x00004054
     if (pMod == NULL) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_MODULE_CANNOT_STOP;
+        status = SCE_ERROR_KERNEL_MODULE_CANNOT_STOP;
+        goto end;
     }
 
-    pspClearMemory32(&modParams, sizeof modParams); //0x00004078
+    __builtin_memset(&modParams, 0, sizeof modParams); //0x00004078
 
     modParams.pMod = sceKernelGetModuleFromUID(modId); //0x00004080
     if (modParams.pMod && modParams.pMod->attribute & SCE_MODULE_ATTR_CANT_STOP) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_MODULE_CANNOT_STOP;
+        status = SCE_ERROR_KERNEL_MODULE_CANNOT_STOP;
+        goto end;
     }
 
     // 0x000040A4
-    modParams.modeFinish = CMD_STOP_MODULE;
     modParams.modeStart = CMD_STOP_MODULE;
+    modParams.modeFinish = CMD_STOP_MODULE;
     modParams.modId = modId; // 0x000040AC
     modParams.callerModId = pMod->modId; // 0x000040BC
     modParams.argSize = args;
@@ -144,7 +140,7 @@ s32 sceKernelStopModule(SceUID modId, SceSize args, const void *argp, s32 *pModR
         modParams.threadAttr = SCE_KERNEL_TH_DEFAULT_ATTR;
     }
     status = _start_exe_thread(&modParams); //0x000040EC
-
+end:
     pspSetK1(oldK1);
     return status;
 }
@@ -160,25 +156,26 @@ s32 sceKernelSelfStopUnloadModule(s32 exitStatus, SceSize args, void *argp)
     callerAddr = (void *)pspGetRa();
 
     if (sceKernelIsIntrContext()) { //0x0000414C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        status = SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        goto end;
     }
 
     if (argp != NULL && !pspK1DynBufOk(argp, args)) { //0x00004158, 0x0000416C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
-    if (pspK1IsUserMode()) //0x00004174
+    if (pspK1IsUserMode()) { //0x00004174
         callerAddr = (void *)sceKernelGetSyscallRA();
+    }
 
     if (!pspK1PtrOk(callerAddr)) { //0x0000419C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     status = _SelfStopUnloadModule(exitStatus, callerAddr, args, argp, NULL, NULL); //0x000041A4
-
+end:
     pspSetK1(oldK1);
     return status;
 }
@@ -194,21 +191,21 @@ SceUID sceKernelUnloadModule(SceUID modId)
 
     // Cannot be called in an interruption
     if (sceKernelIsIntrContext()) { // 0x000059A8
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        status = SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        goto end;
     }
 
-    pspClearMemory32(&modParams, sizeof modParams); //0x000059C8
+    __builtin_memset(&modParams, 0, sizeof modParams); //0x000059C8
 
-    modParams.modeFinish = CMD_UNLOAD_MODULE; // 0x000059D8
     modParams.modeStart = CMD_UNLOAD_MODULE; // 0x000059DC
+    modParams.modeFinish = CMD_UNLOAD_MODULE; // 0x000059D8
     modParams.modId = modId; // 0x000059E0
     modParams.argSize = 0; // 0x000059E4
     modParams.argp = NULL; // 0x000059E8
     modParams.pStatus = NULL; // 0x000059F0
 
     status = _start_exe_thread(&modParams); // 0x000059EC
-
+end:
     pspSetK1(oldK1);
     return status;
 }
@@ -236,27 +233,32 @@ static s32 _SelfStopUnloadModule(s32 returnStatus, const void *codeAddr, SceSize
     s32 status2;
 
     pMod = sceKernelFindModuleByAddress((u32)codeAddr); // 0x000076FC
-    if (pMod == NULL || pMod->attribute & SCE_MODULE_ATTR_CANT_STOP) // 0x0000770C & 0x00007720
+    if (pMod == NULL) { // 0x0000770C & 0x00007720
         return SCE_ERROR_KERNEL_MODULE_CANNOT_STOP;
+    }
+    if (pMod->attribute & SCE_MODULE_ATTR_CANT_STOP) { // 0x0000770C & 0x00007720
+        return SCE_ERROR_KERNEL_MODULE_CANNOT_STOP;
+    }
 
-    pspClearMemory32(&modParams, sizeof modParams); // 0x00007734
+    __builtin_memset(&modParams, 0, sizeof modParams); // 0x00007734
 
     modParams.modeStart = CMD_STOP_MODULE; // 0x00007744
     modParams.modeFinish = CMD_UNLOAD_MODULE; // 0x00007748
     modParams.argp = argp; // 0x00007750
     modParams.modId = pMod->modId; // 0x00007754
-    modParams.argSize = args; // 0x0000775C
     modParams.callerModId = pMod->modId; // 0x00007764
+    modParams.argSize = args; // 0x0000775C
 
-    if (pStatus == NULL) // 0x00007760
+    if (pStatus == NULL) { // 0x00007760
         modParams.pStatus = &status2; // 0x000077EC
-    else
+    } else {
         modParams.pStatus = pStatus; // 0x00007768
+    }
 
     if (pOption == NULL) { // 0x0000776C
+        modParams.threadPriority = SCE_KERNEL_INVALID_PRIORITY;
         modParams.threadMpIdStack = SCE_KERNEL_UNKNOWN_PARTITION;
         modParams.stackSize = 0;
-        modParams.threadPriority = SCE_KERNEL_INVALID_PRIORITY;
         modParams.threadAttr = SCE_KERNEL_TH_DEFAULT_ATTR;
     } else {
         modParams.threadMpIdStack = pOption->mpIdStack; // 0x00007784
@@ -285,36 +287,35 @@ static s32 _StopUnloadSelfModuleWithStatus(s32 returnStatus, void *addr, SceSize
 
     // Cannot be called from interrupt
     if (sceKernelIsIntrContext()) { // 0x0000783C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        status = SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        goto end;
     }
 
     if (argp != NULL && !pspK1DynBufOk(argp, args)) { // 0x0000785C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     if (pStatus != NULL && !pspK1StaBufOk(pStatus, sizeof *pStatus)) { // 0x00007878
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     status = _checkSMOptionConditions(pOption); // 0x000078E4 - 0x000078F8
-    if (status < 0) {
-        pspSetK1(oldK1);
-        return status;
+    if (status < 0)
+        goto end;
+
+    if (pspK1IsUserMode()) { // 0x0000791C
+        addr = (void *)sceKernelGetSyscallRA(); // 0x00007958
     }
 
-    if (pspK1IsUserMode()) // 0x0000791C
-        addr = (void *)sceKernelGetSyscallRA(); // 0x00007958
-
     if (!pspK1PtrOk(addr)) { // 0x0000792C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        status = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     status = _SelfStopUnloadModule(returnStatus, addr, args, argp, pStatus, pOption); // 0x00007948
-
+end:
     pspSetK1(oldK1);
     return status;
 }
