@@ -180,16 +180,16 @@ SceUID sceKernelGetModuleId(void)
     callerAddr = (void *)pspGetRa();
 
     if (sceKernelIsIntrContext()) { //0x0000450C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        modId = SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
+        goto end;
     }
 
     if (pspK1IsUserMode()) //0x00004520
         callerAddr = (void *)sceKernelGetSyscallRA();
 
     if (!pspK1PtrOk(callerAddr)) { //0x0000452C
-        pspSetK1(oldK1);
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        modId = SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+        goto end;
     }
 
     intrState = sceKernelLoadCoreLock();
@@ -201,6 +201,7 @@ SceUID sceKernelGetModuleId(void)
         modId = pMod->modId;
 
     sceKernelLoadCoreUnlock(intrState); //0x0000455C
+end:
     pspSetK1(oldK1);
     return modId;
 }
@@ -302,6 +303,7 @@ end:
 SceUID sceKernelSearchModuleByName(const char *name)
 {
     s32 oldK1;
+    SceUID modId;
     SceModule *pMod;
 
     oldK1 = pspShiftK1();
@@ -312,9 +314,10 @@ SceUID sceKernelSearchModuleByName(const char *name)
     }
 
     pMod = sceKernelFindModuleByName(name); // 0x00005AA8
+    modId = (pMod != NULL) ? pMod->modId : (SceUID)SCE_ERROR_KERNEL_UNKNOWN_MODULE;
 
     pspSetK1(oldK1);
-    return (pMod != NULL) ? pMod->modId : (SceUID)SCE_ERROR_KERNEL_UNKNOWN_MODULE;
+    return modId;
 }
 
 // Subroutine ModuleMgrForKernel_12F99392 - Address 0x00005AE0

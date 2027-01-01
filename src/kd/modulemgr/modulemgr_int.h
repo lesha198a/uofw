@@ -13,8 +13,8 @@
                                  | SCE_KERNEL_TH_USE_VFPU | SCE_KERNEL_TH_NEVERUSE_FPU)
 
 typedef struct {
-    u8 modeStart; //0 The Operation to start on, Use one of the ModuleMgrExeModes modes
-    u8 modeFinish; //1 The Operation to finish on, Use one of the ModuleMgrExeModes modes
+    s8 modeStart; //0 The Operation to start on, Use one of the ModuleMgrExeModes modes
+    s8 modeFinish; //1 The Operation to finish on, Use one of the ModuleMgrExeModes modes
     // SceSysMemBlockType position
     u8 position; //2
     u8 access; //3

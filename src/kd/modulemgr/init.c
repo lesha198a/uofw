@@ -31,8 +31,8 @@ SceInit g_init; //0x000099A0
 
 u32 sceKernelBootFrom(void)
 {
-    switch (g_init.apiType) {
-    case SCE_EXEC_FILE_APITYPE_GAME_EBOOT: //0x00004D20
+    switch ((u32)g_init.apiType) {
+    case SCE_EXEC_FILE_APITYPE_GAME_EBOOT:
     case SCE_EXEC_FILE_APITYPE_GAME_BOOT:
     case SCE_EXEC_FILE_APITYPE_EMU_EBOOT_MS:
     case SCE_EXEC_FILE_APITYPE_EMU_BOOT_MS:
@@ -49,60 +49,60 @@ u32 sceKernelBootFrom(void)
     case SCE_EXEC_FILE_APITYPE_DISC_EMU_MS2:
     case SCE_EXEC_FILE_APITYPE_DISC_EMU_EF1:
     case SCE_EXEC_FILE_APITYPE_DISC_EMU_EF2:
-    case SCE_EXEC_FILE_APITYPE_UNK160: //0x00004DD4
+    case SCE_EXEC_FILE_APITYPE_UNK160:
     case SCE_EXEC_FILE_APITYPE_UNK161:
-    case SCE_EXEC_FILE_APITYPE_MLNAPP_MS: //0x00004DC8
+    case SCE_EXEC_FILE_APITYPE_MLNAPP_MS:
     case SCE_EXEC_FILE_APITYPE_MLNAPP_EF:
-        return SCE_INIT_BOOT_DISC; //0x00004D20 | 0x00004D38
-        
+        return SCE_INIT_BOOT_DISC;
     case SCE_EXEC_FILE_APITYPE_USBWLAN:
     case SCE_EXEC_FILE_APITYPE_USBWLAN_DEBUG:
     case SCE_EXEC_FILE_APITYPE_UNK132:
     case SCE_EXEC_FILE_APITYPE_UNK133:
-        return SCE_INIT_BOOT_USBWLAN; //0x00004CFC
-        
+        return SCE_INIT_BOOT_USBWLAN;
     case SCE_EXEC_FILE_APITYPE_MS1:
     case SCE_EXEC_FILE_APITYPE_MS2:
     case SCE_EXEC_FILE_APITYPE_MS3:
-    case SCE_EXEC_FILE_APITYPE_MS5:
-    case SCE_EXEC_FILE_APITYPE_MS6:
-        return SCE_INIT_BOOT_MS; //0x00004CE8 | 0x00004D50
-        
+        return SCE_INIT_BOOT_MS;
     case SCE_EXEC_FILE_APITYPE_MS4:
         if (strncmp(sceKernelInitFileName(), "flash3:", sizeof("flash3:") - 1) == 0) // 0x00004D58 & 0x00004D6C & 0x00004D7C
             return SCE_INIT_BOOT_FLASH3;
         return SCE_INIT_BOOT_MS;
-        
+    case SCE_EXEC_FILE_APITYPE_MS5:
+    case SCE_EXEC_FILE_APITYPE_MS6:
+        return SCE_INIT_BOOT_MS;
     case SCE_EXEC_FILE_APITYPE_EF1:
     case SCE_EXEC_FILE_APITYPE_EF2:
     case SCE_EXEC_FILE_APITYPE_EF3:
+        return SCE_INIT_BOOT_EF;
     case SCE_EXEC_FILE_APITYPE_EF4:
+        return SCE_INIT_BOOT_EF;
     case SCE_EXEC_FILE_APITYPE_EF5:
     case SCE_EXEC_FILE_APITYPE_EF6:
-        return SCE_INIT_BOOT_EF; //0x00004D98
-        
+        return SCE_INIT_BOOT_EF;
+    /* One value far above the others is needed to get the original compare tree instead of a jump table. */
+    case SCE_EXEC_FILE_APITYPE_KERNEL_REBOOT:
     default:
-        return SCE_INIT_BOOT_FLASH;  
+        return SCE_INIT_BOOT_FLASH;
     }
 }
 
 //Subroutine InitForKernel_9D33A110 - Address 0x00004DDC
 u32 InitForKernel_9D33A110(void)
 {
-    switch (g_init.apiType) {
+    switch ((u32)g_init.apiType) {
     case SCE_EXEC_FILE_APITYPE_GAME_EBOOT:
-    case SCE_EXEC_FILE_APITYPE_GAME_BOOT:  
+    case SCE_EXEC_FILE_APITYPE_GAME_BOOT:
     case SCE_EXEC_FILE_APITYPE_DISC:
     case SCE_EXEC_FILE_APITYPE_DISC_UPDATER:
     case SCE_EXEC_FILE_APITYPE_DISC_DEBUG: //0x00004E70
         return SCE_INIT_BOOT_DISC; //0x00004E2C
-        
+
     case SCE_EXEC_FILE_APITYPE_USBWLAN: //0x00004E9C
     case SCE_EXEC_FILE_APITYPE_USBWLAN_DEBUG:
     case SCE_EXEC_FILE_APITYPE_UNK132:
     case SCE_EXEC_FILE_APITYPE_UNK133:
         return SCE_INIT_BOOT_USBWLAN;
-        
+
     case SCE_EXEC_FILE_APITYPE_EMU_EBOOT_MS:
     case SCE_EXEC_FILE_APITYPE_EMU_BOOT_MS:
     case SCE_EXEC_FILE_APITYPE_NPDRM_MS: //0x00004E64
@@ -116,12 +116,12 @@ u32 InitForKernel_9D33A110(void)
     case SCE_EXEC_FILE_APITYPE_MS6:
     case SCE_EXEC_FILE_APITYPE_MLNAPP_MS: //0x00004F10
         return SCE_INIT_BOOT_MS; //0x00004E30
-        
-    case SCE_EXEC_FILE_APITYPE_MS4: 
+
+    case SCE_EXEC_FILE_APITYPE_MS4:
         if (strncmp(sceKernelInitFileName(), "flash3:", sizeof("flash3:") - 1) == 0) // 0x00004F14 & 0x00004F28 & 0x00004F38
             return SCE_INIT_BOOT_FLASH3;
         return SCE_INIT_BOOT_MS;
-        
+
     case SCE_EXEC_FILE_APITYPE_EMU_EBOOT_EF:
     case SCE_EXEC_FILE_APITYPE_EMU_BOOT_EF:
     case SCE_EXEC_FILE_APITYPE_NPDRM_EF:
@@ -136,7 +136,8 @@ u32 InitForKernel_9D33A110(void)
     case SCE_EXEC_FILE_APITYPE_EF6:
     case SCE_EXEC_FILE_APITYPE_MLNAPP_EF: //0x00004EF0
         return SCE_INIT_BOOT_EF; //0x00004E10
-        
+
+    case SCE_EXEC_FILE_APITYPE_KERNEL_REBOOT: /* see sceKernelBootFrom() */
     default:
         return SCE_INIT_BOOT_FLASH;
     }

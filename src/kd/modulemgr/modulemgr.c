@@ -94,23 +94,23 @@ static s32 _EpilogueModule(SceModule *pMod)
     void *pLastEntry;
     s32 status;
 
-    pCurEntry = pMod->entTop;
-    pLastEntry = pMod->entTop + pMod->entSize;
     status = SCE_ERROR_OK;
 
     /* Check if the resident libraries of the module can be released. */
-    while (pCurEntry < pLastEntry) {
-        SceResidentLibraryEntryTable *pCurTable = (SceResidentLibraryEntryTable *)pCurEntry;
-        if (pCurTable->attribute & SCE_LIB_IS_SYSLIB) {
+    if (pMod->entSize != 0) {
+        pCurEntry = pMod->entTop;
+        pLastEntry = pMod->entTop + pMod->entSize;
+
+        while (pCurEntry < pLastEntry) {
+            SceResidentLibraryEntryTable *pCurTable = (SceResidentLibraryEntryTable *)pCurEntry;
+            if (!(pCurTable->attribute & SCE_LIB_IS_SYSLIB)) {
+                status = sceKernelCanReleaseLibrary(pCurTable); //0x00000048
+                if (status != SCE_ERROR_OK)
+                    return status;
+            }
+
             pCurEntry += pCurTable->len * sizeof(void *);
-            continue;
         }
-
-        status = sceKernelCanReleaseLibrary(pCurTable); //0x00000048
-        if (status != SCE_ERROR_OK)
-            return status;
-
-        pCurEntry += pCurTable->len * sizeof(void *);
     }
 
     /* Unlink the stub libraries of the module. */
@@ -132,9 +132,14 @@ static s32 _UnloadModule(SceModule *pMod)
     u32 modStatus;
 
     modStatus = GET_MCB_STATUS(pMod->status);
-    if (modStatus != MCB_STATUS_LOADED && modStatus != MCB_STATUS_RELOCATED 
-            && modStatus != MCB_STATUS_STOPPED)
+    switch (modStatus) {
+    case MCB_STATUS_LOADED:
+    case MCB_STATUS_RELOCATED:
+    case MCB_STATUS_STOPPED:
+        break;
+    default:
         return SCE_ERROR_KERNEL_MODULE_CANNOT_REMOVE;
+    }
 
     sceKernelMemset32((void *)pMod->textAddr, MAKE_BREAKCODE_INSTR(SCE_BREAKCODE_ONE), UPALIGN4(pMod->textSize)); // 0x00000110
     sceKernelMemset((void *)(pMod->textAddr + pMod->textSize), -1, pMod->dataSize + pMod->bssSize); //0x00000130
@@ -166,6 +171,7 @@ s32 __attribute__ ((noinline)) installerStartModule(SceModuleMgrParam *pModParam
 static s32 exe_thread(SceSize args, void *argp)
 {
     SceModuleMgrParam *pModParams;
+    SceModule *pMod;
     SceLoadCoreExecFileInfo execInfo;
     s32 status;
 
@@ -173,9 +179,9 @@ static s32 exe_thread(SceSize args, void *argp)
 
     status = SCE_ERROR_OK;
     pModParams = (SceModuleMgrParam *)argp;
-    pspClearMemory32(&execInfo, sizeof execInfo); // 0x000001A8
+    pMod = pModParams->pMod;
+    __builtin_memset(&execInfo, 0, sizeof execInfo); // 0x000001A8
 
-    SceModule *pMod = pModParams->pMod;
     switch (pModParams->modeStart) { // 0x000001D0
     case CMD_LOAD_MODULE:
         if (pMod == NULL) {
@@ -195,14 +201,14 @@ static s32 exe_thread(SceSize args, void *argp)
         if (status < SCE_ERROR_OK) { //0x000001FC
             *(pModParams->pResult) = status; //0x00000480
 
-            if (pModParams->pMod != NULL) //0x47C
-                sceKernelDeleteModule(pModParams->pMod);
+            if (pMod != NULL) //0x47C
+                sceKernelDeleteModule(pMod);
 
             break;
         }
 
         /* Return the ID of the successfully loaded module. */
-        *(pModParams->pResult) = pModParams->pMod->modId; //0x0000020C
+        *(pModParams->pResult) = pMod->modId; //0x0000020C
 
         if (pModParams->modeFinish == CMD_LOAD_MODULE) //0x00000214
             break;
@@ -220,7 +226,7 @@ static s32 exe_thread(SceSize args, void *argp)
             sceKernelRegisterModule(pMod); //0x0000046C
         }
         if (pModParams->pExecInfo == NULL) {
-            pspClearMemory32(&execInfo, sizeof execInfo); // 0x00000238
+            __builtin_memset(&execInfo, 0, sizeof execInfo); // 0x00000238
             pModParams->pExecInfo = &execInfo;
         }
 
@@ -239,7 +245,7 @@ static s32 exe_thread(SceSize args, void *argp)
             break;
         }
 
-        *(pModParams->pResult) = pModParams->pMod->modId; //0x00000260        
+        *(pModParams->pResult) = pMod->modId; //0x00000260        
         if (pModParams->modeFinish == CMD_RELOCATE_MODULE) //0x00000268
             break;
         /* FALLTHRU */
@@ -255,14 +261,19 @@ static s32 exe_thread(SceSize args, void *argp)
             status = installerStartModule(pModParams, pMod, pModParams->argSize, pModParams->argp, pModParams->pStatus); //0x00000290
 #endif
 
-            if (status == SCE_KERNEL_RESIDENT)
+            switch (status) {
+            case SCE_KERNEL_RESIDENT:
                 /* Return the module ID if it is a resident one. */
                 *(pModParams->pResult) = pMod->modId; //0x000003FC
-            else if (status == SCE_KERNEL_NO_RESIDENT)
+                break;
+            case SCE_KERNEL_NO_RESIDENT:
                 *(pModParams->pResult) = SCE_ERROR_OK; //0x000002A4
-            else
+                break;
+            default:
                 /* Error: module could not be started successfully. */
-                *(pModParams->pResult) = status; //0x000002B0   
+                *(pModParams->pResult) = status; //0x000002B0
+                break;
+            }
         }
 
         if (status < SCE_ERROR_OK || pModParams->modeFinish == CMD_START_MODULE) //0x000002B4 & 0x000002C0
@@ -272,8 +283,8 @@ static s32 exe_thread(SceSize args, void *argp)
         if (pMod == NULL) { //0x000002C8
             pMod = sceKernelGetModuleFromUID(pModParams->modId);
             if (pMod == NULL) { //0x000003D0
-                *(pModParams->pResult) = SCE_ERROR_KERNEL_UNKNOWN_MODULE; //0x000003AC
-
+                status = SCE_ERROR_KERNEL_UNKNOWN_MODULE;
+                *(pModParams->pResult) = status; //0x00000394
                 break;
             }
         }
@@ -281,14 +292,19 @@ static s32 exe_thread(SceSize args, void *argp)
         status = _StopModule(pModParams, pMod, pModParams->modeStart, pModParams->callerModId, pModParams->argSize,
             pModParams->argp, pModParams->pStatus); //0x000002E8
 
-        if (status == SCE_KERNEL_STOP_SUCCESS) //0x000002F0
+        switch (status) { //0x000002F0
+        case SCE_KERNEL_STOP_SUCCESS:
             *(pModParams->pResult) = SCE_ERROR_OK;
-        else if (status == SCE_KERNEL_STOP_FAIL)
+            break;
+        case SCE_KERNEL_STOP_FAIL:
             /* Error: Return the module ID if the module could not be stopped successfully. */
             *(pModParams->pResult) = pMod->modId; //0x000002FC
-        else
+            break;
+        default:
             /* Error: an undefined status was returned. */
             *(pModParams->pResult) = status; //0x00000308
+            break;
+        }
 
         if (status < SCE_ERROR_OK || pModParams->modeFinish == CMD_STOP_MODULE) //0x0000030C & 0x00000318
             break;
@@ -364,17 +380,16 @@ SceBool sceKernelCheckTextSegment(void)
 
     oldK1 = pspShiftK1();
 
-    if (g_ModuleManager.pModule == NULL)
+    pMod = g_ModuleManager.pModule;
+    if (pMod == NULL)
         //uOFW: pspSetK1(oldK1) forgotten by Sony
         return SCE_TRUE;
-
-    pMod = g_ModuleManager.pModule;
 
     // 0x00005B2C - 0x00005B50
     u32 i, sum = 0;
     u32 *pTextSeg = (u32 *)pMod->segmentAddr[0];
     for (i = 0; i < pMod->textSize; i += 4)
-        sum += pTextSeg[i >> 2];
+        sum += *pTextSeg++;
 
     pspSetK1(oldK1);
     return (pMod->textSegmentChecksum == sum); // 0x00005B60
@@ -1173,12 +1188,8 @@ static s32 _ModuleReleaseLibraries(SceModule *pMod)
 
     while (pCurEntry < pLastEntry) {
         SceResidentLibraryEntryTable *pCurTable = (SceResidentLibraryEntryTable *)pCurEntry;
-        if (pCurTable->attribute & SCE_LIB_IS_SYSLIB) { //0x00006FB4
-            pCurEntry += pCurTable->len * sizeof(void *);
-            continue;
-        }
-
-        sceKernelReleaseLibrary(pCurTable); //0x00006FBC
+        if (!(pCurTable->attribute & SCE_LIB_IS_SYSLIB)) //0x00006FB4
+            sceKernelReleaseLibrary(pCurTable); //0x00006FBC
 
         pCurEntry += pCurTable->len * sizeof(void *);
     }
@@ -1420,8 +1431,10 @@ s32 _start_exe_thread(SceModuleMgrParam *pModParams)
     s32 status;
 
     threadId = sceKernelGetThreadId();
-    if (threadId < 0)
-        return threadId;
+    if (threadId < 0) {
+        status = threadId;
+        goto end;
+    }
 
     /* 
      * Prevent deadlock situation. A deadlock would occur when the module_start-thread 
@@ -1429,7 +1442,8 @@ s32 _start_exe_thread(SceModuleMgrParam *pModParams)
      */
     if (threadId == g_ModuleManager.userThreadId) {
         Kprintf("module manager busy.\n");
-        return SCE_ERROR_KERNEL_MODULE_MANAGER_BUSY;
+        status = SCE_ERROR_KERNEL_MODULE_MANAGER_BUSY;
+        goto end;
     }
 
     pModParams->pResult = &result;
@@ -1438,19 +1452,18 @@ s32 _start_exe_thread(SceModuleMgrParam *pModParams)
     /* Ensure that only ONE module is loaded/started/stopped/unloaded at any given time. */
     status = sceKernelLockMutex(g_ModuleManager.mutexId, 1, NULL);
     if (status < SCE_ERROR_OK)
-        return status;
+        goto end;
 
-    status = sceKernelStartThread(g_ModuleManager.threadId, sizeof(SceModuleMgrParam), pModParams);
-    if (status >= SCE_ERROR_OK) {
+    if (sceKernelStartThread(g_ModuleManager.threadId, sizeof(SceModuleMgrParam), pModParams) >= SCE_ERROR_OK) {
         /* Wait for the module {load, start, stop, unload}-operation to finish. */
         sceKernelWaitEventFlag(g_ModuleManager.eventId, 1, SCE_KERNEL_EW_CLEAR_ALL | SCE_KERNEL_EW_OR, NULL, NULL);
-
-        sceKernelUnlockMutex(g_ModuleManager.mutexId, 1);
-        return result;
     }
     sceKernelUnlockMutex(g_ModuleManager.mutexId, 1);
-    /* UOFW: 'status' should be returned here to return the correct error code. 'result' might be undefined. */
-    return result;
+    /* UOFW: the error of sceKernelStartThread() is lost here, 'result' might be undefined. */
+    status = result;
+
+end:
+    return status;
 }
 
 // sub_00007968
