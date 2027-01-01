@@ -4,8 +4,8 @@
 syscon                           121  171
 kd/amctrl                          7   21
 kd/audio                          14   42
-kd/audiocodec                      0   11
-kd/avcodec                        23   70
+kd/audiocodec                     10   11
+kd/avcodec                        32   70
 kd/cert_loader                     3    6
 kd/chkreg                         10   11
 kd/chnnlsv                        13   18
@@ -27,7 +27,7 @@ kd/iofilemgr                      80  141
 kd/iofilemgr_dnas                 11   22
 kd/irda                           23   37
 kd/isofs                          43   99
-kd/led                             2    8
+kd/led                             9   10
 kd/lflash_fatfmt                   7    9
 kd/libaac                          1   21
 kd/libatrac3plus                  27   82
@@ -36,7 +36,7 @@ kd/libdnas_core                   22   28
 kd/libgameupdate                  15   28
 kd/libmp3                         24   45
 kd/libmp4                        102  168
-kd/libparse_http                   2    8
+kd/libparse_http                   7    8
 kd/libparse_uri                   11   32
 kd/libupdown                      35   53
 kd/loadcore                       33   87
@@ -76,7 +76,7 @@ kd/sysmem                        203  377
 kd/systimer                        7   13
 kd/threadman                     304  333
 kd/umdcache                       33   55
-kd/usbacc                          0    8
+kd/usbacc                         14   14
 kd/usbcam                         32  103
 kd/usbmic                         10   21
 kd/usbstor                        14   29

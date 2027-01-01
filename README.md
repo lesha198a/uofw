@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching ████████████████████████░░░░░░░░░░░░░░░░  62.4%  3468 / 5560 functions of the measured modules
+Matching █████████████████████████░░░░░░░░░░░░░░░  63.1%  3513 / 5568 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -20,8 +20,8 @@ Matching: functions whose code is byte-identical to the original when built with
 | amctrl | [`src/kd/amctrl`](src/kd/amctrl) | 8270 | ✅ builds | 7 / 21 |
 | ata |  | 18598 | ⬜ to do | - |
 | audio | [`src/kd/audio`](src/kd/audio) | 15096 | ✅ builds | 14 / 42 |
-| audiocodec | [`src/kd/audiocodec`](src/kd/audiocodec) | 3844 | ✅ builds | 0 / 11 |
-| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 23 / 70 |
+| audiocodec | [`src/kd/audiocodec`](src/kd/audiocodec) | 3844 | ✅ builds | 10 / 11 |
+| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 32 / 70 |
 | cert_loader | [`src/kd/cert_loader`](src/kd/cert_loader) | 4636 | ✅ builds | 3 / 6 |
 | chkreg | [`src/kd/chkreg`](src/kd/chkreg) | 3178 | ✅ builds | 10 / 11 |
 | chnnlsv | [`src/kd/chnnlsv`](src/kd/chnnlsv) | 7484 | ✅ builds | 13 / 18 |
@@ -46,7 +46,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | iofilemgr_dnas | [`src/kd/iofilemgr_dnas`](src/kd/iofilemgr_dnas) | 8172 | ✅ builds | 11 / 22 |
 | irda | [`src/kd/irda`](src/kd/irda) | 6864 | ✅ builds | 23 / 37 |
 | isofs | [`src/kd/isofs`](src/kd/isofs) | 30232 | ✅ builds | 43 / 99 |
-| led | [`src/kd/led`](src/kd/led) | 4312 | ✅ builds | 2 / 8 |
+| led | [`src/kd/led`](src/kd/led) | 4312 | ✅ builds | 9 / 10 |
 | lfatfs | [`src/kd/lfatfs`](src/kd/lfatfs) | 51474 | 🚧 incomplete | - |
 | lflash_fatfmt | [`src/kd/lflash_fatfmt`](src/kd/lflash_fatfmt) | 6588 | ✅ builds | 7 / 9 |
 | libaac | [`src/kd/libaac`](src/kd/libaac) | 6686 | ✅ builds | 1 / 21 |
@@ -59,7 +59,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | libhttp |  | 110470 | ⬜ to do | - |
 | libmp3 | [`src/kd/libmp3`](src/kd/libmp3) | 12748 | ✅ builds | 24 / 45 |
 | libmp4 | [`src/kd/libmp4`](src/kd/libmp4) | 33792 | ✅ builds | 102 / 168 |
-| libparse_http | [`src/kd/libparse_http`](src/kd/libparse_http) | 2542 | ✅ builds | 2 / 8 |
+| libparse_http | [`src/kd/libparse_http`](src/kd/libparse_http) | 2542 | ✅ builds | 7 / 8 |
 | libparse_uri | [`src/kd/libparse_uri`](src/kd/libparse_uri) | 12096 | ✅ builds | 11 / 32 |
 | libssl |  | 199050 | ⬜ to do | - |
 | libupdown | [`src/kd/libupdown`](src/kd/libupdown) | 15712 | ✅ builds | 35 / 53 |
@@ -128,7 +128,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | umdman | [`src/kd/umdman`](src/kd/umdman) | 69828 | 🚧 incomplete | - |
 | usb |  | 43402 | ⬜ to do | - |
 | usb1seg |  | 23542 | ⬜ to do | - |
-| usbacc | [`src/kd/usbacc`](src/kd/usbacc) | 3884 | ✅ builds | 0 / 8 |
+| usbacc | [`src/kd/usbacc`](src/kd/usbacc) | 3884 | ✅ builds | 14 / 14 |
 | usbcam | [`src/kd/usbcam`](src/kd/usbcam) | 41484 | ✅ builds | 32 / 103 |
 | usbdmb |  | 22284 | ⬜ to do | - |
 | usbgps |  | 25176 | ⬜ to do | - |
