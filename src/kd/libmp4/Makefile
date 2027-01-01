@@ -6,6 +6,8 @@ OBJS = libmp4.o
 
 LIBS = -lmp4msv -lsceMpegbase -lsceAudiocodec -lKernel_Library -lModuleMgrForUser -lThreadManForUser -lUtilsForUser -lgcc
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak
 
 # Imported by the original module without being called.

@@ -8,4 +8,6 @@ OBJS = usbacc.o
 
 LIBS = -lsceUsbBus_driver -lInterruptManagerForKernel -lThreadManForKernel -lUtilsForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

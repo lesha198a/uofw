@@ -8,4 +8,6 @@ OBJS = usersystemlib.o intr.o lazy.o thread.o lwmutex.o mem.o
 
 LIBS = -lSysMemUserForUser -lInterruptManager -lThreadManForUser
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

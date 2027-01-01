@@ -8,5 +8,7 @@ DEBUG = 0
 
 LIBS = -lInterruptManagerForKernel -lThreadManForKernel -lsceSysreg_driver -lKDebugForKernel -lUtilsForKernel -lsceSysEventForKernel -lSysMemForKernel -lSysclibForKernel -lInitForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak
 

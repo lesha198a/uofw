@@ -8,4 +8,6 @@ OBJS = audiocodec.o
 
 LIBS = -lsceMeAudio_driver -lsceMeMemory_driver -lUtilsForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

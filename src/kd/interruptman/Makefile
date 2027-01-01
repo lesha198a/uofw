@@ -8,5 +8,7 @@ OBJS = start.o interruptman.o end.o
 
 LIBS = -lExceptionManagerForKernel -lLoadCoreForKernel -lSysMemForKernel -lsceSuspendForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -include matching_cop0.h
+
 include $(ROOT_DIR)/lib/build.mak
 

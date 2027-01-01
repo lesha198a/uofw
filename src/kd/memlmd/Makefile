@@ -7,4 +7,6 @@ OBJS = memlmd.o
 
 LIBS = -lInterruptManagerForKernel -lThreadManForKernel -lUtilsForKernel -lsceSuspendForKernel -lsceSysEventForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fno-rename-registers
+
 include $(ROOT_DIR)/lib/build.mak

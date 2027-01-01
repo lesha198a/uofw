@@ -6,4 +6,6 @@ OBJS = libparse_http.o
 
 LIBS = -lKernel_Library
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

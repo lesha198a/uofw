@@ -58,9 +58,13 @@ CFLAGS += -DINSTALLER
 OBJS := $(PATCH_OBJS) $(OBJS)
 endif
 
-# MATCHING=1: compile the C files with a recreation of the compiler used for the original modules
-# (GCC 4.0.2 + PSP patches, see https://github.com/pspdev and docs in $(OLDGCC)), for modules which
-# define MATCHING_CFLAGS. OLDGCC is the directory containing bin/oldcc.py and the compiler (4.0.2-sony).
+# MATCHING=1: compile the C files with a recreation of the compiler used for the original modules (GCC 3.3.6 + PSP
+# patches, https://github.com/libcg/psp-gcc branch allegrex-v3.3.6-replica), to compare the code with the original.
+# OLDGCC is the directory of the recreated compiler. MATCHING_CC is the command that runs it (C file, -o, flags follow).
+# Every module sets MATCHING_CFLAGS: normally $(MATCHING_BASE) and the optimisation level that fits the original best.
+# The modules do not all match yet: docs/matching.txt has the number of identical functions.
+MATCHING_BASE = -G0 -g -ffunction-sections -msplit-addresses -mabi=eabi -mgp32 -mlong32 -msingle-float \
+				-fno-merge-constants -fno-optimize-sibling-calls -frename-registers -march=allegrex -fno-builtin
 ifeq ($(MATCHING),1)
 ifndef OLDGCC
 $(error MATCHING=1 needs OLDGCC=<directory of the recreated compiler>)
@@ -68,7 +72,7 @@ endif
 ifndef MATCHING_CFLAGS
 $(error MATCHING=1 is not supported by this module)
 endif
-MATCHING_CC ?= $(OLDGCC)/bin/oldcc.py $(OLDGCC)/4.0.2-sony
+MATCHING_CC ?= $(OLDGCC)/bin/oldcc.py $(OLDGCC)/3.3.6-sony
 endif
 
 MODULE_STUBS=$(foreach mod,$(MODULES), $($(mod)_STUBS))
@@ -84,7 +88,8 @@ $(PRX_EXPORTS:.exp=.o): $(PRX_EXPORTS:.exp=.c)
 
 %.o: %.c
 ifeq ($(MATCHING),1)
-	$(MATCHING_CC) -c $^ -o $@ $(INCLUDE) $(MATCHING_CFLAGS)
+	$(MATCHING_CC) -c $^ -o $@ $(INCLUDE) $(MATCHING_CFLAGS) $(filter -D%,$(CFLAGS))
+	$(STRIP) -g $@ # fixup-imports would apply the relocations of the debug sections to the code
 else
 	$(CC) -c $^ -o $@ $(CFLAGS)
 endif

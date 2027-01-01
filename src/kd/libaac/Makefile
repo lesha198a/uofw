@@ -8,4 +8,6 @@ OBJS = libaac.o
 
 LIBS = -lKernel_Library -lThreadManForUser -lsceAudiocodec
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 '-D_Static_assert(c,m)='
+
 include $(ROOT_DIR)/lib/build.mak

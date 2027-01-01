@@ -7,4 +7,6 @@ OBJS = usbmic.o
 LIBS = -lsceUsbBus_driver -lsceUsbAcc_internal -lSysMemForKernel -lInterruptManagerForKernel -lSysclibForKernel \
        -lThreadManForKernel -lUtilsForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

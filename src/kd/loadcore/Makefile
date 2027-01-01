@@ -6,5 +6,7 @@ OBJS = cache.o clibUtils.o hash.o interruptController.o loadcore.o loadcore_asm.
 
 LIBS = -lSysMemForKernel -lKDebugForKernel -lUtilsForKernel -lInterruptManagerForKernel -lmemlmd -lsceMesgLed_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak
 

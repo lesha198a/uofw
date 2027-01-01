@@ -7,4 +7,6 @@ OBJS = rtc.o
 LIBS = -lInitForKernel -lInterruptManagerForKernel -lKDebugForKernel -lSysMemForKernel -lSysclibForKernel \
        -lThreadManForKernel -lUtilsForKernel -lsceSuspendForKernel -lsceSysEventForKernel -lsceSyscon_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

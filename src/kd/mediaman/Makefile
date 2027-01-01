@@ -7,4 +7,6 @@ OBJS = mediaman.o
 LIBS = -lInterruptManagerForKernel -lIoFileMgrForKernel -lSysclibForKernel -lSysMemForKernel \
        -lThreadManForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

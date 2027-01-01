@@ -10,4 +10,6 @@ LIBS = -lsceUsbBus_driver -lsceUsbAcc_internal -lSysMemForKernel -lInterruptMana
        -lKDebugForKernel -lSysclibForKernel -lThreadManForKernel -lUtilsForKernel -lDmacManForKernel \
        -lsceSuspendForKernel -lsceDdr_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 '-D_Static_assert(c,m)='
+
 include $(ROOT_DIR)/lib/build.mak

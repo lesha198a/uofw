@@ -8,4 +8,6 @@ OBJS = chnnlsv.o
 
 LIBS = -lThreadManForKernel -lpspsemaphore
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fno-rename-registers
+
 include $(ROOT_DIR)/lib/build.mak

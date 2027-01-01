@@ -9,4 +9,6 @@ OBJS = sysreg.o ddr.o ddr_sp.o lowio.o sysreg_misc.o clkc.o gpio.o pwm.o i2c.o d
 
 LIBS = -lsceSysEventForKernel -lKDebugForKernel -lInterruptManagerForKernel -lThreadManForKernel -lDmacManForKernel -lUtilsForKernel -lSysclibForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

@@ -6,6 +6,8 @@ OBJS = mpeg.o
 
 LIBS = -lKernel_Library -lThreadManForUser -lUtilsForUser -lsceVideocodec -lsceAudiocodec -lsceMpegbase
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak
 
 # Imported by the original module without being called.

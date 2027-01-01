@@ -4,5 +4,7 @@
 TARGET = exceptionman
 OBJS = excep.o exceptions.o intr.o nmi.o
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak
 

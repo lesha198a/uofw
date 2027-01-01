@@ -6,4 +6,6 @@ OBJS = mpegbase.o
 
 LIBS = -lsceDmacplus_driver -lThreadManForKernel -lUtilsForKernel -lSysclibForKernel -lSysMemForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

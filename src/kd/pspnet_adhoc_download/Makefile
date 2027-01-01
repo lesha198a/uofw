@@ -6,4 +6,6 @@ OBJS = pspnet_adhoc_download.o
 
 LIBS = -lsceUtility -lsceNetAdhocMatching -lsceNet_lib -lsceNet -lsceNetAdhoc -lKernel_Library -lThreadManForUser
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

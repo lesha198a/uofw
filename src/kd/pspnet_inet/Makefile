@@ -9,4 +9,6 @@ OBJS = aes.o inet_lib.o uipc_domain.o uipc_socket.o uipc_socket2.o uipc_syscalls
 
 LIBS = -lsceNetIfhandle_lib -lsceNet_lib -lKernel_Library -lThreadManForUser -lUtilsForUser
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O3
+
 include $(ROOT_DIR)/lib/build.mak

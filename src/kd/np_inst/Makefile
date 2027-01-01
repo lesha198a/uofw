@@ -6,4 +6,6 @@ OBJS = np_inst.o
 #DEBUG = 1
 
 LIBS = -lThreadManForKernel -lSysclibForKernel -lIoFileMgrForKernel -lscePspNpDrm_driver -lscePcact_driver -lsceRtc_driver -lsceOpenPSID_driver
+MATCHING_CFLAGS = $(MATCHING_BASE) -Os -fno-rename-registers
+
 include $(ROOT_DIR)/lib/build.mak

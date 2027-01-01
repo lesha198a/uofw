@@ -6,4 +6,6 @@ OBJS = np_core.o
 
 LIBS = -lSysMemForKernel -lSysclibForKernel -lsceOpenPSID_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

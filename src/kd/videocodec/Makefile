@@ -8,4 +8,6 @@ OBJS = videocodec.o
 
 LIBS = -lsceMeVideo_driver -lsceMeMemory_driver -lsceMePower_driver -lUtilsForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

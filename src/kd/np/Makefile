@@ -6,4 +6,6 @@ OBJS = np.o
 
 LIBS = -lsceRtc -lsceReg -lsceNpCore -lKernel_Library -lThreadManForUser -lSysclibForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

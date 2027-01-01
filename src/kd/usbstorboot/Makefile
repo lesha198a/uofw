@@ -7,4 +7,6 @@ OBJS = usbstorboot.o
 LIBS = -lSysclibForKernel -lThreadManForKernel -lIoFileMgrForKernel -lsceUsbstor_internal -lsceRtc_driver \
        -lscePspNpDrm_driver -lsceSemawm -lscePcact_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

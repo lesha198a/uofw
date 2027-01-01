@@ -6,4 +6,6 @@ OBJS = libdnas_core.o
 
 LIBS = -lsceChkreg_driver -lSysMemForKernel -lModuleMgrForKernel -lsceRtc_driver -lsceMcctrl -lSysclibForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fno-rename-registers
+
 include $(ROOT_DIR)/lib/build.mak

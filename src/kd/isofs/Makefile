@@ -10,4 +10,6 @@ INSTALLER = 1
 LIBS = -lInterruptManagerForKernel -lSysMemForKernel -lSysclibForKernel -lThreadManForKernel \
        -lIoFileMgrForKernel -lsceRtc_driver -lsceUmd -lsceUmdMan_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -std=gnu99
+
 include $(ROOT_DIR)/lib/build.mak

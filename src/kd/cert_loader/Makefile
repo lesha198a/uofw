@@ -6,4 +6,6 @@ OBJS = cert_loader.o
 
 LIBS = -lSysMemForKernel -lIoFileMgrForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

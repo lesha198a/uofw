@@ -8,4 +8,6 @@ LIBS = -lModuleMgrForKernel -lSysclibForKernel -lThreadManForKernel -lsceSysEven
        -lIoFileMgrForKernel -lsceImpose_driver -lsceMeCore_driver -lsceMSAudio_driver -lsceMgVideo_driver \
        -lsceReg_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

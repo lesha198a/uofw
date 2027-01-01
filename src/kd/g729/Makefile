@@ -6,4 +6,6 @@ OBJS = g729.o
 
 LIBS = -lsceMeCore_driver -lUtilsForKernel -lInterruptManagerForKernel -lThreadManForKernel -lSysclibForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

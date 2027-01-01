@@ -7,4 +7,6 @@ OBJS = config80211.o pspnet.o thread.o bpf_user.o callout.o sleep.o subr.o bpf.o
 
 LIBS = -lsceNetIfhandle_lib -lsceWlanDrv_lib -lSysMemUserForUser -lKernel_Library -lThreadManForUser -lUtilsForUser -lgcc
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

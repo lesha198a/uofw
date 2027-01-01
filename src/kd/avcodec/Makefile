@@ -9,4 +9,6 @@ OBJS = mpegbase.o audiocodec.o videocodec.o jpeg.o avcodec.o
 LIBS = -lsceMePower_driver -lsceMeMemory_driver -lsceMeAudio_driver -lsceMeVideo_driver -lsceMeCore_driver \
     -lsceDmacplus_driver -lThreadManForKernel -lUtilsForKernel -lSysMemForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

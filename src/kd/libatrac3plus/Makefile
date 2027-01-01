@@ -8,5 +8,7 @@ OBJS = libatrac3plus.o
 
 LIBS = -lKernel_Library -lsceAudiocodec
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak
 

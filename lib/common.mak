@@ -7,5 +7,6 @@ AS       = psp-gcc
 FIXUP    = psp-fixup-imports
 AR       = psp-ar
 RANLIB   = psp-ranlib
+STRIP    = psp-strip
 PSPSDK   = $(shell psp-config --pspsdk-path)
 

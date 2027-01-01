@@ -6,4 +6,6 @@ OBJS = libupdown.o
 
 LIBS = -lsceNet_lib -lsceHttp -lsceParseHttp -lsceNetApctl -lKernel_Library -lThreadManForUser
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

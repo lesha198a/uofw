@@ -4,5 +4,7 @@
 TARGET = sysmem
 OBJS = start.o heap.o partition.o memory.o misc.o debug.o memoryop.o uid.o sysevent.o suspend.o assert.o memblock.o sysclib.o utils.o kdebug.o sysmem.o intr.o
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak
 

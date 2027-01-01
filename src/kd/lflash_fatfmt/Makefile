@@ -6,4 +6,6 @@ OBJS = lflash_fatfmt.o
 
 LIBS = -lInterruptManagerForKernel -lThreadManForKernel -lSysclibForKernel -lIoFileMgrForKernel -lsceLFatFs_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fno-rename-registers
+
 include $(ROOT_DIR)/lib/build.mak

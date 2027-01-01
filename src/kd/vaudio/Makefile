@@ -6,4 +6,6 @@ OBJS = vaudio.o
 
 LIBS = -lsceMeCore_driver -lUtilsForKernel -lInitForKernel -lSysMemForKernel -lThreadManForKernel -lsceAudio_driver
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

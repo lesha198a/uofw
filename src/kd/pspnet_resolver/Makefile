@@ -6,4 +6,6 @@ OBJS = pspnet_resolver.o
 
 LIBS = -lsceNetIfhandle_lib -lKernel_Library -lThreadManForUser -lsceNet_lib -lsceNetInet -lsceNetInet_lib
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

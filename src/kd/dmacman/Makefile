@@ -6,4 +6,6 @@ OBJS = dmacman.o
 
 LIBS = -lInterruptManagerForKernel -lThreadManForKernel -lsceSuspendForKernel -lKDebugForKernel -lSysclibForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak

@@ -6,5 +6,7 @@ OBJS = systimer.o
 
 LIBS = -lInterruptManager -lInterruptManagerForKernel -lsceSuspendForKernel
 
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+
 include $(ROOT_DIR)/lib/build.mak
 
