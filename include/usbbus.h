@@ -192,7 +192,7 @@ int sceUsbbdReqSend(struct UsbdDeviceReq *req);
    library only provides NID-named stubs, so the identifiers stay NID-style. */
 s32 sceUsbbdAccessoryGetHostPowerStat(void);
 s32 sceUsbbdAccessoryUnuseHostPower(void);
-s32 sceUsbbdAccessoryUseHostPower(void *cb);
+s32 sceUsbbdAccessoryUseHostPower(void);
 s32 sceUsbbdAccessoryAuthenticated(void);
 s32 sceUsbbdAccessoryGetAuthStat(void);
 

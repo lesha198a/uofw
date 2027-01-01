@@ -42,39 +42,94 @@ SCE_SDK_VERSION(SDK_VERSION);
 
 int sceUsbbdReqRecv(struct UsbdDeviceReq *req);
 
-/* USB device descriptor template (from 6.60 kd/usbacc.prx .rodata). */
-static const u8 g_devDescTemplate[20] = {
-    0x12, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
-    0x00, 0x01, 0x00, 0x00
+/* USB device descriptor. */
+typedef struct {
+    u8 bLength;
+    u8 bDescriptorType;
+    u16 bcdUSB;
+    u8 bDeviceClass;
+    u8 bDeviceSubClass;
+    u8 bDeviceProtocol;
+    u8 bMaxPacketSize;
+    u16 idVendor;
+    u16 idProduct;
+    u16 bcdDevice;
+    u8 iManufacturer;
+    u8 iProduct;
+    u8 iSerialNumber;
+    u8 bNumConfigurations;
+    u8 pad[2];
+} UsbAccDeviceDesc;
+
+/* The descriptors below are followed by the links the USB bus driver needs. */
+typedef struct {
+    u8 desc[9]; /* 0x00 */
+    void *interfaces; /* 0x0C */
+    u8 *extra; /* 0x10 */
+    s32 extraSize; /* 0x14 */
+} UsbAccConfigDesc;
+
+typedef struct {
+    void *settings; /* 0x00 */
+    void *unk4; /* 0x04 */
+    u32 num; /* 0x08 */
+} UsbAccInterfaces;
+
+typedef struct {
+    u8 desc[9]; /* 0x00 */
+    void *endpoints; /* 0x0C */
+    u8 *extra; /* 0x10 */
+    s32 extraSize; /* 0x14 */
+} UsbAccInterfaceDesc;
+
+typedef struct {
+    u8 desc[4]; /* 0x00 */
+    u16 wMaxPacketSize; /* 0x04 */
+    u8 bInterval; /* 0x06 */
+    u8 *extra; /* 0x08 */
+    s32 extraSize; /* 0x0C */
+} UsbAccEndpointDesc;
+
+/* The last entry of both lists is empty. */
+typedef struct {
+    UsbAccInterfaceDesc list[2];
+} UsbAccInterfaceList;
+
+typedef struct {
+    UsbAccEndpointDesc list[2];
+} UsbAccEndpointList;
+
+/* One configuration (struct UsbDriver.confp). */
+typedef struct {
+    UsbAccConfigDesc *config;
+    UsbAccInterfaces *interfaces;
+    UsbAccInterfaceList *settings;
+    UsbAccEndpointList *endpoints;
+} UsbAccConf;
+
+/* Templates of the descriptors; setupDescriptors() fills in the rest. */
+static const UsbAccDeviceDesc g_devDescTemplate = {
+    .bLength = 18,
+    .bDescriptorType = 1,
+    .bcdUSB = 0x200,
+    .bcdDevice = 0x100,
+    .bNumConfigurations = 1
 };
 
-/* USB configuration descriptor template (from 6.60 kd/usbacc.prx .rodata). */
-static const u8 g_cfgDescTemplate[24] = {
-    0x09, 0x02, 0x19, 0x00, 0x01, 0x01, 0x00, 0xC0,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+static const UsbAccConfigDesc g_cfgDescTemplate = {
+    .desc = { 0x09, 0x02, 0x19, 0x00, 0x01, 0x01, 0x00, 0xC0, 0x00 }
 };
 
-/* USB interface descriptor template (from 6.60 kd/usbacc.prx .rodata). */
-static const u8 g_ifDescTemplate[12] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x01, 0x00, 0x00, 0x00
+static const UsbAccInterfaces g_ifDescTemplate = {
+    .num = 1
 };
 
-/* Second interface descriptor area: 16 meaningful bytes + 32 zero bytes
-   (the original copies 48 bytes from here; from 6.60 kd/usbacc.prx .rodata). */
-static const u8 g_ifDescTemplate2[48] = {
-    0x09, 0x04, 0x00, 0x00, 0x01, 0xFF, 0x00, 0x00,
-    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+static const UsbAccInterfaceList g_ifDescTemplate2 = {
+    { { .desc = { 0x09, 0x04, 0x00, 0x00, 0x01, 0xFF, 0x00, 0x00, 0x01 } } }
 };
 
-/* USB endpoint descriptor template (from 6.60 kd/usbacc.prx .rodata). */
-static const u8 g_epDescTemplate[32] = {
-    0x07, 0x05, 0x81, 0x03, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+static const UsbAccEndpointList g_epDescTemplate = {
+    { { .desc = { 0x07, 0x05, 0x81, 0x03 } } }
 };
 
 /* Control-request match table: {bmRequestType, bRequest} pairs (from 6.60 kd/usbacc.prx .rodata). */
@@ -112,10 +167,10 @@ static struct UsbInterfaces g_interfaces __attribute__((section(".data"))) = {
 static int recvCtl(int arg1, int arg2, struct DeviceRequest *req);
 static int startFunc(int size, void *args);
 static int stopFunc(int size, void *args);
-static int attachFunc(int speed, void *arg2, void *arg3);
-static int detachFunc(int arg1, int arg2, int arg3);
+static void attachFunc(int speed, void *arg2, void *arg3);
+static void detachFunc(int arg1, int arg2, int arg3);
 static void recvComplete(struct UsbdDeviceReq *req);
-static u8 *setupDescriptors(s32 speed, u8 *devDst, u8 **work, u8 *cfgDst);
+static void *setupDescriptors(s32 speed, UsbAccDeviceDesc *dev, UsbAccConf *conf, void *block);
 
 struct UsbDriver g_drv = {
     .name = "USBAccBaseDriver",
@@ -129,22 +184,46 @@ struct UsbDriver g_drv = {
     .str = &g_strDesc,
     .recvctl = recvCtl,
     .func28 = NULL,
-    .attach = attachFunc,
-    .detach = detachFunc,
+    .attach = (void *)attachFunc,
+    .detach = (void *)detachFunc,
     .unk34 = 0,
     .start_func = startFunc,
     .stop_func = stopFunc,
     .link = NULL
 };
 
-u64 g_unk0; // last received accessory info
-u8 g_setupBuf[USBACC_SETUP_SIZE]; // last received setup packet
-struct UsbdDeviceReq g_recvReq; // posted async receive request
-void *g_fplBlock; // descriptor scratch block from FPL
-SceUID g_fplId; // FPL id
-u16 g_type;
-u8 g_usbBusDriverStarted; // set to 1 when the driver starts, cleared on stop; never read back
-u8 g_isAccAttached;
+/* The accessory info block: unaligned, as it comes from the receive buffer and goes to a user buffer. */
+typedef struct {
+    u8 data[8];
+} UsbAccInfo;
+
+typedef struct {
+    u32 info[2]; // 0x00: last received accessory info
+    u8 setup[USBACC_SETUP_SIZE]; // 0x08: last received setup packet
+    struct UsbdDeviceReq req; // 0x10: posted async receive request
+    void *fplBlock; // 0x38: descriptor scratch block from FPL
+    SceUID fplId; // 0x3C: FPL id
+    u16 type; // 0x40: registered accessory types
+    u8 started; // 0x42: set to 1 when the driver starts, cleared on stop; never read back
+    u8 attached; // 0x43
+} UsbAccContext;
+
+static UsbAccContext g_usbAcc;
+
+static inline s32 checkAuthStat(void)
+{
+    if (sceUsbbdAccessoryGetAuthStat() != 0)
+        return 0;
+    return SCE_ERROR_USB_BUS_NOT_READY;
+}
+
+/* pspK1StaBufOk() with a given K1, which also refuses NULL. */
+static inline s32 isBufOk(const void *ptr, u32 size, s32 k1)
+{
+    if (ptr == NULL)
+        return 0;
+    return (s32)((((u32)ptr + size) | (u32)ptr) & k1) >= 0;
+}
 
 // Subroutine sceUsbAccGetAuthStat - Address 0x00000000 - Aliases: sceUsbAcc_79A1C743, sceUsbAcc_driver_79A1C743 -- Done
 // Exported in sceUsbAcc_internal, sceUsbAcc and sceUsbAcc_driver
@@ -156,15 +235,12 @@ u8 g_isAccAttached;
 s32 sceUsbAccGetAuthStat(void)
 {
     s32 ret;
-    u8 attached = g_isAccAttached;
-    int intr = sceKernelCpuSuspendIntr();
+    s32 intr = sceKernelCpuSuspendIntr();
 
-    if (attached) {
-        ret = (sceUsbbdAccessoryGetAuthStat() == 0) ? SCE_ERROR_USB_BUS_NOT_READY : 0;
-    } else {
+    if (g_usbAcc.attached == 0)
         ret = SCE_ERROR_USB_BUS_DRIVER_NOT_STARTED;
-    }
-
+    else
+        ret = checkAuthStat();
     sceKernelCpuResumeIntr(intr);
     return ret;
 }
@@ -179,43 +255,27 @@ s32 sceUsbAccGetAuthStat(void)
 s32 sceUsbAccGetInfo(u64 *arg)
 {
     s32 ret = 0;
-    u8 attached = g_isAccAttached;
-    int intr = sceKernelCpuSuspendIntr();
+    s32 intr = sceKernelCpuSuspendIntr();
 
-    if (attached) {
-        if (sceUsbbdAccessoryGetAuthStat() != 0) {
-            /* The original reads K1 here, masks the caller's range with
-               (K1 << 11) and accepts it only while the masked value's sign
-               bit is clear. It never shifts K1 itself, it only restores it. */
-            u32 k1 = (u32)pspGetK1();
-
-            if (arg == NULL || ((s32)((((u32)arg + 8) | (u32)arg) & (k1 << 11))) < 0) {
-                ret = SCE_ERROR_USB_INVALID_ARGUMENT;
-            } else {
-                /* Byte copy: like the original, this tolerates a pointer
-                   that is not word-aligned. */
-                u8 *src = (u8 *)&g_unk0;
-                u8 *dst = (u8 *)arg;
-                s32 i;
-
-                for (i = 0; i < 8; i++)
-                    dst[i] = src[i];
-            }
-
-            pspSetK1((int)k1);
-            sceKernelCpuResumeIntr(intr);
-        }
-        else {
-            sceKernelCpuResumeIntr(intr);
-            ret = SCE_ERROR_USB_BUS_NOT_READY;
-        }
-    }
-    else {
+    if (g_usbAcc.attached == 0) {
         sceKernelCpuResumeIntr(intr);
-        ret = SCE_ERROR_USB_BUS_DRIVER_NOT_STARTED;
-    }
+        return SCE_ERROR_USB_BUS_DRIVER_NOT_STARTED;
+    } else if (sceUsbbdAccessoryGetAuthStat() == 0) {
+        sceKernelCpuResumeIntr(intr);
+        return SCE_ERROR_USB_BUS_NOT_READY;
+    } else {
+        /* K1 is not changed, the original only writes it back. */
+        s32 oldK1 = pspGetK1();
+        s32 k1 = oldK1 << 11;
 
-    return ret;
+        if (!isBufOk(arg, sizeof(UsbAccInfo), k1))
+            ret = SCE_ERROR_USB_INVALID_ARGUMENT;
+        else
+            *(UsbAccInfo *)arg = *(UsbAccInfo *)g_usbAcc.info;
+        pspSetK1(oldK1);
+        sceKernelCpuResumeIntr(intr);
+        return ret;
+    }
 }
 
 // Subroutine sceUsbAccIntrInReq - Address 0x00000154 - Alias: sceUsbAcc_internal_2A100C1F -- Done
@@ -230,25 +290,20 @@ s32 sceUsbAccGetInfo(u64 *arg)
  */
 s32 sceUsbAccIntrInReq(struct UsbdDeviceReq *req)
 {
-    s32 ret = 0;
-    u8 *data = req->data;
+    u8 *data;
 
-    if (g_isAccAttached) {
-        if ((data[3]) < 0x3D) {
-            sceKernelDcacheWritebackRange(data, req->size);
-            req->endp = &g_endpoints[1];
-            req->size = data[3] + 4;
-            ret = sceUsbbdReqSend(req);
-        }
-        else
-            ret = SCE_ERROR_USB_INVALID_ARGUMENT;
-    }
-    else
-        ret = SCE_ERROR_USB_BUS_DRIVER_NOT_STARTED;
-
-    return ret;
+    if (g_usbAcc.attached == 0)
+        return SCE_ERROR_USB_BUS_DRIVER_NOT_STARTED;
+    data = req->data;
+    if (data[3] > 0x3C)
+        return SCE_ERROR_USB_INVALID_ARGUMENT;
+    sceKernelDcacheWritebackRange(data, req->size);
+    req->endp = &g_endpoints[1];
+    req->size = data[3] + 4;
+    return sceUsbbdReqSend(req);
 }
 
+// Subroutine recvCtl - Address 0x000001DC
 /*
  * Handles a received USB control request (bmRequestType/bRequest dispatch,
  * descriptor replies, re-arming the receive).
@@ -257,66 +312,50 @@ s32 sceUsbAccIntrInReq(struct UsbdDeviceReq *req)
  */
 static int recvCtl(int arg1 __attribute__((unused)), int arg2, struct DeviceRequest *req)
 {
-    u8 *setup = g_setupBuf;
-    u8 *data;
+    struct UsbdDeviceReq *devReq = &g_usbAcc.req;
     s32 i;
-    int matched = 0;
-    UsbAccReqEntry *entry = (UsbAccReqEntry *)g_reqTable;
 
-    memcpyInline(setup, req, USBACC_SETUP_SIZE);
-
+    *(UsbAccInfo *)g_usbAcc.setup = *(UsbAccInfo *)req;
     if (arg2 < 0)
         return -1;
-
-    for (i = 0; i < 2; i++, entry++) {
-        if (setup[0] != entry->type)
-            continue;
-        if (req->bRequest != entry->req)
-            continue;
-        matched = 1;
-        break;
+    for (i = 0; i < 2; i++) {
+        if (req->bmRequestType == g_reqTable[i].type && req->bRequest == g_reqTable[i].req)
+            break;
     }
-
-    if (!matched)
+    if (i == 2)
         return -1;
 
-    if ((s8)setup[0] >= 0) {
+    if ((s8)req->bmRequestType < 0) {
+        /* IN request: reply with the request byte, or with 0 when the accessory
+           type the host selected is fully registered. */
+        u8 request = req->bRequest;
+
+        if (request != 1)
+            return -1;
+        if (sceUsbbdAccessoryGetHostPowerStat() != 0
+            && g_usbAcc.type == (g_usbAcc.type & ((u16 *)req)[1])) { /* wValue */
+            *(u8 *)devReq->data = 0;
+            sceUsbbdAccessoryAuthenticated();
+        } else {
+            *(u8 *)devReq->data = request;
+        }
+        devReq->size = 1;
+        sceKernelDcacheWritebackRange(devReq->data, 1);
+        sceUsbbdReqSend(devReq);
+    } else {
         /* OUT request: only bRequest 1 re-arms the receive. The check can
            never fail here (both table entries carry bRequest 1 and the
            request already matched one of them), but the original has it. */
         if (req->bRequest != 1)
             return -1;
-
-        data = g_recvReq.data;
-        sceKernelDcacheInvalidateRange(data, 64);
-        g_recvReq.size = 64;
-        sceUsbbdReqRecv(&g_recvReq);
-        return 0;
+        sceKernelDcacheInvalidateRange(devReq->data, 64);
+        devReq->size = 64;
+        sceUsbbdReqRecv(devReq);
     }
-
-    /* IN request: reply with the request byte, or with 0 when the accessory
-       type the host selected is fully registered. */
-    if (req->bRequest != 1)
-        return -1;
-
-    data = g_recvReq.data;
-    if (sceUsbbdAccessoryGetHostPowerStat() == 0) {
-        data[0] = req->bRequest;
-    } else {
-        if ((g_type & 0xFFFF) == (g_type & req->wValue)) {
-            data[0] = 0;
-            sceUsbbdAccessoryAuthenticated();
-        } else {
-            data[0] = req->bRequest;
-        }
-    }
-
-    sceKernelDcacheWritebackRange(data, 1);
-    g_recvReq.size = 1;
-    sceUsbbdReqSend(&g_recvReq);
     return 0;
 }
 
+// Subroutine startFunc - Address 0x00000340
 /*
  * Starts the accessory driver: allocates the descriptor scratch block,
  * builds the descriptors and posts the initial receive request.
@@ -325,60 +364,60 @@ static int recvCtl(int arg1 __attribute__((unused)), int arg2, struct DeviceRequ
  */
 static int startFunc(int size __attribute__((unused)), void *args __attribute__((unused)))
 {
+    struct UsbdDeviceReq *req;
+    void *block = NULL;
+    s32 ret;
+    s32 i;
+
     /* The attribute value 256 has no named constant in any known PSP SDK or
        uOFW header; it is taken verbatim from the 6.60 disassembly. */
-    SceUID fpl = sceKernelCreateFpl("SceUsbAcc", SCE_KERNEL_PRIMARY_KERNEL_PARTITION, 256,
-                                    USBACC_FPL_SIZE, 1, NULL);
-    if (fpl < 0)
-        return -1;
+    g_usbAcc.fplId = sceKernelCreateFpl("SceUsbAcc", SCE_KERNEL_PRIMARY_KERNEL_PARTITION, 256,
+                                        USBACC_FPL_SIZE, 1, NULL);
+    if (g_usbAcc.fplId >= 0) {
+        if (sceKernelTryAllocateFpl(g_usbAcc.fplId, &block) >= 0) {
+            g_usbAcc.fplBlock = block;
 
-    g_fplId = fpl;
+            /* The 368-byte block holds the 64-byte receive buffer at its start
+               (g_usbAcc.req.data), then two 152-byte descriptor builds: device
+               descriptor (20), UsbAccConf (16) and the descriptors made by
+               setupDescriptors(). The first build (speed 2) is the high-speed
+               set, the second (speed 1) the full-speed set. */
+            g_drv.devp_hi = block + 64;
+            g_drv.confp_hi = block + 84;
+            block += 100;
+            block = setupDescriptors(2, g_drv.devp_hi, g_drv.confp_hi, block);
+            g_drv.devp = block;
+            g_drv.confp = block + 20;
+            block += 36;
+            block = setupDescriptors(1, g_drv.devp, g_drv.confp, block);
 
-    if (sceKernelTryAllocateFpl(fpl, &g_fplBlock) < 0) {
-        sceKernelDeleteFpl(g_fplId);
-        return -1;
+            g_usbAcc.info[0] = 0;
+            g_usbAcc.attached = 0;
+            g_usbAcc.info[1] = 0;
+            for (i = 0; i < 2; i++)
+                g_endpoints[i].transferred = 0;
+
+            req = &g_usbAcc.req;
+            req->endp = &g_endpoints[0];
+            req->data = g_usbAcc.fplBlock;
+            req->size = 64;
+            req->unkc = 1;
+            req->func = recvComplete;
+            req->unk1c = 0;
+            req->arg = NULL;
+            req->recvsize = 0;
+            req->retcode = 0;
+            sceUsbbdAccessoryUseHostPower();
+            g_usbAcc.started = 1;
+            ret = 0;
+        } else {
+            sceKernelDeleteFpl(g_usbAcc.fplId);
+            ret = -1;
+        }
+    } else {
+        ret = -1;
     }
-
-    {
-        u8 *block = g_fplBlock;
-        u8 *res;
-        u8 *res2;
-
-        /* The 368-byte block holds the 64-byte receive buffer at its start
-           (g_recvReq.data), then two 152-byte descriptor builds laid out as
-           dev(20) work(16) cfg(24) if1(12) if2(48) ep(32). The first build
-           (speed 2) is the high-speed set, the second (speed 1) the
-           full-speed set. The original also passes cfgDst again as an
-           unused fifth argument. */
-        g_drv.devp_hi = block + 64;
-        g_drv.confp_hi = block + 84;
-
-        res = setupDescriptors(2, block + 64, (u8 **)(block + 84), block + 100);
-        res2 = setupDescriptors(1, res, (u8 **)(res + 20), res + 36);
-        (void)res2;
-        g_drv.devp = res;
-        g_drv.confp = res + 20;
-    }
-
-    g_unk0 = 0;
-    g_isAccAttached = 0;
-
-    g_endpoints[0].transferred = 0;
-    g_endpoints[1].transferred = 0;
-
-    g_recvReq.endp = &g_endpoints[0];
-    g_recvReq.data = g_fplBlock;
-    g_recvReq.size = 64;
-    g_recvReq.unkc = 1;
-    g_recvReq.func = recvComplete;
-    g_recvReq.recvsize = 0;
-    g_recvReq.retcode = 0;
-    g_recvReq.unk1c = 0;
-    g_recvReq.arg = NULL;
-    sceUsbbdAccessoryUseHostPower(recvComplete);
-    g_usbBusDriverStarted = 1;
-
-    return 0;
+    return ret;
 }
 
 // Subroutine sceUsbAccRegisterType - Address 0x000004AC -- Done
@@ -388,17 +427,12 @@ static int startFunc(int size __attribute__((unused)), void *args __attribute__(
  *
  * Returns 0 on success.
  */
-s32 sceUsbAccRegisterType(u16 type)
+s32 sceUsbAccRegisterType(u32 type)
 {
-    u16 cur = g_type;
-    s32 ret = 0;
-
-    if ((cur & type) != 0)
-        ret = SCE_ERROR_USB_ALREADY_DONE;
-    else
-        g_type = cur | type;
-
-    return ret;
+    if ((g_usbAcc.type & type) != 0)
+        return SCE_ERROR_USB_ALREADY_DONE;
+    g_usbAcc.type |= type;
+    return 0;
 }
 
 // Subroutine sceUsbAccUnregisterType - Address 0x000004E0 -- Done
@@ -408,16 +442,12 @@ s32 sceUsbAccRegisterType(u16 type)
  *
  * Returns 0 on success.
  */
-s32 sceUsbAccUnregisterType(u16 type)
+s32 sceUsbAccUnregisterType(u32 type)
 {
-    s32 ret = 0;
-
-    if ((g_type & type) != 0)
-        g_type = g_type & ~type;
-    else
-        ret = SCE_ERROR_USB_DRIVER_NOT_FOUND;
-
-    return ret;
+    if ((g_usbAcc.type & type) == 0)
+        return SCE_ERROR_USB_DRIVER_NOT_FOUND;
+    g_usbAcc.type &= ~type;
+    return 0;
 }
 
 // Subroutine module_start - Address 0x00000518 -- Done
@@ -428,13 +458,11 @@ s32 sceUsbAccUnregisterType(u16 type)
  */
 s32 module_start(SceSize args __attribute__((unused)), void *argp __attribute__((unused)))
 {
-    if ((sceUsbbdRegister(&g_drv)) >= 0) {
-        g_type = 0;
-        g_usbBusDriverStarted = 0;
-        return 0;
-    }
-
-    return 1;
+    if (sceUsbbdRegister(&g_drv) < 0)
+        return 1;
+    g_usbAcc.started = 0;
+    g_usbAcc.type = 0;
+    return 0;
 }
 
 // Subroutine module_stop - Address 0x00000558 -- Done
@@ -445,12 +473,12 @@ s32 module_start(SceSize args __attribute__((unused)), void *argp __attribute__(
  */
 s32 module_stop(SceSize args __attribute__((unused)), void *argp __attribute__((unused)))
 {
-    if (sceUsbbdUnregister(&g_drv) >= 0)
-        return 0;
-
-    return 1;
+    if (sceUsbbdUnregister(&g_drv) < 0)
+        return 1;
+    return 0;
 }
 
+// Subroutine stopFunc - Address 0x0000057C
 /*
  * Stops the accessory driver: releases the descriptor scratch block.
  *
@@ -463,128 +491,101 @@ s32 module_stop(SceSize args __attribute__((unused)), void *argp __attribute__((
 static int stopFunc(int size __attribute__((unused)), void *args __attribute__((unused)))
 {
     sceUsbbdAccessoryUnuseHostPower();
-    sceKernelDeleteFpl(g_fplId);
-    g_usbBusDriverStarted = 0;
+    sceKernelDeleteFpl(g_usbAcc.fplId);
+    g_usbAcc.started = 0;
 
     return 0;
 }
 
+// Subroutine recvComplete - Address 0x000005B4
 /*
  * Completion callback for the posted receive request: stores newly
  * received accessory info.
  */
 static void recvComplete(struct UsbdDeviceReq *req)
 {
-    if (req->retcode != 0)
-        return;
-
-    if ((s8)g_setupBuf[0] < 0)
-        return;
-
-    /* Only an OUT request with bRequest 1 carries a new accessory info
-       block (the original copies when setupBuf[1] == 1). */
-    if (g_setupBuf[1] == 1) {
-        u8 *data = req->data;
-        u64 *dst = &g_unk0;
-        s32 i;
-
-        for (i = 0; i < 8; i++)
-            ((u8 *)dst)[i] = data[i];
-    }
+    /* Only an OUT request with bRequest 1 carries a new accessory info block. */
+    if (req->retcode == 0 && (s8)g_usbAcc.setup[0] >= 0 && g_usbAcc.setup[1] == 1)
+        *(UsbAccInfo *)g_usbAcc.info = *(UsbAccInfo *)req->data;
 }
 
+// Subroutine attachFunc - Address 0x0000060C
 /*
  * Marks the driver as attached.
  *
- * Returns the previous attached state: 0 when the driver was not attached
- * (in which case it has now been marked as attached), 1 when it already
- * was.
+ * It returns no value (the original leaves the previous state in $v0).
  */
-static int attachFunc(int speed __attribute__((unused)), void *arg2 __attribute__((unused)),
+static void attachFunc(int speed __attribute__((unused)), void *arg2 __attribute__((unused)),
                       void *arg3 __attribute__((unused)))
 {
-    u8 ret = g_isAccAttached;
-
-    if (ret == 0)
-        g_isAccAttached = 1;
-
-    return ret;
+    if (g_usbAcc.attached == 0)
+        g_usbAcc.attached = 1;
 }
 
+// Subroutine detachFunc - Address 0x0000062C
 /*
  * Marks the driver as detached and clears the runtime state.
  *
  * The original returns early, without touching anything, when the driver
  * was never attached.
  *
- * Returns 0 on success (the original leaves an undefined value in v0).
+ * It returns no value (the original leaves an undefined value in $v0).
  */
-static int detachFunc(int arg1 __attribute__((unused)), int arg2 __attribute__((unused)),
+static void detachFunc(int arg1 __attribute__((unused)), int arg2 __attribute__((unused)),
                       int arg3 __attribute__((unused)))
 {
-    if (g_isAccAttached == 0)
-        return 0;
+    s32 i;
 
-    g_isAccAttached = 0;
-    g_unk0 = 0;
-    g_endpoints[0].transferred = 0;
-    g_endpoints[1].transferred = 0;
-
-    return 0;
+    if (g_usbAcc.attached != 0) {
+        g_usbAcc.attached = 0;
+        g_usbAcc.info[0] = 0;
+        g_usbAcc.info[1] = 0;
+        for (i = 0; i < 2; i++)
+            g_endpoints[i].transferred = 0;
+    }
 }
 
+// Subroutine setupDescriptors - Address 0x00000670
 /*
- * Builds one USB descriptor set into the FPL scratch block.
+ * Builds one USB descriptor set in the FPL block.
  *
- * devDst receives the 20-byte device descriptor, work receives the four
- * resulting descriptors as { cfg, if1, if2, ep }, and cfgDst receives the
- * configuration descriptor followed by both interface descriptors and the
- * endpoint descriptor:
+ * The configuration descriptor (24 bytes), the interfaces (12), the interface descriptors (48) and the endpoint
+ * descriptors (32) are placed at block, conf receives their addresses.
  *
- *   cfgDst+0   cfg  (24)   cfgDst+24  if1 (12)
- *   cfgDst+36  if2  (48)   cfgDst+84  ep  (32)
- *
- * The original also passes cfgDst a fifth time as an unused stack
- * argument; nothing reads it, so it is not reproduced here.
- *
- * Returns cfgDst + 116 (one byte past the endpoint descriptor).
+ * Returns the end of the used part of the block.
  */
-static u8 *setupDescriptors(s32 speed, u8 *devDst, u8 **work, u8 *cfgDst)
+static void *setupDescriptors(s32 speed, UsbAccDeviceDesc *dev, UsbAccConf *conf, void *block)
 {
-    u8 *if1Dst = cfgDst + 24;
-    u8 *if2Dst = cfgDst + 36;
-    u8 *epDst = cfgDst + 84;
+    conf->config = block;
+    block += sizeof(UsbAccConfigDesc);
+    conf->interfaces = block;
+    block += sizeof(UsbAccInterfaces);
+    conf->settings = block;
+    block += sizeof(UsbAccInterfaceList);
+    conf->endpoints = block;
+    block += sizeof(UsbAccEndpointList);
 
-    work[0] = cfgDst;
-    work[1] = if1Dst;
-    work[2] = if2Dst;
-    work[3] = epDst;
+    UsbAccConfigDesc *config = conf->config;
+    UsbAccInterfaces *interfaces = conf->interfaces;
+    UsbAccInterfaceList *settings = conf->settings;
+    UsbAccEndpointList *endpoints = conf->endpoints;
 
-    /* Copy the 20-byte device descriptor template. */
-    memcpyInline(devDst, g_devDescTemplate, sizeof(g_devDescTemplate));
+    *dev = g_devDescTemplate;
+    *config = g_cfgDescTemplate;
+    *interfaces = g_ifDescTemplate;
+    *settings = g_ifDescTemplate2;
+    *endpoints = g_epDescTemplate;
 
-    /* Copy the 24-byte configuration descriptor template. */
-    memcpyInline(cfgDst, g_cfgDescTemplate, sizeof(g_cfgDescTemplate));
+    config->interfaces = interfaces;
+    interfaces->settings = settings;
+    settings->list[0].endpoints = endpoints;
 
-    /* Copy the 12-byte interface descriptor template. */
-    memcpyInline(if1Dst, g_ifDescTemplate, sizeof(g_ifDescTemplate));
-
-    /* Copy the 48-byte second descriptor area. */
-    memcpyInline(if2Dst, g_ifDescTemplate2, 48);
-
-    /* Copy the 32-byte endpoint descriptor template. */
-    memcpyInline(epDst, g_epDescTemplate, sizeof(g_epDescTemplate));
-
-    /* Link the descriptor chain: cfg -> if1 -> if2 -> ep. */
-    *(u8 **)(cfgDst + 12) = if1Dst;
-    *(u8 **)if1Dst = if2Dst;
-    *(u8 **)(if2Dst + 12) = epDst;
-
-    /* Patch the fields the original sets at run time. The endpoint's
-       wMaxPacketSize is 64 for both speeds; only bInterval differs. */
-    devDst[7] = 64;
-    *(u16 *)(epDst + 4) = 64;
-    epDst[6] = (speed == 2) ? 7 : 8;
-
-    return epDst + 32;
+    /* The packet size is 64 for both speeds, only the interval differs. */
+    dev->bMaxPacketSize = 64;
+    endpoints->list[0].wMaxPacketSize = 64;
+    if (speed == 2)
+        endpoints->list[0].bInterval = 7;
+    else
+        endpoints->list[0].bInterval = 8;
+    return block;
 }
