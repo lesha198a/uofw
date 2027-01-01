@@ -32,7 +32,7 @@ kd/lflash_fatfmt                   7    9
 kd/libaac                          1   21
 kd/libatrac3plus                  27   82
 kd/libdnas                        36   39
-kd/libdnas_core                    1   28
+kd/libdnas_core                   22   28
 kd/libgameupdate                  15   28
 kd/libmp3                         24   45
 kd/libmp4                        102  168
