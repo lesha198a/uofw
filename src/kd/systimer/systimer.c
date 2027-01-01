@@ -205,7 +205,7 @@ static s32 _sceSTimerGetCount(SceSTimerInfo *timer);
 static s32 suspendSTimer(s32 unk __attribute__((unused)), void *param __attribute__((unused)));
 static s32 resumeSTimer(s32 unk __attribute__((unused)), void *param __attribute__((unused)));
 
-// 0x02e8
+/* Subroutine SysTimerInit - Address 0x000002E8 */
 s32 SysTimerInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     s32 oldIntr = sceKernelCpuSuspendIntr();
@@ -231,7 +231,7 @@ s32 SysTimerInit(SceSize argSize __attribute__((unused)), const void *argBlock _
     return SCE_ERROR_OK;
 }
 
-// 0x03d0
+/* Subroutine SysTimerEnd - Address 0x000003D0 */
 s32 SysTimerEnd(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unused)), s32 arg2 __attribute__((unused)), s32 arg3 __attribute__((unused)))
 {
     s32 oldIntr = sceKernelCpuSuspendIntr();
@@ -245,16 +245,20 @@ s32 SysTimerEnd(void *arg0 __attribute__((unused)), s32 arg1 __attribute__((unus
     return SCE_ERROR_OK;
 }
 
-// 0x00e0
+/* Subroutine systimerhandler - Address 0x000000E0 */
 /* Update a timer's counter register value and call the time-up handler. */
 static s32 systimerhandler(s32 arg0 __attribute__((unused)), SceSTimerInfo *timer, s32 arg2)
 {
+    u32 data;
+    u32 cycle;
+    u32 intrCount;
+
     if (timer->cb == NULL)
         return -1;
-    
-    u32 data = timer->regadr->timerData;
-    u32 intrCount = TIMER_GET_INTR_COUNT(data);
-    u32 cycle = TIMER_GET_COUNT(data);
+
+    data = timer->regadr->timerData;
+    cycle = TIMER_GET_COUNT(data);
+    intrCount = TIMER_GET_INTR_COUNT(data);
     if (timer->prev_tmcy != 0) {
         /* The first interrupt after sceSTimerSetTMCY() used the previous cycle length. */
         intrCount--;
@@ -263,7 +267,7 @@ static s32 systimerhandler(s32 arg0 __attribute__((unused)), SceSTimerInfo *time
     timer->totalcount += cycle * (intrCount - timer->prev_icnt);
     timer->prev_tmcy = 0;
     timer->prev_icnt = 0;
-    if (timer->cb(timer->timid, timer->totalcount + _sceSTimerGetCount(timer), timer->common, arg2) != -1) {
+    if (unlikely(timer->cb(timer->timid, timer->totalcount + _sceSTimerGetCount(timer), timer->common, arg2) != -1)) {
         _sceSTimerStopCount(timer);
         return -2;
     }
@@ -271,14 +275,14 @@ static s32 systimerhandler(s32 arg0 __attribute__((unused)), SceSTimerInfo *time
 }
 
 /* Stop the hardware timer counting. */
-// 0x000002B0
+/* Subroutine _sceSTimerStopCount - Address 0x000002B0 */
 static void _sceSTimerStopCount(SceSTimerInfo *timer)
 {
     timer->regadr->timerData = timer->regadr->nowData & ~TIMER_SET_MODE(TIMER_MODE_IN_USE | TIMER_MODE_UNKNOWN);
 }
 
 /* Get the current value of the hardware timer counter register. */
-// 0x000002CC
+/* Subroutine _sceSTimerGetCount - Address 0x000002CC */
 static s32 _sceSTimerGetCount(SceSTimerInfo *timer)
 {
     u32 now = TIMER_GET_COUNT(timer->regadr->nowData);
@@ -290,15 +294,20 @@ static s32 _sceSTimerGetCount(SceSTimerInfo *timer)
  * Suspend all timers, save their states and counter value, and prohibit
  * the timer interrupts.
  */
-// 0x00000864
+/* Subroutine suspendSTimer - Address 0x00000864 */
 static s32 suspendSTimer(s32 unk __attribute__((unused)), void *param __attribute__((unused)))
 {
     s32 i;
+    SceSTimerInfo *timer;
+    SceSTimerReg *reg;
+
     for (i = 0; i < TIMER_NUM_HW_TIMERS; i++) {
-        STimerRegSave[i].Control = g_timerCB.SYSTMR[i].regadr->timerData;
-        STimerRegSave[i].N = g_timerCB.SYSTMR[i].regadr->prsclNumerator;
-        STimerRegSave[i].M = g_timerCB.SYSTMR[i].regadr->prsclDenominator;
-        sceKernelDisableIntr(g_timerCB.SYSTMR[i].intrcode);
+        timer = &g_timerCB.SYSTMR[i];
+        reg = &STimerRegSave[i];
+        reg->Control = timer->regadr->timerData;
+        reg->N = timer->regadr->prsclNumerator;
+        reg->M = timer->regadr->prsclDenominator;
+        sceKernelDisableIntr(timer->intrcode);
     }
     return SCE_ERROR_OK;
 }
@@ -307,7 +316,7 @@ static s32 suspendSTimer(s32 unk __attribute__((unused)), void *param __attribut
  * Resume all timers, set their previous states and counter value and enable
  * the timer interrupts.
  */
-// 0x000008DC
+/* Subroutine resumeSTimer - Address 0x000008DC */
 static s32 resumeSTimer(s32 unk __attribute__((unused)), void *param __attribute__((unused)))
 {
     s32 i;
@@ -322,49 +331,57 @@ static s32 resumeSTimer(s32 unk __attribute__((unused)), void *param __attribute
     return SCE_ERROR_OK;
 }
 
-// 0x0000
+/* Subroutine sceSTimerAlloc - Address 0x00000000 */
 s32 sceSTimerAlloc(void)
 {
+    s32 i;
+    s32 id;
+    s32 oldIntr;
+    s32 ret = SCE_ERROR_KERNEL_NO_TIMER;
+    SceSTimerInfo *timer;
+
     if (sceKernelIsIntrContext())
         return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
-    
-    s32 oldIntr = sceKernelCpuSuspendIntr();
-    
-    s32 i;
+
+    oldIntr = sceKernelCpuSuspendIntr();
     for (i = 0; i < TIMER_NUM_HW_TIMERS; i++) {
-        if (g_timerCB.SYSTMR[i].timid == -1) {
-            g_timerCB.SYSTMR[i].cb = NULL;
-            g_timerCB.SYSTMR[i].regadr->timerData = TIMER_SET_MODE(TIMER_MODE_UNKNOWN) | TIMER_SET_COUNT(0);
-            g_timerCB.SYSTMR[i].regadr->prsclNumerator = -1;
-            g_timerCB.SYSTMR[i].regadr->prsclDenominator = -1;
-            (void)g_timerCB.SYSTMR[i].regadr->timerData; /* Flush the register writes. */
-            g_timerCB.SYSTMR[i].prev_tmcy = 0;
-            g_timerCB.SYSTMR[i].prev_icnt = 0;
-            g_timerCB.SYSTMR[i].totalcount = 0;
-            g_timerCB.SYSTMR[i].common = NULL;
-            g_timerCB.SYSTMR[i].timid = ((g_timerCB.nextid << 2) | i) & 0x7FFFFFFF;
+        timer = &g_timerCB.SYSTMR[i];
+        if (timer->timid == -1) {
+            timer->cb = NULL;
+            timer->regadr->timerData = TIMER_SET_MODE(TIMER_MODE_UNKNOWN) | TIMER_SET_COUNT(0);
+            timer->regadr->prsclNumerator = -1;
+            timer->regadr->prsclDenominator = -1;
+            (void)timer->regadr->timerData; /* Flush the register writes. */
+            timer->timid = -1;
+            timer->prev_tmcy = 0;
+            timer->prev_icnt = 0;
+            timer->totalcount = 0;
+            timer->common = NULL;
+            id = ((g_timerCB.nextid << 2) | i) & 0x7FFFFFFF;
             g_timerCB.nextid += 7;
-            
-            sceKernelCpuResumeIntr(oldIntr);
-            return g_timerCB.SYSTMR[i].timid;
+            timer->timid = id;
+            ret = id;
+            break;
         }
     }
     sceKernelCpuResumeIntr(oldIntr);
-    return SCE_ERROR_KERNEL_NO_TIMER;
+    return ret;
 }
 
-// 0x043c
+/* Subroutine sceSTimerFree - Address 0x0000043C */
 s32 sceSTimerFree(s32 timerId)
 {
-    SceSTimerInfo *timer = &g_timerCB.SYSTMR[timerId & 3];
+    SceSTimerInfo *timer;
+    s32 oldIntr;
+
     if (sceKernelIsIntrContext())
         return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
-    
+
+    timer = &g_timerCB.SYSTMR[timerId & 3];
     if (timer->timid != timerId)
         return SCE_ERROR_KERNEL_ILLEGAL_TIMER_ID;
-    
-    s32 oldIntr = sceKernelCpuSuspendIntr();
-    
+
+    oldIntr = sceKernelCpuSuspendIntr();
     _sceSTimerStopCount(timer);
     sceKernelDisableIntr(timer->intrcode);
     timer->regadr->timerData = TIMER_SET_MODE(TIMER_MODE_UNKNOWN) | TIMER_SET_COUNT(0);
@@ -372,36 +389,35 @@ s32 sceSTimerFree(s32 timerId)
     timer->regadr->prsclDenominator = -1;
     timer->cb = NULL;
     (void)timer->regadr->timerData; /* Flush the register writes. */
-    timer->common = NULL;
-    timer->timid = -1;
     timer->prev_tmcy = 0;
     timer->prev_icnt = 0;
     timer->totalcount = 0;
-    
+    timer->common = NULL;
+    timer->timid = -1;
     sceKernelCpuResumeIntr(oldIntr);
     return SCE_ERROR_OK;
 }
 
-// 0x05d4
+/* Subroutine sceSTimerStartCount - Address 0x000005D4 */
 s32 sceSTimerStartCount(s32 timerId)
 {
     SceSTimerInfo *timer = &g_timerCB.SYSTMR[timerId & 3];
+    s32 oldIntr;
+
     if (timer->timid != timerId)
         return SCE_ERROR_KERNEL_ILLEGAL_TIMER_ID;
-    
-    s32 oldIntr = sceKernelCpuSuspendIntr();
-    
-    if (TIMER_GET_MODE(timer->regadr->nowData) & TIMER_MODE_IN_USE) {
+
+    oldIntr = sceKernelCpuSuspendIntr();
+    if (timer->regadr->nowData & TIMER_SET_MODE(TIMER_MODE_IN_USE)) {
         sceKernelCpuResumeIntr(oldIntr);
         return SCE_ERROR_KERNEL_TIMER_BUSY;
     }
     timer->regadr->timerData = timer->regadr->nowData | TIMER_SET_MODE(TIMER_MODE_IN_USE);
-    
     sceKernelCpuResumeIntr(oldIntr);
     return SCE_ERROR_OK;
 }
 
-// 0x0738
+/* Subroutine sceSTimerGetCount - Address 0x00000738 */
 s32 sceSTimerGetCount(s32 timerId, s32 *count)
 {
     SceSTimerInfo *timer = &g_timerCB.SYSTMR[timerId & 3];
@@ -416,7 +432,7 @@ s32 sceSTimerGetCount(s32 timerId, s32 *count)
     return SCE_ERROR_OK;
 }
 
-// 0x06cc
+/* Subroutine sceSTimerResetCount - Address 0x000006CC */
 s32 sceSTimerResetCount(s32 timerId)
 {
     SceSTimerInfo *timer = &g_timerCB.SYSTMR[timerId & 3];
@@ -432,7 +448,7 @@ s32 sceSTimerResetCount(s32 timerId)
     return SCE_ERROR_OK;
 }
 
-// 0x0664
+/* Subroutine sceSTimerStopCount - Address 0x00000664 */
 s32 sceSTimerStopCount(s32 timerId)
 {
     SceSTimerInfo *timer = &g_timerCB.SYSTMR[timerId & 3];
@@ -447,86 +463,91 @@ s32 sceSTimerStopCount(s32 timerId)
     return SCE_ERROR_OK;
 }
 
-// 0x04f8
+/* Subroutine sceSTimerSetPrscl - Address 0x000004F8 */
 s32 sceSTimerSetPrscl(s32 timerId, s32 numerator, s32 denominator)
 {
     SceSTimerInfo *timer = &g_timerCB.SYSTMR[timerId & 3];
+    s32 oldIntr;
+
     if (timer->timid != timerId)
         return SCE_ERROR_KERNEL_ILLEGAL_TIMER_ID;
-    
+
     if (numerator == 0 || denominator == 0)
         return SCE_ERROR_KERNEL_ILLEGAL_PRESCALE;
-    
-    if (((u32)denominator / (u32)numerator) < 12)
+
+    if ((u32)denominator / (u32)numerator < 12)
         return SCE_ERROR_KERNEL_ILLEGAL_PRESCALE;
-    
-    s32 oldIntr = sceKernelCpuSuspendIntr();
-    
-    if (TIMER_GET_MODE(timer->regadr->nowData) & TIMER_MODE_IN_USE) {
+
+    oldIntr = sceKernelCpuSuspendIntr();
+    if (timer->regadr->nowData & TIMER_SET_MODE(TIMER_MODE_IN_USE)) {
         sceKernelCpuResumeIntr(oldIntr);
         return SCE_ERROR_KERNEL_TIMER_BUSY;
     }
     timer->regadr->prsclNumerator = numerator;
     timer->regadr->prsclDenominator = denominator;
-    
     sceKernelCpuResumeIntr(oldIntr);
     return SCE_ERROR_OK;
 }
 
-// 0x01b4
+/* Subroutine sceSTimerSetHandler - Address 0x000001B4 */
 s32 sceSTimerSetHandler(s32 timerId, s32 compareValue, SceSTimerCb timeUpHandler, void *common)
 {
     SceSTimerInfo *timer = &g_timerCB.SYSTMR[timerId & 3];
+    u32 cycle;
+    s32 oldIntr;
+
     if (timer->timid != timerId)
         return SCE_ERROR_KERNEL_ILLEGAL_TIMER_ID;
-    
-    s32 oldIntr = sceKernelCpuSuspendIntr();
-    
-    if ((u32)compareValue > TIMER_MAX_COUNTER_VALUE)
-        compareValue = TIMER_MAX_COUNTER_VALUE;
-    
-    if (timeUpHandler == NULL) {
+
+    oldIntr = sceKernelCpuSuspendIntr();
+    cycle = (u32)compareValue > TIMER_MAX_COUNTER_VALUE ? TIMER_MAX_COUNTER_VALUE : compareValue;
+    if (timeUpHandler != NULL) {
+        timer->cb = timeUpHandler;
+        timer->common = common;
+        timer->regadr->timerData = timer->regadr->nowData & ~TIMER_MAX_COUNTER_VALUE;
+        timer->regadr->timerData |= cycle;
+        timer->regadr->timerData = timer->regadr->nowData
+            | TIMER_SET_MODE(TIMER_MODE_UNKNOWN | TIMER_MODE_HANDLER_REGISTERED);
+        sceKernelEnableIntr(timer->intrcode);
+    } else {
         timer->cb = NULL;
         timer->totalcount = 0;
         timer->common = NULL;
         _sceSTimerStopCount(timer);
         sceKernelDisableIntr(timer->intrcode);
-    } else {
-        timer->cb = timeUpHandler;
-        timer->common = common;
-        //timer->regadr->nowData & ~TIMER_MAX_COUNTER_VALUE
-        timer->regadr->timerData = TIMER_SET_MODE(TIMER_GET_MODE(timer->regadr->nowData)) | TIMER_SET_COUNT(0);
-        timer->regadr->timerData |= compareValue;
-        timer->regadr->timerData = timer->regadr->nowData | TIMER_SET_MODE(TIMER_MODE_UNKNOWN | TIMER_MODE_HANDLER_REGISTERED);
-        sceKernelEnableIntr(timer->intrcode);
     }
     sceKernelCpuResumeIntr(oldIntr);
     return SCE_ERROR_OK;
 }
 
-// 0x07b0
+/* Subroutine sceSTimerSetTMCY - Address 0x000007B0 */
 s32 sceSTimerSetTMCY(s32 timerId, s32 arg1)
 {
     SceSTimerInfo *timer = &g_timerCB.SYSTMR[timerId & 3];
+    SceHwTimer *hwTimer;
+    u32 cycle = (u32)arg1 - 1;
+    u32 now, oldCycle;
+    u32 intrCount, prevIntrCount;
+    s32 oldIntr;
+
     if (timer->timid != timerId)
         return SCE_ERROR_KERNEL_ILLEGAL_TIMER_ID;
-    
-    s32 oldIntr = sceKernelCpuSuspendIntr();
-    
-    u32 cycle = (u32)arg1 - 1;
-    u32 now = timer->regadr->nowData;
-    u32 intrCount = TIMER_GET_INTR_COUNT(now);
-    u32 prevIntrCount = timer->prev_icnt;
+
+    oldIntr = sceKernelCpuSuspendIntr();
+    hwTimer = timer->regadr;
+    now = hwTimer->nowData;
+    intrCount = TIMER_GET_INTR_COUNT(now);
+    oldCycle = TIMER_GET_COUNT(now);
 
     /* Account for the interrupts counted with the old cycle length. */
-    timer->prev_tmcy = TIMER_GET_COUNT(now);
+    timer->prev_tmcy = oldCycle;
+    prevIntrCount = timer->prev_icnt;
     timer->prev_icnt = intrCount;
-    timer->totalcount += TIMER_GET_COUNT(now) * (intrCount - prevIntrCount);
+    timer->totalcount += oldCycle * (intrCount - prevIntrCount);
 
     if (cycle > TIMER_MAX_COUNTER_VALUE)
         cycle = TIMER_MAX_COUNTER_VALUE;
-    timer->regadr->timerData = (timer->regadr->nowData & ~TIMER_MAX_COUNTER_VALUE) | cycle;
-    
+    hwTimer->timerData = (hwTimer->nowData & ~TIMER_MAX_COUNTER_VALUE) | cycle;
     sceKernelCpuResumeIntr(oldIntr);
     return SCE_ERROR_OK;
 }
