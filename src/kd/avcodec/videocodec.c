@@ -484,6 +484,8 @@ static void videocodecInvalidateOutput(SceVideocodecCodec *info, u32 type)
         sceKernelDcacheInvalidateRange(info->unk56, (info->unk60 * VIDEOCODEC_UNK56_ENTRY_SIZE + 63) & ~63);
     if ((info->unk52 & VIDEOCODEC_FLAG_SEI) && info->unk80 != NULL)
         sceKernelDcacheInvalidateRange(info->unk80, 0xC0);
+    if ((info->unk52 & VIDEOCODEC_FLAG_UNK84) && info->unk84 != NULL)
+        sceKernelDcacheInvalidateRange(info->unk84, 64);
 }
 
 /* Subroutine sub_00001B24 - Address 0x00001B24 */

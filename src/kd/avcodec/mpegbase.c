@@ -85,39 +85,46 @@ s32 sceMpegBaseYCrCbCopy(SceMpegBaseYCrCbBuffer *dst, SceMpegBaseYCrCbBuffer *sr
     s32 oldK1;
     s32 ret;
     u32 size, size2;
+    u32 chromaSize, chromaSize2;
     SceMpegBaseLLI *lli;
+    SceMpegBaseState *state;
 
     oldK1 = pspShiftK1();
     if (!pspK1StaBufOk(src, sizeof *src) || !pspK1StaBufOk(dst, sizeof *dst)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
     size = (((u32)src->width + 16) >> 5) * ((u32)src->height >> 1);
     size2 = ((u32)src->width >> 5) * ((u32)src->height >> 1);
+    chromaSize = size >> 1;
+    chromaSize2 = size2 >> 1;
     if (size > MPEGBASE_COPY_MAX_UNITS) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_SIZE;
+        ret = SCE_ERROR_INVALID_SIZE;
+        goto end;
     }
-    lli = g_mpegBase.lli;
-    ret = sceKernelWaitSema(g_mpegBase.lliSema, 1, NULL);
-    if (ret >= 0) {
-        pspCache(0x18, g_mpegBase.lli);
-        if (flags & 1) {
-            lli = mpegBaseAddLLI(g_mpegBase.lli, dst->buffer[0], src->buffer[0], size);
-            lli = mpegBaseAddLLI(lli, dst->buffer[1], src->buffer[1], size2);
-            lli = mpegBaseAddLLI(lli, dst->buffer[4], src->buffer[4], size >> 1);
-            lli = mpegBaseAddLLI(lli, dst->buffer[5], src->buffer[5], size2 >> 1);
-        }
-        if (flags & 2) {
-            lli = mpegBaseAddLLI(lli, dst->buffer[2], src->buffer[2], size);
-            lli = mpegBaseAddLLI(lli, dst->buffer[3], src->buffer[3], size2);
-            lli = mpegBaseAddLLI(lli, dst->buffer[6], src->buffer[6], size >> 1);
-            lli = mpegBaseAddLLI(lli, dst->buffer[7], src->buffer[7], size2 >> 1);
-        }
-        if (lli != g_mpegBase.lli)
-            ret = mpegBaseRunLLI(lli);
-        sceKernelSignalSema(g_mpegBase.lliSema, 1);
+
+    state = &g_mpegBase;
+    ret = sceKernelWaitSema(state->lliSema, 1, NULL);
+    if (ret < 0)
+        goto end;
+    lli = state->lli;
+    pspCache(0x18, state->lli);
+    if (flags & 1) {
+        lli = mpegBaseAddLLI(lli, dst->buffer[0], src->buffer[0], size);
+        lli = mpegBaseAddLLI(lli, dst->buffer[1], src->buffer[1], size2);
+        lli = mpegBaseAddLLI(lli, dst->buffer[4], src->buffer[4], chromaSize);
+        lli = mpegBaseAddLLI(lli, dst->buffer[5], src->buffer[5], chromaSize2);
     }
+    if (flags & 2) {
+        lli = mpegBaseAddLLI(lli, dst->buffer[2], src->buffer[2], size);
+        lli = mpegBaseAddLLI(lli, dst->buffer[3], src->buffer[3], size2);
+        lli = mpegBaseAddLLI(lli, dst->buffer[6], src->buffer[6], chromaSize);
+        lli = mpegBaseAddLLI(lli, dst->buffer[7], src->buffer[7], chromaSize2);
+    }
+    if (lli != state->lli)
+        ret = mpegBaseRunLLI(lli);
+    sceKernelSignalSema(state->lliSema, 1);
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -128,41 +135,48 @@ s32 sceMpegBaseYCrCbCopyVme(SceMpegBaseYCrCbBufferVme *dst, SceMpegBaseYCrCbBuff
     s32 oldK1;
     s32 ret;
     s32 width;
+    u32 area;
     u32 size, size2;
     SceMpegBaseLLI *lli;
+    SceMpegBaseState *state;
 
     oldK1 = pspShiftK1();
     if (!pspK1StaBufOk(src, sizeof *src) || !pspK1StaBufOk(dst, sizeof *dst)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
-    width = src->width + 0x30;
-    if ((src->width & 0x7F) != 0x50)
+    if ((src->width & 0x7F) == 0x50)
+        width = src->width + 0x30;
+    else
         width = src->width + 0x20;
-    size = (u32)(width * src->height) >> 5;
-    size2 = (u32)(width * src->height) >> 7;
+    area = width * src->height;
+    size = area >> 5;
+    size2 = area >> 7;
     if (size > MPEGBASE_COPY_MAX_UNITS) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_SIZE;
+        ret = SCE_ERROR_INVALID_SIZE;
+        goto end;
     }
-    lli = g_mpegBase.lli;
-    ret = sceKernelWaitSema(g_mpegBase.lliSema, 1, NULL);
-    if (ret >= 0) {
-        pspCache(0x18, g_mpegBase.lli);
-        if (flags & 1) {
-            lli = mpegBaseAddLLI(g_mpegBase.lli, dst->buffer[0], src->buffer[0], size);
-            lli = mpegBaseAddLLI(lli, dst->buffer[2], src->buffer[2], size2);
-            lli = mpegBaseAddLLI(lli, dst->buffer[3], src->buffer[3], size2);
-        }
-        if (flags & 2) {
-            lli = mpegBaseAddLLI(lli, dst->buffer[1], src->buffer[1], size);
-            lli = mpegBaseAddLLI(lli, dst->buffer[4], src->buffer[4], size2);
-            lli = mpegBaseAddLLI(lli, dst->buffer[5], src->buffer[5], size2);
-        }
-        if (lli != g_mpegBase.lli)
-            ret = mpegBaseRunLLI(lli);
-        sceKernelSignalSema(g_mpegBase.lliSema, 1);
+
+    state = &g_mpegBase;
+    ret = sceKernelWaitSema(state->lliSema, 1, NULL);
+    if (ret < 0)
+        goto end;
+    lli = state->lli;
+    pspCache(0x18, state->lli);
+    if (flags & 1) {
+        lli = mpegBaseAddLLI(lli, dst->buffer[0], src->buffer[0], size);
+        lli = mpegBaseAddLLI(lli, dst->buffer[2], src->buffer[2], size2);
+        lli = mpegBaseAddLLI(lli, dst->buffer[3], src->buffer[3], size2);
     }
+    if (flags & 2) {
+        lli = mpegBaseAddLLI(lli, dst->buffer[1], src->buffer[1], size);
+        lli = mpegBaseAddLLI(lli, dst->buffer[4], src->buffer[4], size2);
+        lli = mpegBaseAddLLI(lli, dst->buffer[5], src->buffer[5], size2);
+    }
+    if (lli != state->lli)
+        ret = mpegBaseRunLLI(lli);
+    sceKernelSignalSema(state->lliSema, 1);
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -208,7 +222,7 @@ static s32 mpegBaseRunLLI(SceMpegBaseLLI *end)
     sceKernelDcacheWritebackInvalidateRange(g_mpegBase.lli, (u32)end - (u32)g_mpegBase.lli);
     do {
         status = sceDmacplus_driver_6945F1D3(g_mpegBase.lli);
-        if (status != SCE_ERROR_OK && status != (s32)SCE_ERROR_BUSY)
+        if (unlikely(status != SCE_ERROR_OK) && status != (s32)SCE_ERROR_BUSY)
             return status;
         ret = sceDmacplus_driver_5FCF43BD(0, 0);
     } while (status != SCE_ERROR_OK);
@@ -271,47 +285,66 @@ s32 sceMpegBasePESpacketCopy(SceMpegBasePESpacket *packet)
     return SCE_ERROR_INVALID_SIZE;
 }
 
+/* The same as mpegBaseCscAvc(), which the original does not call in sceMpegBaseCscAvc(). */
+static inline s32 mpegBaseCscConvert(void *dst, void *dst2, const SceMpegBaseYCrCbBuffer *src)
+{
+    s32 status;
+    s32 ret;
+
+    if (unlikely(sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL)
+        < 0)) {
+        ret = SCE_ERROR_NOT_INITIALIZED;
+        goto end;
+    }
+    do {
+        status = sceDmacplus_driver_D126494B(dst, dst2, src);
+        if (unlikely(status != SCE_ERROR_OK) && status != (s32)SCE_ERROR_BUSY) {
+            ret = status;
+            goto end;
+        }
+        ret = sceDmacplus_driver_BF0DB45E(0, 0);
+    } while (status != SCE_ERROR_OK);
+end:
+    return ret;
+}
+
 /* Subroutine sceMpegBaseCscAvc - Address 0x0000323C */
 s32 sceMpegBaseCscAvc(void *dst, void *dst2, s32 frameWidth, SceMpegBaseYCrCbBuffer *src)
 {
     s32 oldK1;
     s32 ret;
-    s32 status;
-    u32 lumaSize, chromaSize, dstSize;
+    u32 lumaSize, chromaSize;
+    u32 dstSize;
+    s32 width;
 
     oldK1 = pspShiftK1();
-    if (!pspK1StaBufOk(src, sizeof *src)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
-    }
-    chromaSize = src->height * src->width * 32;
-    lumaSize = src->height * src->width * 64;
-    dstSize = (frameWidth != 0 ? frameWidth : g_mpegBase.frameWidth) * src->width * 4;
+    if (!pspK1StaBufOk(src, sizeof *src))
+        goto priv;
+    lumaSize = src->height * src->width * 256;
+    width = src->width;
+    chromaSize = lumaSize >> 3;
+    lumaSize >>= 2;
+    dstSize = frameWidth;
+    if (dstSize == 0)
+        dstSize = g_mpegBase.frameWidth;
+    dstSize = dstSize * width * 4;
     if (!pspK1StaBufOk(src->buffer[0], lumaSize) || !pspK1StaBufOk(src->buffer[2], lumaSize)
         || !pspK1StaBufOk(src->buffer[4], chromaSize) || !pspK1StaBufOk(src->buffer[6], chromaSize)
         || !pspK1StaBufOk(src->buffer[1], lumaSize) || !pspK1StaBufOk(src->buffer[3], lumaSize)
         || !pspK1StaBufOk(src->buffer[5], chromaSize) || !pspK1StaBufOk(src->buffer[7], chromaSize)
-        || !pspK1DynBufOk(dst, dstSize) || (dst2 != NULL && !pspK1DynBufOk(dst2, dstSize))) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        || !pspK1DynBufOk(dst, dstSize)
+        || (dst2 != NULL && !pspK1DynBufOk(dst2, dstSize))) {
+priv:
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
     ret = mpegBaseCscSetup(g_mpegBase.cscMode, frameWidth, NULL);
-    if (ret == SCE_ERROR_OK) {
-        ret = sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL);
-        if (ret < 0)
-            ret = SCE_ERROR_NOT_INITIALIZED;
-        else {
-            do {
-                status = sceDmacplus_driver_D126494B(dst, dst2, src);
-                if (status != SCE_ERROR_OK && status != (s32)SCE_ERROR_BUSY) {
-                    ret = status;
-                    break;
-                }
-                ret = sceDmacplus_driver_BF0DB45E(0, 0);
-            } while (status != SCE_ERROR_OK);
-        }
-    }
+    if (ret != SCE_ERROR_OK)
+        goto unlock;
+    ret = mpegBaseCscConvert(dst, dst2, src);
+unlock:
     sceKernelUnlockMutex(g_mpegBase.cscMutex, 1);
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -321,35 +354,40 @@ s32 sceMpegBaseCscVme(void *dst, void *dst2, s32 frameWidth, SceMpegBaseYCrCbBuf
 {
     s32 oldK1;
     s32 ret;
-    u32 lumaSize, chromaSize, dstSize;
+    u32 lumaSize, chromaSize;
+    u32 dstSize;
     s32 width;
 
     oldK1 = pspShiftK1();
-    if (!pspK1StaBufOk(src, sizeof *src)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
-    }
-    lumaSize = src->height * src->width * 128;
+    if (!pspK1StaBufOk(src, sizeof *src))
+        goto priv;
+    width = src->width;
+    lumaSize = src->height * width * 128;
     chromaSize = lumaSize >> 2;
-    width = frameWidth;
-    if (frameWidth == 0)
-        width = g_mpegBase.frameWidth;
-    if ((u32)width < (u32)(src->width << 4)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_VALUE;
+    dstSize = frameWidth;
+    if (dstSize == 0)
+        dstSize = g_mpegBase.frameWidth;
+    if (dstSize < (u32)(width << 4)) {
+        ret = SCE_ERROR_INVALID_VALUE;
+        goto end;
     }
-    dstSize = width * src->width * 4;
+    dstSize = dstSize * width * 4;
     if (!pspK1DynBufOk(src->buffer[0], lumaSize) || !pspK1DynBufOk(src->buffer[1], lumaSize)
         || !pspK1StaBufOk(src->buffer[2], chromaSize) || !pspK1StaBufOk(src->buffer[3], chromaSize)
         || !pspK1StaBufOk(src->buffer[4], chromaSize) || !pspK1StaBufOk(src->buffer[5], chromaSize)
-        || !pspK1DynBufOk(dst, dstSize) || (dst2 != NULL && !pspK1DynBufOk(dst2, dstSize))) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        || !pspK1DynBufOk(dst, dstSize)
+        || (dst2 != NULL && !pspK1DynBufOk(dst2, dstSize))) {
+priv:
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
     ret = mpegBaseCscSetup(g_mpegBase.cscMode, frameWidth, NULL);
-    if (ret == SCE_ERROR_OK)
-        ret = mpegBaseCscVme(dst, dst2, src);
+    if (ret != SCE_ERROR_OK)
+        goto unlock;
+    ret = mpegBaseCscVme(dst, dst2, src);
+unlock:
     sceKernelUnlockMutex(g_mpegBase.cscMutex, 1);
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -363,14 +401,46 @@ s32 mpegBaseCscVme(void *dst, void *dst2, void *src)
     s32 status;
     s32 ret;
 
-    if (sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL) < 0)
+    status = sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL);
+    if (status < 0)
         return SCE_ERROR_NOT_INITIALIZED;
     do {
-        status = sceDmacplus_driver_9C492B9B(dst, dst2, src);
-        if (status != SCE_ERROR_OK && status != (s32)SCE_ERROR_BUSY)
-            return status;
+        ret = sceDmacplus_driver_9C492B9B(dst, dst2, src);
+        if (ret != SCE_ERROR_OK)
+            goto failed;
+started:
+        status = ret;
         ret = sceDmacplus_driver_BF0DB45E(0, 0);
-    } while (status != SCE_ERROR_OK);
+        if (status != SCE_ERROR_OK)
+            continue;
+        return ret;
+
+failed:
+        if (ret == (s32)SCE_ERROR_BUSY)
+            goto started;
+        return ret;
+    } while (1);
+}
+
+/* Converts the macroblock columns of range in one go (when range is as high as the frame). */
+static inline s32 mpegBaseCscAvcWidth(void *dst, void *dst2, const SceMpegBaseCscRange *range,
+    const SceMpegBaseYCrCbBuffer *src)
+{
+    SceMpegBaseYCrCbBuffer part;
+    u32 offsets[4];
+    u32 odd;
+    s32 ret;
+
+    ret = mpegBaseCscFirstColumn(&dst, &dst2, range, src, offsets, &odd);
+    if (ret != SCE_ERROR_OK)
+        goto end;
+    part.unk8 = src->unk8;
+    part.unk12 = src->unk12;
+    part.height = range->height;
+    part.width = range->width - odd;
+    mpegBaseCscSetPlanes(&part, src, offsets, 0);
+    ret = mpegBaseCscAvc(dst, dst2, &part);
+end:
     return ret;
 }
 
@@ -382,57 +452,49 @@ s32 sceMpegBaseCscAvcRange(void *dst, void *dst2, SceMpegBaseCscRange *range, s3
     s32 ret;
     u32 lumaSize, chromaSize, dstSize;
     u32 width;
-    u32 offsets[4];
-    SceMpegBaseYCrCbBuffer part;
-    u32 odd;
 
     oldK1 = pspShiftK1();
-    if (!pspK1StaBufOk(range, sizeof *range) || !pspK1StaBufOk(src, sizeof *src)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
-    }
+    if (!pspK1StaBufOk(range, sizeof *range) || !pspK1StaBufOk(src, sizeof *src))
+        goto priv;
     lumaSize = src->height * src->width * 64;
-    chromaSize = src->height * src->width * 32;
+    chromaSize = lumaSize >> 1;
     width = frameWidth;
     if (frameWidth == 0)
         width = g_mpegBase.frameWidth;
     if (width < range->width << 4) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_VALUE;
+        ret = SCE_ERROR_INVALID_VALUE;
+        goto end;
     }
     dstSize = width * src->width * 4;
     if (!pspK1DynBufOk(src->buffer[0], lumaSize) || !pspK1DynBufOk(src->buffer[2], lumaSize)
         || !pspK1StaBufOk(src->buffer[4], chromaSize) || !pspK1StaBufOk(src->buffer[6], chromaSize)
         || !pspK1DynBufOk(src->buffer[1], lumaSize) || !pspK1DynBufOk(src->buffer[3], lumaSize)
         || !pspK1StaBufOk(src->buffer[5], chromaSize) || !pspK1StaBufOk(src->buffer[7], chromaSize)
-        || !pspK1DynBufOk(dst, dstSize) || (dst2 != NULL && !pspK1DynBufOk(dst2, dstSize))) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        || !pspK1DynBufOk(dst, dstSize)
+        || (dst2 != NULL && !pspK1DynBufOk(dst2, dstSize))) {
+priv:
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
     if ((u32)src->width < range->x + range->width || (u32)src->height < range->y + range->height) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_VALUE;
+        ret = SCE_ERROR_INVALID_VALUE;
+        goto end;
     }
+
     ret = mpegBaseCscSetup(g_mpegBase.cscMode, frameWidth, NULL);
-    if (ret == SCE_ERROR_OK) {
-        if ((u32)src->height == range->height) {
-            if ((u32)src->width != range->width) {
-                ret = mpegBaseCscFirstColumn(&dst, &dst2, range, src, offsets, &odd);
-                if (ret != SCE_ERROR_OK)
-                    goto end;
-                part.height = range->height;
-                part.width = range->width - odd;
-                part.unk8 = src->unk8;
-                part.unk12 = src->unk12;
-                mpegBaseCscSetPlanes(&part, src, offsets, 0);
-                src = &part;
-            }
+    if (ret != SCE_ERROR_OK)
+        goto unlock;
+    if (unlikely((u32)src->height == range->height)) {
+        if (unlikely((u32)src->width == range->width))
             ret = mpegBaseCscAvc(dst, dst2, src);
-        } else
-            ret = mpegBaseCscAvcColumns(dst, dst2, range, src);
+        else
+            ret = mpegBaseCscAvcWidth(dst, dst2, range, src);
+    } else {
+        ret = mpegBaseCscAvcColumns(dst, dst2, range, src);
     }
-end:
+unlock:
     sceKernelUnlockMutex(g_mpegBase.cscMutex, 1);
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -442,7 +504,7 @@ end:
  * caller unlocks g_mpegBase.cscMutex, whatever the result.
  * Subroutine sub_00003A38 - Address 0x00003A38
  */
-s32 mpegBaseCscSetup(s16 mode, s32 frameWidth, const void *matrix)
+s32 mpegBaseCscSetup(s32 mode, s32 frameWidth, const void *matrix)
 {
     s32 ret;
 
@@ -451,9 +513,14 @@ s32 mpegBaseCscSetup(s16 mode, s32 frameWidth, const void *matrix)
     if (matrix == NULL)
         matrix = &g_mpegBase.cscMatrix;
     sceKernelLockMutex(g_mpegBase.cscMutex, 1, NULL);
-    while ((ret = sceDmacplus_driver_B269EAC9(mode, frameWidth, matrix)) == (s32)SCE_ERROR_BUSY)
-        sceDmacplus_driver_BF0DB45E(0, 0);
-    return ret;
+    for (;;) {
+        ret = sceDmacplus_driver_B269EAC9(mode, frameWidth, matrix);
+        if (ret == (s32)SCE_ERROR_BUSY) {
+            sceDmacplus_driver_BF0DB45E(0, 0);
+            continue;
+        }
+        return ret;
+    }
 }
 
 /* Subroutine sceMpegBaseCscChangePixelFormat - Address 0x00003AE0 */
@@ -542,15 +609,24 @@ static s32 mpegBaseCscAvc(void *dst, void *dst2, const SceMpegBaseYCrCbBuffer *s
     s32 status;
     s32 ret;
 
-    if (sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL) < 0)
+    status = sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL);
+    if (status < 0)
         return SCE_ERROR_NOT_INITIALIZED;
     do {
-        status = sceDmacplus_driver_D126494B(dst, dst2, src);
-        if (status != SCE_ERROR_OK && status != (s32)SCE_ERROR_BUSY)
-            return status;
+        ret = sceDmacplus_driver_D126494B(dst, dst2, src);
+        if (ret != SCE_ERROR_OK)
+            goto failed;
+started:
+        status = ret;
         ret = sceDmacplus_driver_BF0DB45E(0, 0);
     } while (status != SCE_ERROR_OK);
+end:
     return ret;
+
+failed:
+    if (ret == (s32)SCE_ERROR_BUSY)
+        goto started;
+    goto end;
 }
 
 /*
@@ -562,29 +638,26 @@ static s32 mpegBaseCscAvc(void *dst, void *dst2, const SceMpegBaseYCrCbBuffer *s
 static s32 mpegBaseCscFirstColumn(void **dst, void **dst2, const SceMpegBaseCscRange *range,
     const SceMpegBaseYCrCbBuffer *src, u32 *offsets, u32 *odd)
 {
+    SceMpegBaseYCrCbBuffer column;
     u32 x, height;
+    u32 half;
     u32 size;
     s32 ret;
-    SceMpegBaseYCrCbBuffer column;
 
-    x = range->x;
     height = src->height;
+    x = range->x;
     column.width = 0;
     ret = SCE_ERROR_OK;
-    if ((x & 1) == 0) {
-        size = height * 8 * (x >> 1);
-        offsets[3] = size * 8;
-        offsets[1] = size * 16;
-        offsets[0] = size * 16;
-        offsets[2] = size * 8;
+    if (!(range->x & 1)) {
+        offsets[0] = offsets[1] = ((height * 16) >> 1) * (x >> 1) * 16;
+        offsets[3] = offsets[2] = offsets[0] >> 1;
     } else {
-        size = height * 8 * ((x + 1) >> 1);
         column.width = 1;
-        offsets[2] = size * 8;
-        offsets[0] = size * 16;
-        size = height * 8 * (range->x >> 1);
-        offsets[3] = size * 8;
-        offsets[1] = size * 16;
+        half = (height * 16) >> 1;
+        offsets[0] = half * ((x + 1) >> 1) * 16;
+        offsets[2] = offsets[0] >> 1;
+        offsets[1] = half * (range->x >> 1) * 16;
+        offsets[3] = offsets[1] >> 1;
         column.height = range->height;
         column.unk8 = src->unk8;
         column.unk12 = src->unk12;
@@ -594,8 +667,9 @@ static s32 mpegBaseCscFirstColumn(void **dst, void **dst2, const SceMpegBaseCscR
             *dst = (u8 *)*dst + MPEGBASE_CSC_COLUMN_SIZE;
             if (*dst2 != NULL)
                 *dst2 = (u8 *)*dst2 + MPEGBASE_CSC_COLUMN_SIZE;
-            offsets[3] += height * 64;
-            offsets[1] += height * 128;
+            size = half * 16;
+            offsets[1] += size;
+            offsets[3] += size >> 1;
         }
     }
     *odd = column.width;
@@ -609,41 +683,48 @@ static s32 mpegBaseCscFirstColumn(void **dst, void **dst2, const SceMpegBaseCscR
 static s32 mpegBaseCscAvcColumns(void *dst, void *dst2, const SceMpegBaseCscRange *range,
     const SceMpegBaseYCrCbBuffer *src)
 {
+    SceMpegBaseYCrCbBuffer part;
+    u32 offsets[4];
+    void *curDst = dst;
+    void *curDst2 = dst2;
+    u32 odd;
     s32 ret;
     u32 i, count, pairs;
-    u32 offsets[4];
-    u32 odd;
-    SceMpegBaseYCrCbBuffer part;
+    u32 lumaSize, chromaSize;
 
-    ret = mpegBaseCscFirstColumn(&dst, &dst2, range, src, offsets, &odd);
+    ret = mpegBaseCscFirstColumn(&curDst, &curDst2, range, src, offsets, &odd);
     if (ret != SCE_ERROR_OK)
-        return ret;
-    part.height = range->height;
-    part.unk8 = src->unk8;
-    part.unk12 = src->unk12;
+        goto end;
     count = range->width - odd;
     pairs = count >> 1;
-    i = 0;
+    part.unk8 = src->unk8;
+    part.unk12 = src->unk12;
     part.width = 2;
-    while (i < pairs) {
-        mpegBaseCscSetPlanes(&part, src, offsets, 0);
-        i++;
-        ret = mpegBaseCscAvc(dst, dst2, &part);
-        if (ret != SCE_ERROR_OK)
-            return ret;
-        dst = (u8 *)dst + 2 * MPEGBASE_CSC_COLUMN_SIZE;
-        offsets[0] += src->height * 128;
-        offsets[2] += src->height * 64;
-        offsets[1] += src->height * 128;
-        offsets[3] += src->height * 64;
-        if (dst2 != NULL)
-            dst2 = (u8 *)dst2 + 2 * MPEGBASE_CSC_COLUMN_SIZE;
-        ret = SCE_ERROR_OK;
+    part.height = range->height;
+    i = 0;
+    if (i < pairs) {
+        lumaSize = src->height * 128;
+        chromaSize = lumaSize >> 1;
+        do {
+            mpegBaseCscSetPlanes(&part, src, offsets, 0);
+            ret = mpegBaseCscAvc(curDst, curDst2, &part);
+            if (ret != SCE_ERROR_OK)
+                goto end;
+            curDst = (u8 *)curDst + 2 * MPEGBASE_CSC_COLUMN_SIZE;
+            if (curDst2 != NULL)
+                curDst2 = (u8 *)curDst2 + 2 * MPEGBASE_CSC_COLUMN_SIZE;
+            offsets[0] += lumaSize;
+            offsets[2] += chromaSize;
+            offsets[1] += lumaSize;
+            offsets[3] += chromaSize;
+            i++;
+        } while (i < pairs);
     }
-    if (count & 1) {
+    if (unlikely(count & 1)) {
         part.width = 1;
         mpegBaseCscSetPlanes(&part, src, offsets, 0);
-        ret = mpegBaseCscAvc(dst, dst2, &part);
+        ret = mpegBaseCscAvc(curDst, curDst2, &part);
     }
+end:
     return ret;
 }
