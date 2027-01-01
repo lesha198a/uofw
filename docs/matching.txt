@@ -54,7 +54,7 @@ kd/np_campaign                    15   28
 kd/np_commerce2                   72  159
 kd/np_core                        16   22
 kd/np_inst                         5   11
-kd/modulemgr                      61  104
+kd/modulemgr                      71  104
 kd/mpeg                          120  174
 kd/mpegbase                        2   18
 kd/power                          92  139

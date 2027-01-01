@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  █████████████████████████░░░░░░░░░░░░░░░  64.3%  83 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  32.9%  1710 / 5195 KiB
-Matching ██████████████████████░░░░░░░░░░░░░░░░░░  56.0%  3074 / 5491 functions of the measured modules
+Matching ██████████████████████░░░░░░░░░░░░░░░░░░  56.2%  3084 / 5491 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 7 more are incomplete.
@@ -77,7 +77,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | mgvideo |  | 46514 | ⬜ to do | - |
 | mlnbridge |  | 71512 | ⬜ to do | - |
 | mlnbridge_msapp | [`src/kd/mlnbridge_msapp`](src/kd/mlnbridge_msapp) | 2654 | ✅ builds | 7 / 11 |
-| modulemgr | [`src/kd/modulemgr`](src/kd/modulemgr) | 42018 | ✅ builds | 61 / 104 |
+| modulemgr | [`src/kd/modulemgr`](src/kd/modulemgr) | 42018 | ✅ builds | 71 / 104 |
 | mp4msv |  | 162470 | ⬜ to do | - |
 | mpeg | [`src/kd/mpeg`](src/kd/mpeg) | 35142 | ✅ builds | 120 / 174 |
 | mpeg_vsh |  | 46570 | ⬜ to do | - |
