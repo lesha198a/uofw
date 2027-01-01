@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching ███████████████████████░░░░░░░░░░░░░░░░░  57.5%  3159 / 5491 functions of the measured modules
+Matching ███████████████████████░░░░░░░░░░░░░░░░░  57.6%  3201 / 5558 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -53,7 +53,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | libasfparser |  | 56882 | ⬜ to do | - |
 | libatrac3plus | [`src/kd/libatrac3plus`](src/kd/libatrac3plus) | 17458 | ✅ builds | 27 / 82 |
 | libaudiocodec2 |  | 20490 | ⬜ to do | - |
-| libdnas | [`src/kd/libdnas`](src/kd/libdnas) | 16984 | ✅ builds | - |
+| libdnas | [`src/kd/libdnas`](src/kd/libdnas) | 16984 | ✅ builds | 36 / 39 |
 | libdnas_core | [`src/kd/libdnas_core`](src/kd/libdnas_core) | 14056 | ✅ builds | 1 / 28 |
 | libgameupdate | [`src/kd/libgameupdate`](src/kd/libgameupdate) | 17378 | ✅ builds | 15 / 28 |
 | libhttp |  | 110470 | ⬜ to do | - |
@@ -96,7 +96,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | np_matching2 |  | 203490 | ⬜ to do | - |
 | np_service |  | 78256 | ⬜ to do | - |
 | npdrm | [`src/kd/npdrm`](src/kd/npdrm) | 18444 | 🚧 incomplete | - |
-| openpsid | [`src/kd/openpsid`](src/kd/openpsid) | 16512 | ✅ builds | - |
+| openpsid | [`src/kd/openpsid`](src/kd/openpsid) | 16512 | ✅ builds | 6 / 28 |
 | pops |  | 1134970 | ⬜ to do | - |
 | popsman |  | 21192 | ⬜ to do | - |
 | power | [`src/kd/power`](src/kd/power) | 32458 | ✅ builds | 92 / 139 |

@@ -31,6 +31,7 @@ kd/led                             2    8
 kd/lflash_fatfmt                   7    9
 kd/libaac                          1   21
 kd/libatrac3plus                  27   82
+kd/libdnas                        36   39
 kd/libdnas_core                    1   28
 kd/libgameupdate                  15   28
 kd/libmp3                         24   45
@@ -57,6 +58,7 @@ kd/np_inst                         5   11
 kd/modulemgr                      71  104
 kd/mpeg                          121  174
 kd/mpegbase                        5   18
+kd/openpsid                        6   28
 kd/power                          92  139
 kd/psheet                         15   30
 kd/pspnet                        162  204
