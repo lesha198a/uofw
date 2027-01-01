@@ -291,19 +291,21 @@ static inline s32 mpegBaseCscConvert(void *dst, void *dst2, const SceMpegBaseYCr
     s32 status;
     s32 ret;
 
-    if (unlikely(sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL)
-        < 0)) {
+    ret = sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL);
+    if (unlikely(ret < 0)) {
         ret = SCE_ERROR_NOT_INITIALIZED;
         goto end;
     }
-    do {
-        status = sceDmacplus_driver_D126494B(dst, dst2, src);
-        if (unlikely(status != SCE_ERROR_OK) && status != (s32)SCE_ERROR_BUSY) {
-            ret = status;
-            goto end;
-        }
-        ret = sceDmacplus_driver_BF0DB45E(0, 0);
-    } while (status != SCE_ERROR_OK);
+    for (;;) {
+        ret = sceDmacplus_driver_D126494B(dst, dst2, src);
+        if (unlikely(ret != SCE_ERROR_OK) && ret != (s32)SCE_ERROR_BUSY)
+            break;
+        status = sceDmacplus_driver_BF0DB45E(0, 0);
+        if (unlikely(ret != SCE_ERROR_OK))
+            continue;
+        ret = status;
+        break;
+    }
 end:
     return ret;
 }
@@ -401,25 +403,20 @@ s32 mpegBaseCscVme(void *dst, void *dst2, void *src)
     s32 status;
     s32 ret;
 
-    status = sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL);
-    if (status < 0)
+    ret = sceKernelPollEventFlag(g_mpegBase.evf, AVCODEC_EVF_AVC | AVCODEC_EVF_MJPEG, SCE_KERNEL_EW_OR, NULL);
+    if (ret < 0)
         return SCE_ERROR_NOT_INITIALIZED;
-    do {
+    for (;;) {
         ret = sceDmacplus_driver_9C492B9B(dst, dst2, src);
-        if (ret != SCE_ERROR_OK)
-            goto failed;
-started:
-        status = ret;
-        ret = sceDmacplus_driver_BF0DB45E(0, 0);
-        if (status != SCE_ERROR_OK)
+        if (unlikely(ret != SCE_ERROR_OK) && ret != (s32)SCE_ERROR_BUSY)
+            break;
+        status = sceDmacplus_driver_BF0DB45E(0, 0);
+        if (unlikely(ret != SCE_ERROR_OK))
             continue;
-        return ret;
-
-failed:
-        if (ret == (s32)SCE_ERROR_BUSY)
-            goto started;
-        return ret;
-    } while (1);
+        ret = status;
+        break;
+    }
+    return ret;
 }
 
 /* Converts the macroblock columns of range in one go (when range is as high as the frame). */
