@@ -41,7 +41,7 @@ kd/libparse_uri                   11   32
 kd/libupdown                      35   53
 kd/loadcore                       33   87
 kd/loadexec                       32   57
-kd/lowio                         166  430
+kd/lowio                         390  430
 kd/mcctrl                         15   22
 kd/mediaman                       34   49
 kd/memab                          10   27

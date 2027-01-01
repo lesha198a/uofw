@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching ███████████████████████░░░░░░░░░░░░░░░░░  58.3%  3244 / 5560 functions of the measured modules
+Matching ████████████████████████░░░░░░░░░░░░░░░░  62.4%  3468 / 5560 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -65,7 +65,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | libupdown | [`src/kd/libupdown`](src/kd/libupdown) | 15712 | ✅ builds | 35 / 53 |
 | loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 33 / 87 |
 | loadexec | [`src/kd/loadexec`](src/kd/loadexec) | 56012 | ✅ builds | 32 / 57 |
-| lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 166 / 430 |
+| lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 390 / 430 |
 | mcctrl | [`src/kd/mcctrl`](src/kd/mcctrl) | 5462 | ✅ builds | 15 / 22 |
 | me_wrapper | [`src/kd/me_wrapper`](src/kd/me_wrapper) | 12662 | ✅ builds | 10 / 42 |
 | mediaman | [`src/kd/mediaman`](src/kd/mediaman) | 6016 | ✅ builds | 34 / 49 |
