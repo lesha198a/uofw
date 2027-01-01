@@ -2,10 +2,11 @@
 # See the file COPYING for copying permission.
 
 TARGET = libparse_http
-OBJS = libparse_http.o
+OBJS = libparse_http.o libc.o
 
 LIBS = -lKernel_Library
 
-MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fnew-ra
+libc.o: MATCHING_CFLAGS = $(MATCHING_BASE) -O2
 
 include $(ROOT_DIR)/lib/build.mak

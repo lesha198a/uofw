@@ -17,6 +17,8 @@
 #include <net/lib_http.h>
 #include <net/lib_parse_http.h>
 
+#include "libc.h"
+
 SCE_MODULE_INFO("SceParseHTTPheader_Library", SCE_MODULE_ATTR_EXCLUSIVE_LOAD | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 1);
 SCE_SDK_VERSION(SDK_VERSION);
 
@@ -37,7 +39,7 @@ SCE_SDK_VERSION(SDK_VERSION);
 #define CTYPE_XDIGIT    0x40
 
 /* Index with (signed char)c + 1, so that EOF (-1) maps to entry 0. Characters >= 0x80 index before the table. */
-#define CTYPE(c)        (g_ctype[(s32)(c) + 1])
+#define CTYPE(c)        ((g_ctype + 1)[(s32)(c)])
 
 #define IS_DIGIT(c)     (CTYPE(c) & CTYPE_DIGIT)
 #define IS_SPACE(c)     (CTYPE(c) & CTYPE_SPACE)
@@ -67,15 +69,13 @@ static s32 parseHttpVersion(const char *line, u32 len, s32 *major, s32 *minor);
 static s32 parseHttpStatusCode(const char *line, u32 len, s32 *code);
 static s32 parseHttpReasonPhrase(const char *line, u32 len, const char **phrase, u32 *phraseLen);
 static s32 parseHttpStrncasecmp(const char *s1, const char *s2, u32 n);
-static u32 parseHttpStrlen(const char *s);
-static s32 parseHttpStrncmp(const char *s1, const char *s2, s32 n);
 
 /* Subroutine sceParseHttpStatusLine - Address 0x00000000 */
 s32 sceParseHttpStatusLine(const char *statusLine, u32 lineLen, s32 *httpVersionMajor, s32 *httpVersionMinor,
     s32 *statusCode, const char **reasonPhrase, u32 *phraseLen)
 {
     s32 ret;
-    const char *cur;
+    const char *cur = statusLine;
 
     if (_sceKernelCheckThreadStack() < PARSE_HTTP_STATUS_LINE_STACK)
         return PARSE_HTTP_ERROR_STACK;
@@ -88,25 +88,27 @@ s32 sceParseHttpStatusLine(const char *statusLine, u32 lineLen, s32 *httpVersion
         return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_VALUE;
 
     /* "HTTP/<major>.<minor> " */
-    ret = parseHttpVersion(statusLine, lineLen, httpVersionMajor, httpVersionMinor);
-    lineLen -= ret;
+    ret = parseHttpVersion(cur, lineLen, httpVersionMajor, httpVersionMinor);
     if (ret < 0)
         return ret;
-    cur = statusLine + ret;
+    cur += ret;
+    lineLen -= ret;
 
     /* "<3 digits>" */
     ret = parseHttpStatusCode(cur, lineLen, statusCode);
     if (ret < 0)
         return ret;
     cur += ret;
+    lineLen -= ret;
 
     /* The rest of the line, up to (and without) "\r\n" or "\n". */
-    ret = parseHttpReasonPhrase(cur, lineLen - ret, reasonPhrase, phraseLen);
+    ret = parseHttpReasonPhrase(cur, lineLen, reasonPhrase, phraseLen);
     if (ret < 0)
         return ret;
+    cur += ret;
 
     /* Size of the whole status line, including its line ending. */
-    return cur + ret - statusLine;
+    return cur - statusLine;
 }
 
 /* Subroutine sceParseHttpResponseHeader - Address 0x00000118 */
@@ -115,13 +117,9 @@ s32 sceParseHttpResponseHeader(const char *header, u32 headerLen, const char *fi
 {
     u32 i;
     u32 start;
-    u32 next;
-    const char *cur;
-    SceBool lineStart;
-    SceBool crlf;
-
-    lineStart = SCE_TRUE;
-    crlf = SCE_FALSE;
+    SceBool lineStart = SCE_TRUE;
+    SceBool crlf = SCE_FALSE;
+    SceBool found = SCE_FALSE;
 
     if (_sceKernelCheckThreadStack() < PARSE_HTTP_RESPONSE_HEADER_STACK)
         return PARSE_HTTP_ERROR_STACK;
@@ -129,36 +127,35 @@ s32 sceParseHttpResponseHeader(const char *header, u32 headerLen, const char *fi
     if (header == NULL)
         return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
 
-    if (fieldName == NULL || fieldValue == NULL)
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_VALUE;
-
-    if (valueLen == NULL)
+    if (fieldName == NULL || fieldValue == NULL || valueLen == NULL)
         return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_VALUE;
 
     /* Look for a line starting with "<fieldName>:" (case insensitive), skipping continuation lines. */
     for (i = 0; i < headerLen; i++) {
-        cur = &header[i];
         if (lineStart) {
             lineStart = SCE_FALSE;
-            if (!IS_SPACE(*cur) && parseHttpStrlen(fieldName) < headerLen - i
-                && parseHttpStrncasecmp(fieldName, cur, parseHttpStrlen(fieldName)) == 0
-                && header[i + parseHttpStrlen(fieldName)] == ':')
+            if (!IS_SPACE(header[i]) && parseHttpStrlen(fieldName) < headerLen - i
+                && parseHttpStrncasecmp(fieldName, &header[i], parseHttpStrlen(fieldName)) == 0
+                && header[i + parseHttpStrlen(fieldName)] == ':') {
+                found = SCE_TRUE;
+                i += parseHttpStrlen(fieldName);
                 break;
+            }
         }
-        if (*cur == '\n')
+        if (header[i] == '\n')
             lineStart = SCE_TRUE;
     }
-    if (i >= headerLen)
+    if (!found)
         return SCE_HTTP_ERROR_PARSE_HTTP_NOT_FOUND;
-
-    i += parseHttpStrlen(fieldName);
     if (headerLen < i || header[i] != ':')
         return SCE_HTTP_ERROR_PARSE_HTTP_NOT_FOUND;
     i++;
 
     /* Skip the white space after the colon. */
-    while (i < headerLen && IS_SPACE(header[i]))
-        i++;
+    for (; i < headerLen; i++) {
+        if (!IS_SPACE(header[i]))
+            break;
+    }
 
     /*
      * The value ends at the first line ending that is not followed by a continuation line (one starting with a
@@ -166,18 +163,16 @@ s32 sceParseHttpResponseHeader(const char *header, u32 headerLen, const char *fi
      * the last line ending is taken to be "\r\n" as well.
      */
     start = i;
-    while (i < headerLen) {
-        next = i + 1;
+    for (; i < headerLen; i++) {
         if (header[i] == '\n') {
             if (i != 1 && header[i - 1] == '\r')
                 crlf = SCE_TRUE;
-            if (next < headerLen && header[i + 1] != ' ' && header[i + 1] != '\t') {
-                i -= (crlf == SCE_TRUE);
-                headerLen = i;
+            if (i + 1 < headerLen && header[i + 1] != ' ' && header[i + 1] != '\t') {
+                headerLen = i - (crlf == SCE_TRUE);
+                i = headerLen;
                 break;
             }
         }
-        i = next;
     }
 
     *fieldValue = header + start;
@@ -191,84 +186,115 @@ s32 sceParseHttpResponseHeader(const char *header, u32 headerLen, const char *fi
  * Parses "HTTP/<major>.<minor> " (at least one digit each) and returns its length, space included.
  * Stops on the first non-digit, without checking it against len.
  */
-/* Subroutine sub_000003A0 - Address 0x000003A0 */
+/* Subroutine parseHttpVersion - Address 0x000003A0 */
 static s32 parseHttpVersion(const char *line, u32 len, s32 *major, s32 *minor)
 {
     s32 i;
+    s32 ret;
 
     *major = 0;
     *minor = 0;
 
-    if (len < 9)
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
-
-    if (parseHttpStrncmp(line, "HTTP/", 5) != 0)
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+    if (len < 9) {
+        ret = SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+        goto end;
+    }
+    ret = parseHttpStrncmp(line, "HTTP/", 5);
+    if (ret != 0) {
+        ret = SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+        goto end;
+    }
 
     i = 5;
-    if (!IS_DIGIT(line[i]))
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
-    do
-        *major = *major * 10 + line[i++] - '0';
-    while (IS_DIGIT(line[i]));
+    if (!IS_DIGIT(line[i])) {
+        ret = SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+        goto end;
+    }
+    while (IS_DIGIT(line[i])) {
+        *major = *major * 10 + line[i] - '0';
+        i++;
+    }
 
-    if (line[i++] != '.')
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+    if (line[i] != '.') {
+        ret = SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+        goto end;
+    }
+    i++;
 
-    if (!IS_DIGIT(line[i]))
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
-    do
-        *minor = *minor * 10 + line[i++] - '0';
-    while (IS_DIGIT(line[i]));
+    if (!IS_DIGIT(line[i])) {
+        ret = SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+        goto end;
+    }
+    while (IS_DIGIT(line[i])) {
+        *minor = *minor * 10 + line[i] - '0';
+        i++;
+    }
 
-    if (line[i] != ' ')
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
-
-    return i + 1;
+    if (line[i] != ' ') {
+        ret = SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+        goto end;
+    }
+    i++;
+    ret = i;
+end:
+    return ret;
 }
 
 /* Parses the three-digit status code (what follows it is not checked) and returns its length, 3. */
-/* Subroutine sub_00000510 - Address 0x00000510 */
+/* Subroutine parseHttpStatusCode - Address 0x00000510 */
 static s32 parseHttpStatusCode(const char *line, u32 len, s32 *code)
 {
-    if (len < 4)
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+    s32 ret;
 
-    if (!IS_DIGIT(line[0]) || !IS_DIGIT(line[1]) || !IS_DIGIT(line[2]))
-        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+    if (len < 4) {
+        ret = SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+        goto end;
+    }
+    if (!IS_DIGIT(line[0]) || !IS_DIGIT(line[1]) || !IS_DIGIT(line[2])) {
+        ret = SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+        goto end;
+    }
 
     *code = (line[0] - '0') * 100 + (line[1] - '0') * 10 + (line[2] - '0');
-    return 3;
+    ret = 3;
+end:
+    return ret;
 }
 
 /*
  * Returns the text up to the first "\n" (without "\r\n" or "\n") and the length up to after the "\n".
  * Reads up to line[len], one byte past len.
  */
-/* Subroutine sub_0000061C - Address 0x0000061C */
+/* Subroutine parseHttpReasonPhrase - Address 0x0000061C */
 static s32 parseHttpReasonPhrase(const char *line, u32 len, const char **phrase, u32 *phraseLen)
 {
     u32 i;
     SceBool cr;
+    SceBool found;
 
+    i = 0;
     cr = SCE_FALSE;
-    for (i = 0; i <= len; i++) {
+    found = SCE_FALSE;
+    for (; i <= len; i++) {
         if (line[i] == '\n') {
-            if (i != 0)
-                cr = (line[i - 1] == '\r');
-            if (cr)
-                *phraseLen = i - 1;
-            else
-                *phraseLen = i;
-            *phrase = line;
-            return i + 1;
+            if (i != 0 && line[i - 1] == '\r')
+                cr = SCE_TRUE;
+            found = SCE_TRUE;
+            break;
         }
     }
-    return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+    if (!found)
+        return SCE_HTTP_ERROR_PARSE_HTTP_INVALID_RESPONSE;
+    if (cr)
+        *phraseLen = i - 1;
+    else
+        *phraseLen = i;
+    *phrase = line;
+    return i + 1;
 }
 
 /* strncasecmp() with ASCII case folding (lower case to upper case) through g_ctype. */
-/* Subroutine sub_000005A0 - Address 0x000005A0 */
+/* Subroutine parseHttpStrncasecmp - Address 0x000005A0 */
 static s32 parseHttpStrncasecmp(const char *s1, const char *s2, u32 n)
 {
     u32 i;
@@ -278,42 +304,15 @@ static s32 parseHttpStrncasecmp(const char *s1, const char *s2, u32 n)
 
     diff = 0;
     for (i = 0; i < n; i++) {
-        c1 = *s1++;
-        c2 = *s2++;
-        diff = (c1 - ((CTYPE(c1) & CTYPE_LOWER) ? 32 : 0)) - (c2 - ((CTYPE(c2) & CTYPE_LOWER) ? 32 : 0));
+        c1 = *s1 - ((CTYPE(*s1) & CTYPE_LOWER) ? 32 : 0);
+        c2 = *s2 - ((CTYPE(*s2) & CTYPE_LOWER) ? 32 : 0);
+        diff = c1 - c2;
         if (diff != 0)
             return diff;
-        if (c1 == '\0')
+        if (*s1 == '\0')
             return 0;
+        s1++;
+        s2++;
     }
     return diff;
-}
-
-/* Subroutine sub_00000698 - Address 0x00000698 */
-static u32 parseHttpStrlen(const char *s)
-{
-    u32 len = 0;
-
-    if (s == NULL)
-        return 0;
-    while (*s++ != '\0')
-        len++;
-    return len;
-}
-
-/* Subroutine sub_000006CC - Address 0x000006CC */
-static s32 parseHttpStrncmp(const char *s1, const char *s2, s32 n)
-{
-    if (s1 == NULL || s2 == NULL) {
-        if (s1 == s2)
-            return 0;
-        return (s1 == NULL) ? -1 : 1;
-    }
-    n--;
-    while (n >= 0 && *s1 == *s2++) {
-        if (*s1++ == '\0')
-            return 0;
-        n--;
-    }
-    return (n < 0) ? 0 : *s1 - *(s2 - 1);
 }
