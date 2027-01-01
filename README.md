@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching ███████████████████████░░░░░░░░░░░░░░░░░  57.6%  3201 / 5558 functions of the measured modules
+Matching ███████████████████████░░░░░░░░░░░░░░░░░  57.6%  3202 / 5558 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -96,7 +96,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | np_matching2 |  | 203490 | ⬜ to do | - |
 | np_service |  | 78256 | ⬜ to do | - |
 | npdrm | [`src/kd/npdrm`](src/kd/npdrm) | 18444 | 🚧 incomplete | - |
-| openpsid | [`src/kd/openpsid`](src/kd/openpsid) | 16512 | ✅ builds | 6 / 28 |
+| openpsid | [`src/kd/openpsid`](src/kd/openpsid) | 16512 | ✅ builds | 7 / 28 |
 | pops |  | 1134970 | ⬜ to do | - |
 | popsman |  | 21192 | ⬜ to do | - |
 | power | [`src/kd/power`](src/kd/power) | 32458 | ✅ builds | 92 / 139 |
