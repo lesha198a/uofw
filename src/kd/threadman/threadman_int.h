@@ -176,8 +176,13 @@ static inline void threadmanResumeIntrSync(s32 intr)
 }
 
 /** The bit of a priority in g_threadman.readyBitmap[THREADMAN_READY_INDEX(priority)] (a rotation of 0x80000000). */
-/* PARITY-Q034: ready bit as a rotation with % 32, the form GCC turns into the original's rotr */
+/* PARITY-Q034: GCC turns this into the original's rotr. The original compiler only does so without the % 32, which
+ * makes the shifts undefined for other compilers. */
+#if __GNUC__ < 4
+#define THREADMAN_READY_BIT(prio)           ((0x80000000 >> (prio)) | (0x80000000 << (32 - (prio))))
+#else
 #define THREADMAN_READY_BIT(prio)           ((0x80000000 >> ((prio) % 32)) | (0x80000000 << (32 - (prio) % 32)))
+#endif
 
 /** A thread is deleted when less than this many bytes are left on its stack. */
 #define SCE_THREADMAN_MIN_FREE_STACK        (0x40)

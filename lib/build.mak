@@ -58,8 +58,9 @@ CFLAGS += -DINSTALLER
 OBJS := $(PATCH_OBJS) $(OBJS)
 endif
 
-# MATCHING=1: compile the C files with a recreation of the compiler used for the original modules (GCC 3.3.6 + PSP
-# patches, https://github.com/libcg/psp-gcc branch allegrex-v3.3.6-replica), to compare the code with the original.
+# MATCHING=1: compile the C files with a recreation of the compiler used for the original modules, to compare the code
+# with the original: GCC 3.3.6 with the PSP patches of https://github.com/krystalgamer/psp-compiler-ground (psp-gcc
+# 1.11.0, with -mext) and of https://github.com/libcg/psp-gcc (branch allegrex-v3.3.6-replica).
 # OLDGCC is the directory of the recreated compiler. MATCHING_CC is the command that runs it (C file, -o, flags follow).
 # Every module sets MATCHING_CFLAGS: normally $(MATCHING_BASE) and the optimisation level that fits the original best.
 # The modules do not all match yet: docs/matching.txt has the number of identical functions.
