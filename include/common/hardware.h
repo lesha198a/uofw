@@ -164,10 +164,10 @@
 // RO memory for the commands
 // Each type a command is executed by the GE, its value, including arguments,
 // is saved there.
-#define HW_GE_CMD(i)    HW(0xBD400800 + i * 4)
+#define HW_GE_CMD(i)    HW(0xBD400800 + (i) * 4)
 // RO registers for the different matrices
 #define HW_GE_BONES     ((vs32*)HWPTR(0xBD400C00))
-#define HW_GE_BONE(i)   ((vs32*)HWPTR(0xBD400C00 + i * 48))
+#define HW_GE_BONE(i)   ((vs32*)HWPTR(0xBD400C00 + (i) * 48))
 #define HW_GE_WORLDS    ((vs32*)HWPTR(0xBD400D80))
 #define HW_GE_VIEWS     ((vs32*)HWPTR(0xBD400DB0))
 #define HW_GE_PROJS     ((vs32*)HWPTR(0xBD400DE0))

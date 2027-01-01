@@ -599,7 +599,6 @@ int sceGeSetCmd(u32 cmdOff, u32 cmd)
                 if ((oldState & 0x200) != 0) { // Double-nested call
                     // 0E48 dup
                     ret = SCE_ERROR_NOT_IMPLEMENTED;
-                    goto end;
                 } else if ((oldState & 0x100) == 0) { // Not a nested call
                     // 0E24
                     // Set the return address, jump, set the callee flag and set the destination address
@@ -632,7 +631,6 @@ int sceGeSetCmd(u32 cmdOff, u32 cmd)
                 // 0E48 dup
                 // Cannot return from a non-called code!
                 ret = SCE_ERROR_NOT_IMPLEMENTED;
-                goto end;
             } else {
                 // Jump to the return address and restore OADR, and set to non-called state
                 listAddr = HW_GE_RADR1;
@@ -659,20 +657,16 @@ int sceGeSetCmd(u32 cmdOff, u32 cmd)
     } else if (cmdOff == SCE_GE_CMD_PRIM || cmdOff == SCE_GE_CMD_BEZIER || cmdOff == SCE_GE_CMD_SPLINE) {
         // Check if the vertex address is valid
         int addr = HW_GE_VADR;
-        if (!GE_VALID_ADDR(addr)) {
+        if (!GE_VALID_ADDR(addr))
             ret = SCE_ERROR_INVALID_POINTER;
-            goto end;
-        }
 
         // 0F14
         // Check if the index address, if set, is valid
         if (((HW_GE_CMD(SCE_GE_CMD_VTYPE) >> 11) & 3) != 0)
         {
             int addr = HW_GE_IADR;
-            if (!GE_VALID_ADDR(addr)) {
+            if (!GE_VALID_ADDR(addr))
                 ret = SCE_ERROR_INVALID_POINTER;
-                goto end;
-            }
         }
         // 0F70
         // Check if the texture address, if set, is valid
@@ -685,7 +679,6 @@ int sceGeSetCmd(u32 cmdOff, u32 cmd)
                 if (!GE_VALID_ADDR(addr)) {
                     // 1028
                     ret = SCE_ERROR_INVALID_POINTER;
-                    goto end;
                 }
                 // 1030
             }
@@ -698,10 +691,8 @@ int sceGeSetCmd(u32 cmdOff, u32 cmd)
         int i;
         for (i = 0; i <= count; i++) {
             int addr = ((HW_GE_CMD(SCE_GE_CMD_TBW0 + i) & 0x00FF0000) << 8) | (HW_GE_CMD(SCE_GE_CMD_TBP0 + i) & 0x00FFFFFF);
-            if (!GE_VALID_ADDR(addr)) {
+            if (!GE_VALID_ADDR(addr))
                 ret = SCE_ERROR_INVALID_POINTER;   // 1390
-                goto end;
-            }
             // 1398
         }
     } else if (cmdOff == SCE_GE_CMD_CLOAD) {
@@ -720,9 +711,11 @@ int sceGeSetCmd(u32 cmdOff, u32 cmd)
         if (!GE_VALID_ADDR(addr1) || !GE_VALID_ADDR(addr2)) {
             // 11B8
             ret = SCE_ERROR_INVALID_POINTER;
-            goto end;
         }
     }
+    // All checks above are done even if one of them fails
+    if (ret != 0)
+        goto end;
     // 0BB0
     int cmdBuf[32];
     // 0BB8
@@ -2594,7 +2587,7 @@ int sceGeBreak(u32 resetQueue, void *arg1)
                 // 4258
                 if (activeDl->signal == SCE_GE_DL_SIGNAL_SYNC) {
                     // 42D4
-                    activeDl->list += 2;
+                    activeDl->list = (int *)activeDl->list + 2;
                 }
                 // 4268
             }
@@ -3057,9 +3050,10 @@ int sceGeDebugContinue(int byStep)
         if ((op == SCE_GE_CMD_JUMP || op == SCE_GE_CMD_BJUMP) || (op == SCE_GE_CMD_CALL && byStep == 1))
         {
             // 4DCC
-            if (op != SCE_GE_CMD_BJUMP || (flag & 2) == 0) // 5038
-                nextCmdPtr1 = (int *)((((HW_GE_CMD(SCE_GE_CMD_BASE) << 8) & 0xFF000000)
-                                      | (curCmd & 0x00FFFFFF)) + HW_GE_OADR);
+            nextCmdPtr1 = (int *)((((HW_GE_CMD(SCE_GE_CMD_BASE) << 8) & 0xFF000000)
+                                  | (curCmd & 0x00FFFFFF)) + HW_GE_OADR);
+            if (op == SCE_GE_CMD_BJUMP && (flag & 2) != 0) // 5038
+                nextCmdPtr1 = cmdPtr + 1;
             // 4DFC
         }
         // 4E00
@@ -3239,6 +3233,7 @@ int sceGeUnsetCallback(int cbId)
  * @param cmd The crashed command.
  * @param err 0 if it is an alignment bug, 1 if it is an overflow bug, 2 if it is an underflow bug.
  */
+/* Subroutine _sceGeListError - Address 0x00005294 */
 void _sceGeListError(u32 cmd, int err)  // err: 0 = alignment problem, 1: overflow, 2: underflow
 {
     int op = (cmd >> 16) & 0xFF;
@@ -3454,7 +3449,7 @@ void _sceGeListLazyFlush()
         int dlId = lazy->dlId;
         void *stall = lazy->stall;
         lazy->dlId = -1;
-        lazy->max = 0;
+        lazy->count = 0;
         sceGeListUpdateStallAddr(dlId, stall);
     }
 }
