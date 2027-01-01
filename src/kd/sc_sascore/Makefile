@@ -6,6 +6,6 @@ OBJS = sascore.o p3da.o
 
 LIBS = -lsceMeCore_driver -lsceMeMemory_driver -lUtilsForKernel -lThreadManForKernel -lSysMemForKernel
 
-MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fnew-ra
 
 include $(ROOT_DIR)/lib/build.mak

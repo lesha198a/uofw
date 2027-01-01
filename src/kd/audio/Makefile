@@ -8,7 +8,7 @@ DEBUG = 0
 
 LIBS = -lsceCodec_driver -lInterruptManagerForKernel -lSysclibForKernel -lThreadManForKernel -lsceSysEventForKernel -lSysMemForKernel -lDmacManForKernel -lsceDdr_driver -lsceSysreg_driver -lsceClockgen_driver -lUtilsForKernel
 
-MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fnew-ra
 
 include $(ROOT_DIR)/lib/build.mak
 
