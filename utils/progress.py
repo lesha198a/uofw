@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Regenerate the progress section at the top of README.md.
 
-Reads the module list in docs/modules.txt and MODULES in the top Makefile. Run it after adding a module to
-MODULES; with --check it only reports (exit code 1) whether README.md is out of date.
+Reads the module list in docs/modules.txt, MODULES in the top Makefile and the numbers of byte-identical functions in
+docs/matching.txt (measured with a MATCHING=1 build, see lib/build.mak). Run it after adding a module to MODULES; with --check it only reports (exit code 1) whether README.md is out of date.
 """
 import re
 import sys
@@ -36,39 +36,54 @@ def load_modules():
     return modules
 
 
+def load_matching():
+    path = ROOT / "docs/matching.txt"
+    lines = [line.split("#")[0].split() for line in path.read_text().splitlines()] if path.exists() else []
+    return {f[0]: (int(f[1]), int(f[2])) for f in lines if f}
+
+
 def bar(label, done, total, text):
     filled = WIDTH * done // total
     return f"{label:<8} {'█' * filled}{'░' * (WIDTH - filled)} {100 * done / total:5.1f}%  {text}"
 
 
-def render(modules):
+def render(modules, matching):
     done = [m for m in modules if m[3] == "done"]
     incomplete = sum(m[3] == "incomplete" for m in modules)
     size, total = sum(m[2] for m in done), sum(m[2] for m in modules)
+    matching = {m[1]: matching[m[1]] for m in modules if m[1] in matching}
+    same, functions = sum(m[0] for m in matching.values()), sum(m[1] for m in matching.values())
     out = [
         BEGIN,
         "```",
         bar("Modules", len(done), len(modules), f"{len(done)} / {len(modules)}"),
         bar("Size", size, total, f"{size // 1024} / {total // 1024} KiB"),
+        bar("Matching", same, functions or 1, f"{same} / {functions} functions of the measured modules"),
         "```",
         "",
         f"6.60 kernel modules whose source builds, by count and by size of the original PRX. {incomplete} more are incomplete.",
         "",
+        "Matching: functions whose code is byte-identical to the original when built with `MATCHING=1` (a recreation of the "
+        "original compiler), out of all functions of the original module. Addresses filled in by the linker are not "
+        "compared. The normal build uses a modern compiler and does not match. A function that is not identical is not "
+        "necessarily wrong: often only registers or the order of instructions differ.",
+        "",
         "<details>",
         "<summary>All modules</summary>",
         "",
-        "| Module | Source | Original size | Status |",
-        "|---|---|--:|---|",
+        "| Module | Source | Original size | Status | Byte-identical functions |",
+        "|---|---|--:|---|--:|",
     ]
     for name, src, nbytes, state in modules:
         link = f"[`src/{src}`](src/{src})" if state != "todo" else ""
-        out.append(f"| {name} | {link} | {nbytes} | {LABELS[state]} |")
+        identical = "{} / {}".format(*matching[src]) if src in matching else "-"
+        out.append(f"| {name} | {link} | {nbytes} | {LABELS[state]} | {identical} |")
     return "\n".join(out + ["", "</details>", END])
 
 
 def main():
     text = README.read_text()
-    section = render(load_modules())
+    section = render(load_modules(), load_matching())
     if BEGIN not in text or END not in text:
         sys.exit("progress markers not found in README.md")
     head, rest = text.split(BEGIN, 1)
@@ -77,7 +92,7 @@ def main():
         sys.exit("README.md is out of date: run utils/progress.py" if new != text else 0)
     if new != text:
         README.write_text(new)
-    print("\n".join(section.splitlines()[2:4]))
+    print("\n".join(section.splitlines()[2:5]))
 
 
 main()
