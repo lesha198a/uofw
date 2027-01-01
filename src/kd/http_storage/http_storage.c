@@ -40,34 +40,36 @@ s32 sceHttpStorageOpen(s32 index, s32 flags, SceMode mode)
     SceUID fd;
     s32 oldK1 = pspShiftK1();
 
-    //0x24
     if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
-        //0x50
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_ID;
-    }
-
-    //0x48
-    if (g_fd[index] != -1) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_ALREADY;
-    }
-
-    mode &= 0x1A4;
-    //0x88
-    if (index == HTTP_STORAGE_AUTH)
-        fd = sceIoOpen("flash1:/net/http/auth.dat", (flags & 0x02000603) | 0x04000000, mode & 0x1A4);
-    else if (index == HTTP_STORAGE_COOKIE) //0x94
-        fd = sceIoOpen("flash1:/net/http/cookie.dat", (flags & 0x02000603) | 0x04000000, mode & 0x1A4);
-    else
         fd = SCE_ERROR_INVALID_ID;
-
-    //0xA0
-    if (fd >= 0) {
-        g_fd[index] = fd;
-        pspSetK1(oldK1);
-        return SCE_ERROR_OK;
+        goto failed;
     }
+    if (g_fd[index] != -1) {
+        fd = SCE_ERROR_ALREADY;
+        goto failed;
+    }
+
+    flags &= 0x02000603;
+    mode &= 0x1A4;
+    flags |= 0x04000000;
+    switch (index) {
+    case HTTP_STORAGE_AUTH:
+        fd = sceIoOpen("flash1:/net/http/auth.dat", flags, mode);
+        break;
+    case HTTP_STORAGE_COOKIE:
+        fd = sceIoOpen("flash1:/net/http/cookie.dat", flags, mode);
+        break;
+    default:
+        fd = SCE_ERROR_INVALID_ID;
+        break;
+    }
+    if (fd < 0)
+        goto failed;
+    g_fd[index] = fd;
+    pspSetK1(oldK1);
+    return SCE_ERROR_OK;
+
+failed:
     pspSetK1(oldK1);
     return fd;
 }
@@ -79,21 +81,20 @@ Exported in sceHttpStorage
 */
 s32 sceHttpStorageClose(s32 index)
 {
+    s32 ret = SCE_ERROR_OK;
     s32 oldK1 = pspShiftK1();
 
-    //0x110
     if ((u32)index >= HTTP_STORAGE_NUM_FILES) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_ID;
+        ret = SCE_ERROR_INVALID_ID;
+        goto end;
     }
-
-    //0x11C
     if (g_fd[index] >= 0) {
         sceIoClose(g_fd[index]);
         g_fd[index] = -1;
     }
+end:
     pspSetK1(oldK1);
-    return SCE_ERROR_OK;
+    return ret;
 }
 
 /*
@@ -201,20 +202,22 @@ s32 sceHttpStorageGetstat(s32 index, SceIoStat *stat)
     s32 ret;
     s32 oldK1 = pspShiftK1();
 
-    //0x310
     if (!pspK1PtrOk(stat)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_ARGUMENT;
+        ret = SCE_ERROR_INVALID_ARGUMENT;
+        goto end;
     }
-
-    //0x318
-    if (index == HTTP_STORAGE_AUTH)
+    switch (index) {
+    case HTTP_STORAGE_AUTH:
         ret = sceIoGetstat("flash1:/net/http/auth.dat", stat);
-    else if (index == HTTP_STORAGE_COOKIE) //0x320
+        break;
+    case HTTP_STORAGE_COOKIE:
         ret = sceIoGetstat("flash1:/net/http/cookie.dat", stat);
-    else
+        break;
+    default:
         ret = SCE_ERROR_INVALID_ID;
-
+        break;
+    }
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -226,7 +229,7 @@ Exported in sceHttpStorage_driver
 */
 s32 sceHttpStorageEnd(SceSize args __attribute__((unused)), const void *argp __attribute__((unused)))
 {
-    s32 i;
+    u32 i;
 
     for (i = 0; i < HTTP_STORAGE_NUM_FILES; i++) {
         //0x394
@@ -268,39 +271,37 @@ s32 sceHttpStorage_bridge_04EF00F8(ScePsCode *psCode)
     SceUID modId = -1;
     s32 modResult;
     s32 status;
-    s32 res;
+    s32 ret;
     s32 oldK1 = pspShiftK1();
 
-    //0x47C
     if (!pspK1StaBufOk(psCode, sizeof(ScePsCode))) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
 
-    res = sceKernelSearchModuleByName("sceChkreg");
-    //0x4A4
-    if (res == (s32)SCE_ERROR_KERNEL_UNKNOWN_MODULE) {
-        modId = sceKernelLoadModuleForKernel("flash0:/kd/chkreg.prx", 0, NULL);
-        //0x52C
-        if (modId < 0) {
-            pspSetK1(oldK1);
-            return modId;
-        }
-        res = sceKernelStartModule(modId, 0, NULL, &modResult, NULL);
+    ret = sceKernelSearchModuleByName("sceChkreg");
+    if (ret == (s32)SCE_ERROR_KERNEL_UNKNOWN_MODULE) {
+        ret = sceKernelLoadModuleForKernel("flash0:/kd/chkreg.prx", 0, NULL);
+        if (ret < 0)
+            goto end;
+        modId = ret;
+        ret = sceKernelStartModule(modId, 0, NULL, &modResult, NULL);
+        if (ret < 0)
+            goto unload;
     }
-    //0x4AC, 0x540
-    if (res >= 0)
-        res = sceChkregGetPsCode(psCode);
-
-    //0x4C4
+    if (ret < 0)
+        goto end;
+    ret = sceChkregGetPsCode(psCode);
+unload:
     if (modId >= 0) {
         sceKernelStopModule(modId, 0, NULL, NULL, NULL);
         status = sceKernelUnloadModule(modId);
         if (status < 0)
-            res = status;
+            ret = status;
     }
+end:
     pspSetK1(oldK1);
-    return res;
+    return ret;
 }
 
 /*
@@ -315,22 +316,25 @@ s32 sceHttpStorage_bridge_EFE06A20(s32 type, char *buf, SceSize size)
     SceGameInfo *info;
     s32 oldK1 = pspShiftK1();
 
-    //0x57C
-    if (buf == NULL) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_POINTER;
-    }
-
-    //0x594
-    if (!pspK1DynBufOk(buf, size)) {
+    if (buf == NULL || !pspK1DynBufOk(buf, size)) {
         pspSetK1(oldK1);
         return SCE_ERROR_INVALID_POINTER;
     }
 
     info = sceKernelGetGameInfo();
-    //0x5D0
-    if (type == 2) {
-        //0x664
+    switch (type) {
+    case 1:
+        if (size < 13) {
+            pspSetK1(oldK1);
+            return SCE_ERROR_INVALID_SIZE;
+        }
+        if ((u8)info->param_gamedata_id[0] != '\0')
+            strncpy(buf, info->param_gamedata_id, 10);
+        else
+            strncpy(buf, (char *)info->param_product_string, 13);
+        pspSetK1(oldK1);
+        return SCE_ERROR_OK;
+    case 2:
         if (size < 7) {
             pspSetK1(oldK1);
             return SCE_ERROR_INVALID_SIZE;
@@ -338,16 +342,7 @@ s32 sceHttpStorage_bridge_EFE06A20(s32 type, char *buf, SceSize size)
         strncpy(buf, info->param_app_ver, 7);
         pspSetK1(oldK1);
         return SCE_ERROR_OK;
-    }
-
-    //0x5D8
-    if (type >= 3) {
-        //0x644
-        if (type != 3) {
-            pspSetK1(oldK1);
-            return SCE_ERROR_INVALID_ARGUMENT;
-        }
-        //0x650
+    case 3:
         if (size < 7) {
             pspSetK1(oldK1);
             return SCE_ERROR_INVALID_SIZE;
@@ -355,24 +350,8 @@ s32 sceHttpStorage_bridge_EFE06A20(s32 type, char *buf, SceSize size)
         strncpy(buf, info->vsh_version, 7);
         pspSetK1(oldK1);
         return SCE_ERROR_OK;
-    }
-
-    //0x5E4
-    if (type != 1) {
+    default:
         pspSetK1(oldK1);
         return SCE_ERROR_INVALID_ARGUMENT;
     }
-
-    //0x5FC
-    if (size < 13) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_INVALID_SIZE;
-    }
-    //0x60C
-    if (info->param_gamedata_id[0] == '\0')
-        strncpy(buf, (char *)info->param_product_string, 13);
-    else
-        strncpy(buf, info->param_gamedata_id, 10);
-    pspSetK1(oldK1);
-    return SCE_ERROR_OK;
 }
