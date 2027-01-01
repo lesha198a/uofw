@@ -102,10 +102,5 @@ static inline void pspSetSp(int sp)
     asm __volatile__ ("move $sp, %0" : : "r" (sp));
 }
 
-static inline int pspGetRa(void)
-{
-    int ra;
-    asm("move %0, $ra" : "=r" (ra));
-    return ra;
-}
+#define pspGetRa() ((int)__builtin_return_address(0))
 
