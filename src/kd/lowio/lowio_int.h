@@ -27,7 +27,7 @@ s32 nandEnd(SceSize argSize); /* nand.c 0x9834 */
 s32 ddrInit(SceSize argSize, const void *argp); /* ddr_pll.c 0xB014 */
 s32 ddrEnd(SceSize argSize); /* ddr_pll.c 0xB060 */
 
-/* sysreg.c: register bits without an export in 6.60 (clock enable 0xBC100058, I/O enable 0xBC100078). */
+/* sysreg.S: register bits without an export in 6.60 (clock enable 0xBC100058, I/O enable 0xBC100078). */
 s32 sysregDmacplusBusClockEnable(void);     /* 0x0280: bus clock bit 0x10 */
 s32 sysregLcdcClkEnable(void);              /* 0x0768: clock bit 0x40000 */
 s32 sysregLcdcClkDisable(void);             /* 0x0774 */
@@ -46,7 +46,7 @@ s32 sysregIo8000Disable(void);              /* 0x0CB4 */
 s32 sysregIo80000000Enable(void);           /* 0x0CC0: I/O bit 0x80000000 */
 s32 sysregIo80000000Disable(void);          /* 0x0CCC */
 
-/* ddr.c */
+/* ddr.S */
 s32 ddrSetup(void);         /* 0x1194 (returns 0), called by ddrInit */
 s32 ddrRelease(void);       /* 0x119C (returns 0), called by ddrEnd */
 

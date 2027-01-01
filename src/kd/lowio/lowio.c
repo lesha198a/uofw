@@ -11,6 +11,10 @@
 
 #include "lowio_int.h"
 
+SCE_MODULE_INFO("sceLowIO_Driver", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_CANT_STOP | SCE_MODULE_ATTR_EXCLUSIVE_LOAD
+    | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 2);
+SCE_SDK_VERSION(SDK_VERSION);
+
 /* Subroutine module_start - Address 0x00001630 */
 s32 module_start(SceSize argSize, const void *argp)
 {
