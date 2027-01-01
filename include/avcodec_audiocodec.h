@@ -65,7 +65,7 @@ s32 sceAudiocodecInit(SceAudiocodecCodec *info, s32 codec);
 s32 sceAudiocodecInitMonoOut(SceAudiocodecCodec *info, s32 codec);
 s32 sceAudiocodecDecode(SceAudiocodecCodec *info, s32 codec);
 s32 sceAudiocodecGetInfo(SceAudiocodecCodec *info, s32 codec);
-s32 sceAudiocodecAlcExtendParameter(SceAudiocodecCodec *info, s32 codec, s32 *sizeOut);
+s32 sceAudiocodecGetMaxOutputByte(SceAudiocodecCodec *info, s32 codec, s32 *sizeOut);
 s32 sceAudiocodecGetEDRAM(SceAudiocodecCodec *info, s32 codec);
 s32 sceAudiocodecReleaseEDRAM(SceAudiocodecCodec *info);
 

@@ -237,8 +237,8 @@ s32 sceAudiocodecGetInfo(SceAudiocodecCodec *info, s32 codec)
     return ret;
 }
 
-/* Subroutine sceAudiocodecAlcExtendParameter - Address 0x000006E0 */
-s32 sceAudiocodecAlcExtendParameter(SceAudiocodecCodec *info, s32 codec, s32 *sizeOut)
+/* Subroutine sceAudiocodecGetMaxOutputByte - Address 0x000006E0 */
+s32 sceAudiocodecGetMaxOutputByte(SceAudiocodecCodec *info, s32 codec, s32 *sizeOut)
 {
     s32 oldK1;
     s32 size;

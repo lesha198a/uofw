@@ -839,8 +839,7 @@ s32 sceAacGetMaxOutputSample(s32 id)
         return 0x80691103;
     }
 
-    // sceAudiocodec_59176A0F
-    ret = sceAudiocodecAlcExtendParameter(&p->codec, 0x1003, (s32*)&maxOutputSample);
+    ret = sceAudiocodecGetMaxOutputByte(&p->codec, 0x1003, (s32*)&maxOutputSample);
     if (ret < 0) {
         return ret;
     }

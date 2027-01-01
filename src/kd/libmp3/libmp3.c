@@ -1079,7 +1079,7 @@ static s32 mp3SetupInfo(s32 id)
     if (version < 0)
         return version;
 
-    ret = sceAudiocodecAlcExtendParameter(codec, SCE_MP3_CODEC_TYPE, &size);
+    ret = sceAudiocodecGetMaxOutputByte(codec, SCE_MP3_CODEC_TYPE, &size);
     if (ret >= 0)
         ret = (u32)size >> 2;
     info->maxOutputSample = ret;

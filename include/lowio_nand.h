@@ -57,7 +57,7 @@ s32 sceNandSetScramble(u32 scramble);
 s32 sceNandVerifyEcc(u8 *buf, u16 ecc);
 s32 sceNandEraseAllBlock(void);
 s32 sceNandDetectChipMakersBBM(u32 ppn);
-s32 sceNandDumpWearBBMSize(void);
+s32 sceNandDoChcekAllBlock(void);
 s32 sceNandUnlock(void);
 s32 sceNandReadExtraOnly(u32, void*, u32);
 s32 sceNandVerifyBlockWithRetry(u32 ppn, void *user, void *spare);

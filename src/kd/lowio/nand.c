@@ -998,8 +998,9 @@ s32 sceNandDoMarkAsBadBlock(u32 ppn)
     return 0;
 }
 
-/* Subroutine sceNandDumpWearBBMSize - Address 0x0000A5C8 */
-s32 sceNandDumpWearBBMSize(void)
+/* sic: the hash of this spelling is the NID. */
+/* Subroutine sceNandDoChcekAllBlock - Address 0x0000A5C8 */
+s32 sceNandDoChcekAllBlock(void)
 {
     s32 count = 0;
     s32 ret;
