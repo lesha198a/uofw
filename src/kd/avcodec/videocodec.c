@@ -526,9 +526,11 @@ static s32 videocodecCheckDelete(SceVideocodecCodec *info, u32 type)
     s32 ret;
 
     ret = videocodecCheckInfo(info, type);
-    if (ret >= 0 && !pspK1PtrOk(info->unk12))
-        return SCE_ERROR_PRIV_REQUIRED;
-    return ret;
+    if (ret < 0)
+        return ret;
+    if (pspK1PtrOk(info->unk12))
+        return ret;
+    return SCE_ERROR_PRIV_REQUIRED;
 }
 
 /* Checks the picture size and the buffers of sceVideocodec_D95C24D5(), and computes the buffer sizes. */

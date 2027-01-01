@@ -1002,14 +1002,14 @@ static s32 mp4GetAvcParamSetInternal(SceMp4 *mp4, Mp4Track *track, s32 index, Sc
     if (ret != 0)
         return ret;
     ret = mp4LookupAvcParamSet(mp4, track, &sample, &packet);
-    if (ret == 0) {
-        paramSet->sps = packet.sps;
-        paramSet->spsSize = packet.spsSize;
-        paramSet->pps = packet.pps;
-        paramSet->ppsSize = packet.ppsSize;
-        paramSet->nalPrefixSize = packet.nalPrefixSize;
-        paramSet->flags = packet.flags;
-    }
+    if (ret != 0)
+        return ret;
+    paramSet->sps = packet.sps;
+    paramSet->spsSize = packet.spsSize;
+    paramSet->pps = packet.pps;
+    paramSet->ppsSize = packet.ppsSize;
+    paramSet->nalPrefixSize = packet.nalPrefixSize;
+    paramSet->flags = packet.flags;
 
     return ret;
 }
@@ -3200,12 +3200,11 @@ s32 sceMp4AacDecodeInitResource(s32 count)
 
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
-    if (ret < 0)
-        return ret;
-    mp4LockLwMutex(&g_mp4.aacMutex);
-    ret = mp4AacInitResourceWrap(count);
-    mp4UnlockLwMutex(&g_mp4.aacMutex);
-
+    if (ret >= 0) {
+        mp4LockLwMutex(&g_mp4.aacMutex);
+        ret = mp4AacInitResourceWrap(count);
+        mp4UnlockLwMutex(&g_mp4.aacMutex);
+    }
     return ret;
 }
 
@@ -3248,12 +3247,11 @@ s32 sceMp4AacDecodeExit(const s32 *id)
 
     MP4_CHECK_STACK(4080);
     ret = mp4IsInitialized();
-    if (ret < 0)
-        return ret;
-    mp4LockLwMutex(&g_mp4.aacMutex);
-    ret = mp4AacCloseSlot(id);
-    mp4UnlockLwMutex(&g_mp4.aacMutex);
-
+    if (ret >= 0) {
+        mp4LockLwMutex(&g_mp4.aacMutex);
+        ret = mp4AacCloseSlot(id);
+        mp4UnlockLwMutex(&g_mp4.aacMutex);
+    }
     return ret;
 }
 

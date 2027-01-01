@@ -419,15 +419,21 @@ s32 sceNetAdhocDiscoverRequestSuspend(void)
 {
     s32 ret;
 
-    if (_sceKernelCheckThreadStack() < ADHOC_DISCOVER_STACK)
-        return ADHOC_DISCOVER_ERROR_STACK;
+    if (_sceKernelCheckThreadStack() < ADHOC_DISCOVER_STACK) {
+        ret = ADHOC_DISCOVER_ERROR_STACK;
+        goto end;
+    }
 
-    if (g_suspendPending == 0 || g_state != DISCOVER_STATE_NONE)
-        return SCE_NET_ADHOC_DISCOVER_ERROR_NO_SUSPEND;
+    if (g_suspendPending != 0 && g_state == DISCOVER_STATE_NONE) {
+        ret = sceNetAdhocctlRequestSuspend();
+        if (ret >= 0)
+            g_suspendPending = 0;
+    } else {
+        ret = SCE_NET_ADHOC_DISCOVER_ERROR_NO_SUSPEND;
+    }
+    return ret;
 
-    ret = sceNetAdhocctlRequestSuspend();
-    if (ret >= 0)
-        g_suspendPending = 0;
+end:
     return ret;
 }
 

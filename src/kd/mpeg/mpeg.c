@@ -342,16 +342,18 @@ static SceMpegStream *mpegRegistStreamInternal(SceMpeg *mpeg, s32 type, s32 ch)
 
     mpegLockLwMutex(&work->dataMutex);
     stream = mpegFindStreamEntry(mpegMakeStreamId(type, ch), work, 2);
-    if (stream != (void *)-1) {
-        if (type == SCE_MPEG_STREAM_AVC)
-            epBuf = work->epBuf + ch * SCE_MPEG_PACKET_SIZE;
-        if (mpegInitStream(mpeg, type, ch, epBuf, stream) == 0) {
-            mpegUnlockLwMutex(&work->dataMutex);
-            return stream;
-        }
+    if (stream == (void *)-1) {
+        mpegUnlockLwMutex(&work->dataMutex);
+        return NULL;
+    }
+    if (type == SCE_MPEG_STREAM_AVC)
+        epBuf = work->epBuf + ch * SCE_MPEG_PACKET_SIZE;
+    if (mpegInitStream(mpeg, type, ch, epBuf, stream) != 0) {
+        mpegUnlockLwMutex(&work->dataMutex);
+        return NULL;
     }
     mpegUnlockLwMutex(&work->dataMutex);
-    return NULL;
+    return stream;
 }
 
 /* Subroutine mpegInitInternal - Address 0x0000037C */

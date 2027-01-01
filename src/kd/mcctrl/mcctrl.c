@@ -545,8 +545,9 @@ static s32 mcctrlVerifySignature(u8 *sig, u8 *pubKey, u8 *data, u32 size)
     u8 digest[20];
 
     status = sceDdrdbHash(data, size, digest);
-    if (status >= 0)
-        status = sceDdrdbSigvry(pubKey, digest, sig);
+    if (status < 0)
+        return status;
+    status = sceDdrdbSigvry(pubKey, digest, sig);
     return status;
 }
 
@@ -557,8 +558,9 @@ static s32 mcctrlSign(u8 *sig, u8 *privKey, u8 *data, u32 size)
     u8 digest[20];
 
     status = sceDdrdbHash(data, size, digest);
-    if (status >= 0)
-        status = sceDdrdbSiggen(privKey, digest, sig);
+    if (status < 0)
+        return status;
+    status = sceDdrdbSiggen(privKey, digest, sig);
     return status;
 }
 

@@ -666,10 +666,10 @@ static s32 dnasSetNoVerify(SceIoHook *hook, u32 noVerify)
     s32 ret;
 
     ret = sceKernelWaitSema(g_dnas.sema, 1, NULL);
-    if (ret >= 0) {
-        file->noVerify = noVerify;
-        ret = sceKernelSignalSema(g_dnas.sema, 1);
-    }
+    if (ret < 0)
+        return ret;
+    file->noVerify = noVerify;
+    ret = sceKernelSignalSema(g_dnas.sema, 1);
     return ret;
 }
 

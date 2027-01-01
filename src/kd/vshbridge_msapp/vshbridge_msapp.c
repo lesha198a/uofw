@@ -405,14 +405,19 @@ s32 vshGetSystemBGTexture(s32 index, void *buf, SceSize size)
     }
 
     ret = sceIoLseek(fd, offset, SCE_SEEK_SET);
+    if (ret < 0)
+        goto end;
+    ret = sceIoRead(fd, buf, WALLPAPER_SIZE);
     if (ret >= 0) {
-        ret = sceIoRead(fd, buf, WALLPAPER_SIZE);
-        if (ret >= 0) {
-            sceIoClose(fd);
-            pspSetK1(oldK1);
-            return SCE_ERROR_OK;
-        }
+        sceIoClose(fd);
+        pspSetK1(oldK1);
+        return SCE_ERROR_OK;
     }
+    sceIoClose(fd);
+    pspSetK1(oldK1);
+    return ret;
+
+end:
     sceIoClose(fd);
     pspSetK1(oldK1);
     return ret;

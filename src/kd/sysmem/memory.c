@@ -1077,8 +1077,12 @@ s32 sceKernelFreePartitionMemory(SceUID id)
     SceSysmemUidCB *uid;
     s32 oldIntr = suspendIntr();
     s32 ret = sceKernelGetUIDcontrolBlockWithType(id, g_MemBlockType, &uid);
-    if (ret == 0)
-        ret = sceKernelDeleteUID(id);
+    if (ret != 0) {
+        // 707C
+        resumeIntr(oldIntr);
+        return ret;
+    }
+    ret = sceKernelDeleteUID(id);
     // 707C
     resumeIntr(oldIntr);
     return ret;

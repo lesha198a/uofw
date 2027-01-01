@@ -124,8 +124,9 @@ s32 sceNetConfigDelIfaddr(const char *ifname)
     err = _sce_pspnet_ioctl_wait(s, SIOCDIFADDR, &req);
     if (err < 0) {
         /* It is no error if there is nothing to delete. */
-        err = 0;
-        if (inet_get_errno() != (s32)SCE_NET_INET_ERROR_NO_ADDRESS)
+        if (inet_get_errno() == (s32)SCE_NET_INET_ERROR_NO_ADDRESS)
+            err = 0;
+        else
             err = SCE_NET_INET_ERROR_DELETE_ADDRESS;
     }
     sys_close(s);

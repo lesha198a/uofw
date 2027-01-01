@@ -261,15 +261,17 @@ s32 sceUsbMicInputInitEx(SceUsbMicInputInitExParam *param)
 
     oldK1 = pspShiftK1();
     ret = SCE_ERROR_USBMIC_INVALID_POINTER;
-    if (param != NULL && pspK1StaBufOk(param, sizeof(*param))) {
-        cfg.unk[0] = param->unk0;
-        cfg.unk[1] = param->unk4;
-        cfg.unk[2] = param->unk8;
-        cfg.unk[3] = param->unk12;
-        cfg.unk[4] = param->unk16;
-        cfg.unk[5] = param->unk20;
-        ret = setConfig(&cfg);
+    if (param == NULL || !pspK1StaBufOk(param, sizeof(*param))) {
+        pspSetK1(oldK1);
+        return ret;
     }
+    cfg.unk[0] = param->unk0;
+    cfg.unk[1] = param->unk4;
+    cfg.unk[2] = param->unk8;
+    cfg.unk[3] = param->unk12;
+    cfg.unk[4] = param->unk16;
+    cfg.unk[5] = param->unk20;
+    ret = setConfig(&cfg);
     pspSetK1(oldK1);
     return ret;
 }
