@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  █████████████████████████░░░░░░░░░░░░░░░  64.3%  83 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  32.9%  1710 / 5195 KiB
-Matching ████████████████████░░░░░░░░░░░░░░░░░░░░  50.7%  2782 / 5490 functions of the measured modules
+Matching ████████████████████░░░░░░░░░░░░░░░░░░░░  51.7%  2839 / 5490 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 7 more are incomplete.
@@ -42,7 +42,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | impose |  | 46794 | ⬜ to do | - |
 | init | [`src/kd/init`](src/kd/init) | 12194 | ✅ builds | 4 / 20 |
 | interruptman | [`src/kd/interruptman`](src/kd/interruptman) | 15884 | ✅ builds | 43 / 83 |
-| iofilemgr | [`src/kd/iofilemgr`](src/kd/iofilemgr) | 30326 | ✅ builds | 76 / 141 |
+| iofilemgr | [`src/kd/iofilemgr`](src/kd/iofilemgr) | 30326 | ✅ builds | 77 / 141 |
 | iofilemgr_dnas | [`src/kd/iofilemgr_dnas`](src/kd/iofilemgr_dnas) | 8172 | ✅ builds | 9 / 22 |
 | irda | [`src/kd/irda`](src/kd/irda) | 6864 | ✅ builds | 23 / 37 |
 | isofs | [`src/kd/isofs`](src/kd/isofs) | 30232 | ✅ builds | 41 / 99 |
@@ -65,14 +65,14 @@ Matching: functions whose code is byte-identical to the original when built with
 | libupdown | [`src/kd/libupdown`](src/kd/libupdown) | 15712 | ✅ builds | 31 / 53 |
 | loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 20 / 87 |
 | loadexec | [`src/kd/loadexec`](src/kd/loadexec) | 56012 | ✅ builds | 29 / 57 |
-| lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 158 / 430 |
+| lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 162 / 430 |
 | mcctrl | [`src/kd/mcctrl`](src/kd/mcctrl) | 5462 | ✅ builds | 13 / 22 |
 | me_wrapper | [`src/kd/me_wrapper`](src/kd/me_wrapper) | 12662 | ✅ builds | 10 / 42 |
 | mediaman | [`src/kd/mediaman`](src/kd/mediaman) | 6016 | ✅ builds | 31 / 49 |
 | mediasync |  | 21770 | ⬜ to do | - |
 | memab | [`src/kd/memab`](src/kd/memab) | 13224 | ✅ builds | 9 / 27 |
 | memlmd | [`src/kd/memlmd`](src/kd/memlmd) | 10690 | ✅ builds | 15 / 30 |
-| mesg_led | [`src/kd/mesg_led`](src/kd/mesg_led) | 42744 | ✅ builds | 2 / 47 |
+| mesg_led | [`src/kd/mesg_led`](src/kd/mesg_led) | 42744 | ✅ builds | 32 / 47 |
 | mgr |  | 55924 | ⬜ to do | - |
 | mgvideo |  | 46514 | ⬜ to do | - |
 | mlnbridge |  | 71512 | ⬜ to do | - |
@@ -110,19 +110,19 @@ Matching: functions whose code is byte-identical to the original when built with
 | pspnet_adhoc_transfer_int | [`src/kd/pspnet_adhoc_transfer_int`](src/kd/pspnet_adhoc_transfer_int) | 10620 | ✅ builds | 35 / 45 |
 | pspnet_adhocctl |  | 28858 | ⬜ to do | - |
 | pspnet_apctl |  | 80394 | ⬜ to do | - |
-| pspnet_inet | [`src/kd/pspnet_inet`](src/kd/pspnet_inet) | 222560 | ✅ builds | 368 / 499 |
+| pspnet_inet | [`src/kd/pspnet_inet`](src/kd/pspnet_inet) | 222560 | ✅ builds | 379 / 499 |
 | pspnet_resolver | [`src/kd/pspnet_resolver`](src/kd/pspnet_resolver) | 11780 | ✅ builds | 10 / 32 |
 | pspnet_upnp |  | 43284 | ⬜ to do | - |
 | pspnet_wispr | [`src/kd/pspnet_wispr`](src/kd/pspnet_wispr) | 13520 | ✅ builds | 24 / 48 |
 | registry | [`src/kd/registry`](src/kd/registry) | 30572 | 🚧 incomplete | - |
-| rtc | [`src/kd/rtc`](src/kd/rtc) | 19760 | ✅ builds | 37 / 72 |
+| rtc | [`src/kd/rtc`](src/kd/rtc) | 19760 | ✅ builds | 48 / 72 |
 | sc_sascore | [`src/kd/sc_sascore`](src/kd/sc_sascore) | 13006 | ✅ builds | 2 / 37 |
 | semawm |  | 32222 | ⬜ to do | - |
 | sircs | [`src/kd/sircs`](src/kd/sircs) | 11404 | ✅ builds | 11 / 38 |
 | syscon | [`src/syscon`](src/syscon) | 22036 | ✅ builds | 121 / 171 |
 | sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 187 / 377 |
 | systimer | [`src/kd/systimer`](src/kd/systimer) | 3426 | ✅ builds | 7 / 13 |
-| threadman | [`src/kd/threadman`](src/kd/threadman) | 115864 | ✅ builds | 304 / 333 |
+| threadman | [`src/kd/threadman`](src/kd/threadman) | 115864 | ✅ builds | 303 / 333 |
 | umd9660 |  | 35754 | ⬜ to do | - |
 | umdcache | [`src/kd/umdcache`](src/kd/umdcache) | 15310 | ✅ builds | 33 / 55 |
 | umdman | [`src/kd/umdman`](src/kd/umdman) | 69828 | 🚧 incomplete | - |
@@ -135,7 +135,7 @@ Matching: functions whose code is byte-identical to the original when built with
 | usbmic | [`src/kd/usbmic`](src/kd/usbmic) | 8204 | ✅ builds | 9 / 21 |
 | usbpspcm |  | 18418 | ⬜ to do | - |
 | usbstor | [`src/kd/usbstor`](src/kd/usbstor) | 10444 | ✅ builds | 9 / 29 |
-| usbstorboot | [`src/kd/usbstorboot`](src/kd/usbstorboot) | 8066 | ✅ builds | 18 / 39 |
+| usbstorboot | [`src/kd/usbstorboot`](src/kd/usbstorboot) | 8066 | ✅ builds | 19 / 39 |
 | usbstormgr |  | 31262 | ⬜ to do | - |
 | usbstorms |  | 24540 | ⬜ to do | - |
 | usersystemlib | [`src/kd/usersystemlib`](src/kd/usersystemlib) | 3478 | ✅ builds | 5 / 20 |
