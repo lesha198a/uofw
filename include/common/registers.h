@@ -65,15 +65,15 @@ static inline int pspK1IsUserMode(void)
 static inline int pspGetGp(void)
 {
     int gp;
-    asm("move %0, $gp" : "=r" (gp));
+    asm __volatile__ ("move %0, $gp" : "=r" (gp));
     return gp;
 }
 
 static inline int pspSetGp(int gp)
 {
     int oldGp;
-    asm("move %0, $gp" : "=r" (oldGp));
-    asm("move $gp, %0" : : "r" (gp));
+    asm __volatile__ ("move %0, $gp" : "=r" (oldGp)); /* volatile: else GCC may read $gp after the callback */
+    asm __volatile__ ("move $gp, %0" : : "r" (gp));
     return oldGp;
 }
 
