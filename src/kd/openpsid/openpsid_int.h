@@ -37,6 +37,21 @@
 #define OPENPSID_ERROR_M1_KIRK_SIGN             0x8052040A
 #define OPENPSID_ERROR_M1_NO_UMD_DATA           0x8052040B
 
+/* Every copy and clear loop of the original has an index of its own, hence macros. */
+#define OPENPSID_COPY(dst, src, size) \
+    do { \
+        u32 n_; \
+        for (n_ = 0; n_ < (size); n_++) \
+            (dst)[n_] = (src)[n_]; \
+    } while (0)
+
+#define OPENPSID_CLEAR(buf, size) \
+    do { \
+        u32 n_; \
+        for (n_ = 0; n_ < (size); n_++) \
+            (buf)[n_] = 0; \
+    } while (0)
+
 /* Semaphore protecting the work areas of the whole module (0x00004540, defined in ddrdb.c). */
 extern SceUID g_semaId;
 
