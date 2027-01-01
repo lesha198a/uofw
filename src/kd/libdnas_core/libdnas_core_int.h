@@ -18,21 +18,23 @@ s32 sceRtc_driver_66054C2A(u64 *tick);
 
 /* 4 bytes with alignment 1 (passed by value in a register, stored with swl/swr). */
 typedef struct {
-    u8 b[4];
+    u8 unk0[3];
+    u8 type;
 } SceDnasWord;
 
 typedef struct {
     u8 b[32];
 } SceDnasHash;
 
-/* Header of every message of the exchange. */
+/* Header of every message of the exchange; the message itself may be unaligned. */
 typedef struct {
     u32 magic; // 0x0, SCE_DNAS_MESSAGE_MAGIC
     u8 unk4; // 0x4
     u8 unk5; // 0x5, must be 0
     u16 unk6; // 0x6, must be 0
-    SceDnasWord type; // 0x8, type in b[3]
-    SceDnasHash hash; // 0xC
+    u8 unk8[3]; // 0x8
+    u8 type; // 0xB, SCE_DNAS_MESSAGE_...
+    u8 hash[0x20]; // 0xC
     u32 size; // 0x2C, size of the data following the header
 } SceDnasMessage; // size = 0x30
 
@@ -71,7 +73,7 @@ typedef struct {
     s32 type; // 0x0, selects the server and User-Agent (0 or 1)
     char hostname[0x80]; // 0x4
     char path[0x80]; // 0x84
-    SceDnasHash hash; // 0x104, from the challenge
+    u8 hash[0x20]; // 0x104, from the challenge
     u8 unk124[0x10]; // 0x124
     SceDnasHttpResponse http; // 0x134
     u8 answer[0x130]; // 0x5B8, out of sceMcctrl_7CAC25B2
@@ -98,5 +100,19 @@ typedef struct {
 #define DNAS_STATE_RESPONSE_DONE    11
 #define DNAS_STATE_RESULT_WRITE     12
 #define DNAS_STATE_RESULT_DONE      13
+
+/* As pspK1DynBufOk(), but with unsigned arithmetic like the original. */
+static inline s32 dnasK1BufOk(const void *buf, SceSize size)
+{
+    return (pspGetK1() & (s32)(((u32)buf + size) | (u32)buf | size)) >= 0;
+}
+
+/* message.c */
+s32 dnasCheckResultReply(s32 state, SceDnasContext *ctx, u8 *buf, SceSize size);
+s32 dnasBuildProxyRequest(SceDnasContext *ctx, char *buf, SceSize size);
+s32 dnasCheckProxyReply(SceDnasContext *ctx, char *buf, SceSize size);
+s32 dnasBuildConnectRequest(SceDnasContext *ctx, u8 *buf, SceSize size);
+s32 dnasCheckChallengeReply(s32 state, SceDnasContext *ctx, u8 *buf, SceSize size);
+s32 dnasBuildResponseRequest(SceDnasContext *ctx, u8 *buf, SceSize size);
 
 #endif // LIBDNAS_CORE_INT_H
