@@ -238,21 +238,29 @@ s32 sceNpCore_515B65E8(u32 index, const char *value, SceSize len)
 /* Subroutine checkResponseHeader - Address 0x0000045C */
 static s32 checkResponseHeader(u32 index, const char *value, SceSize len)
 {
-    const NpHeader *header = &g_responseHeaders[index];
+    const NpHeader *header;
+    s32 ret = 0;
 
-    if (index >= 3)
-        return SCE_NP_CORE_ERROR_INVALID_INDEX;
-    if (strncmp("X-I-5-Version", header->name, strlen(header->name) + 1) == 0)
-        return 0;
-    if (len == strlen(header->value) && strncmp(header->value, value, len) == 0)
-        return 0;
-    if (strncmp("X-I-5-Status", header->name, strlen(header->name) + 1) == 0) {
-        s32 ret = parseStatus(value, len);
-        if (ret == 0)
-            return SCE_NP_CORE_ERROR_HEADER_MISMATCH;
-        return ret;
+    if (index >= 3) {
+        ret = SCE_NP_CORE_ERROR_INVALID_INDEX;
+        goto end;
     }
-    return 0;
+    header = &g_responseHeaders[index];
+    if (strncmp("X-I-5-Version", header->name, strlen(header->name) + 1) == 0)
+        goto end;
+    if (unlikely(len == strlen(header->value))) {
+        if (strncmp(header->value, value, len) != 0)
+            goto status;
+        goto end;
+    }
+status:
+    if (strncmp("X-I-5-Status", header->name, strlen(header->name) + 1) == 0) {
+        ret = parseStatus(value, len);
+        if (ret == 0)
+            ret = SCE_NP_CORE_ERROR_HEADER_MISMATCH;
+    }
+end:
+    return ret;
 }
 
 /* Subroutine clearEnv - Address 0x0000055C */
@@ -295,29 +303,48 @@ end:
 /* Subroutine getRequestHeader - Address 0x00000658 */
 static s32 getRequestHeader(u32 index, char *name, SceSize nameSize, char *value, SceSize valueSize)
 {
-    const NpHeader *header = &g_requestHeaders[index];
+    const NpHeader *header;
+    s32 ret;
 
-    if (index >= 3)
-        return SCE_NP_CORE_ERROR_INVALID_INDEX;
-    if (strlen(header->name) >= nameSize)
-        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    if (index >= 3) {
+        ret = SCE_NP_CORE_ERROR_INVALID_INDEX;
+        goto end;
+    }
+    header = &g_requestHeaders[index];
+    if (strlen(header->name) >= nameSize) {
+        ret = SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+        goto end;
+    }
     strcpy(name, header->name);
-    if (strlen(header->value) >= valueSize)
-        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    if (strlen(header->value) >= valueSize) {
+        ret = SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+        goto end;
+    }
     strcpy(value, header->value);
-    return index + 1 >= 3;
+    ret = 0;
+    if (index + 1 >= 3)
+        ret = 1;
+end:
+    return ret;
 }
 
 /* Subroutine getPlatformHeader - Address 0x00000728 */
 static s32 getPlatformHeader(char *name, SceSize nameSize, char *value, SceSize valueSize)
 {
-    if (g_platformHeaderName.len >= nameSize)
-        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    s32 ret = 0;
+
+    if (g_platformHeaderName.len >= nameSize) {
+        ret = SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+        goto end;
+    }
     strcpy(name, g_platformHeaderName.str);
-    if (valueSize < 3)
-        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    if (valueSize < 3) {
+        ret = SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+        goto end;
+    }
     __builtin_memcpy(value, "PSP", 3);
-    return 0;
+end:
+    return ret;
 }
 
 /* Subroutine getAuthUrl - Address 0x000007B4 */
@@ -344,29 +371,43 @@ static s32 getConsoleIdString(char *buf, SceSize size)
     char *cur = buf;
     u32 i;
     s32 ret;
+    s32 len;
 
     if (size < 65)
         return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
     ret = sceOpenPSIDGetPSID(&consoleId, 1);
     if (ret < 0)
         return ret;
-    for (i = 0; i < sizeof(SceConsoleId); i++)
-        cur += sprintf(cur, "%02x", ((u8 *)&consoleId)[i]);
-    cur += sprintf(cur, "%016llx%016llx", 0LL, 0LL);
+    for (i = 0; i < sizeof(SceConsoleId); i++) {
+        len = sprintf(cur, "%02x", ((u8 *)&consoleId)[i]);
+        cur += len;
+    }
+    len = sprintf(cur, "%016llx%016llx", 0LL, 0LL);
+    cur += len;
     return cur - buf;
 }
 
 /* Subroutine getResponseHeaderName - Address 0x000008F8 */
 static s32 getResponseHeaderName(u32 index, char *buf, SceSize size)
 {
-    const NpHeader *header = &g_responseHeaders[index];
+    const NpHeader *header;
+    s32 ret;
 
-    if (index >= 3)
-        return SCE_NP_CORE_ERROR_INVALID_INDEX;
-    if (strlen(header->name) >= size)
-        return SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+    if (index >= 3) {
+        ret = SCE_NP_CORE_ERROR_INVALID_INDEX;
+        goto end;
+    }
+    header = &g_responseHeaders[index];
+    if (strlen(header->name) >= size) {
+        ret = SCE_NP_CORE_ERROR_BUFFER_TOO_SMALL;
+        goto end;
+    }
     strcpy(buf, header->name);
-    return index + 1 >= 3;
+    ret = 0;
+    if (index + 1 >= 3)
+        ret = 1;
+end:
+    return ret;
 }
 
 /* Subroutine parseStatus - Address 0x0000098C */
@@ -375,16 +416,20 @@ static s32 parseStatus(const char *str, SceSize len)
     char *end;
     const char *num;
     u32 code;
+    s32 ret = 0;
 
     if (len < g_statusPrefix.len + 2)
         return 0;
-    if (strncmp(str, g_statusPrefix.str, g_statusPrefix.len) != 0)
-        return 0;
-    num = str + g_statusPrefix.len;
-    code = strtol(num, &end, 16);
-    if (num == end)
-        return code;
-    if (code < 0x100)
-        return code | SCE_NP_CORE_ERROR_SERVER_STATUS;
-    return SCE_NP_CORE_ERROR_INVALID_STATUS;
+    if (unlikely(strncmp(str, g_statusPrefix.str, g_statusPrefix.len) == 0)) {
+        num = str + g_statusPrefix.len;
+        code = strtol(num, &end, 16);
+        ret = code;
+        if (num != end) {
+            if (code < 0x100)
+                ret = code | SCE_NP_CORE_ERROR_SERVER_STATUS;
+            else
+                ret = SCE_NP_CORE_ERROR_INVALID_STATUS;
+        }
+    }
+    return ret;
 }
