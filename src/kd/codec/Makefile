@@ -6,7 +6,7 @@ OBJS = codec.o
 
 LIBS = -lThreadManForKernel -lsceSysEventForKernel -lsceI2c_driver -lsceSysreg_driver -lsceGpio_driver
 
-MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+MATCHING_CFLAGS = $(MATCHING_BASE) -Os -fno-rename-registers
 
 include $(ROOT_DIR)/lib/build.mak
 

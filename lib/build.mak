@@ -95,7 +95,11 @@ else
 endif
 
 %.o: %.S
+ifeq ($(MATCHING),1)
+	$(MATCHING_CC) -c $^ -o $@ $(CFLAGS_S) -march=allegrex -mabi=eabi -mgp32 -idirafter $(PSPSDK)/../include
+else
 	$(CC) -c $^ -o $@ $(CFLAGS_S)
+endif
 
 %.prx: %.elf
 	$(PRXGEN) $< $@

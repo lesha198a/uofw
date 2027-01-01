@@ -12,7 +12,7 @@ LIBS = -lSysMemForKernel -lsceSuspendForKernel -lKDebugForKernel -lInterruptMana
        -lSysclibForKernel -lThreadManForKernel -lInitForKernel -lStdioForKernel -lIoFileMgrForKernel \
        -lModuleMgrForKernel -lUtilsForKernel -lLoadCoreForKernel -lLoadExecForKernel
 
-MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+MATCHING_CFLAGS = $(MATCHING_BASE) -Os -fno-rename-registers
 
 include $(ROOT_DIR)/lib/build.mak
 

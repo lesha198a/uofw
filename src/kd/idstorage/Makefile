@@ -10,6 +10,6 @@ LIBS = -lKDebugForKernel -lsceSuspendForKernel -lsceSysEventForKernel \
     -lInterruptManagerForKernel -lSysclibForKernel -lThreadManForKernel \
     -lUtilsForKernel -lsceSysreg_driver -lsceNand_driver
 
-MATCHING_CFLAGS = $(MATCHING_BASE) -O2
+MATCHING_CFLAGS = $(MATCHING_BASE) -Os -fno-rename-registers
 
 include $(ROOT_DIR)/lib/build.mak
