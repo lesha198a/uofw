@@ -803,13 +803,14 @@ s32 sceOpenPSIDGetM1(u8 *m1)
 {
     s32 ret = OPENPSID_ERROR_M1_SEMAPHORE;
 
-    if (sceKernelWaitSema(g_semaId, 1, NULL) == 0) {
-        ret = openpsidMakeM1(m1, 0);
+    if (sceKernelWaitSema(g_semaId, 1, NULL) != 0)
+        goto end;
+    ret = openpsidMakeM1(m1, 0);
 
-        if (sceKernelSignalSema(g_semaId, 1) != 0)
-            ret = OPENPSID_ERROR_M1_SEMAPHORE;
-    }
+    if (sceKernelSignalSema(g_semaId, 1) != 0)
+        ret = OPENPSID_ERROR_M1_SEMAPHORE;
 
+end:
     return ret;
 }
 
