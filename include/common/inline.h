@@ -6,6 +6,12 @@
 # error "Only include common_imp.h or common_header.h!"
 #endif
 
+/*
+ * A condition which is expected to be false: the compiler puts the code for it behind the rest of the function, as in
+ * many original modules.
+ */
+#define unlikely(x) __builtin_expect((x) != 0, 0)
+
 inline static s32 pspMax(s32 a, s32 b)
 {
     s32 ret;

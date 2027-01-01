@@ -37,9 +37,6 @@ extern SceMpegBaseState g_mpegBase;
 extern const SceMpegBaseCscMatrix g_mpegBaseMatrixFullRange;
 extern const SceMpegBaseCscMatrix g_mpegBaseMatrixVideoRange;
 
-/* The original expects these conditions to be false: the code for them is at the end of the functions. */
-#define unlikely(x)         __builtin_expect((x) != 0, 0)
-
 #define AVCODEC_EVF_AVC     0x1 /* set by sceVideocodecInit(), cleared by sceVideocodecDelete() */
 #define AVCODEC_EVF_MJPEG   0x2 /* set by sceJpegInitMJpeg(), cleared by sceJpegFinishMJpeg() */
 

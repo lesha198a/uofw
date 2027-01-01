@@ -9,9 +9,6 @@
 
 #include <avcodec_mpegbase.h>
 
-/* The original expects these conditions to be false: the code for them is at the end of the functions. */
-#define unlikely(x)                 __builtin_expect((x) != 0, 0)
-
 /* sceDmacplus_driver (lowio) */
 s32 sceDmacplus_driver_282CA0D7(void *lli); /* starts a linked-list transfer (PES packets) */
 s32 sceDmacplus_driver_47D400CB(s32 unk1, s32 unk2); /* waits for it */
