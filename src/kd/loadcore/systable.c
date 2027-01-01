@@ -243,24 +243,24 @@ s32 AllocSysTable(u16 numEntries)
 /* Subroutine FreeSysTable - Address 0x000005BC */
 SceSysCallEntryTable *FreeSysTable(u32 sysTableEntryAddr) 
 {
-    SceSysCallEntryTable *curSysTableEntry = NULL;
-    SceSysCallEntryTable *prevSysTableEntry = NULL;
-    SceSysCallEntryTable *nextSysTableEntry = NULL;
-    
-    if (g_pSysEntControl == NULL) //0x000005D4
-        return NULL;
+    SceSysCallEntryTable *curSysTableEntry;
+    SceSysCallEntryTable *prevSysTableEntry;
+    SceSysCallEntryTable *nextSysTableEntry;
 
     //0x000005DC - 0x000005F4
     /* Search for the location of the to-be-freed table. */
-    for (curSysTableEntry = g_pSysEntControl; curSysTableEntry != NULL && 
-       curSysTableEntry->startAddr != sysTableEntryAddr; curSysTableEntry = curSysTableEntry->next)
-         prevSysTableEntry = curSysTableEntry; 
+    prevSysTableEntry = NULL;
+    for (curSysTableEntry = g_pSysEntControl; curSysTableEntry != NULL; curSysTableEntry = curSysTableEntry->next) {
+        if (curSysTableEntry->startAddr == sysTableEntryAddr)
+            break;
+        prevSysTableEntry = curSysTableEntry;
+    }
 
-    if (curSysTableEntry == NULL || curSysTableEntry->inUse == SCE_FALSE) //0x00000614 & 0x00000624
+    if (curSysTableEntry == NULL || !(curSysTableEntry->inUse & SCE_TRUE)) //0x00000614 & 0x00000624
         return NULL;
 
     /* Once found, mark it as being unused. */
-    curSysTableEntry->inUse = SCE_FALSE; //0x00000630 & 0x00000638     
+    curSysTableEntry->inUse &= ~SCE_TRUE; //0x00000630 & 0x00000638     
     
     /*
      * If the previous system-call-entry-table is currently being 
@@ -272,7 +272,7 @@ SceSysCallEntryTable *FreeSysTable(u32 sysTableEntryAddr)
         prevSysTableEntry->numEntries += curSysTableEntry->numEntries; //0x0000065C & 0x00000664
         prevSysTableEntry->next = curSysTableEntry->next; //0x0000066C 
         
-        if (curSysTableEntry >= &initialSysEntTable[0] && curSysTableEntry <= &initialSysEntTable[TOP_SYSCALL_ENTRY_TABLE]) { //0x00000668 & 0x00000678
+        if (curSysTableEntry >= &initialSysEntTable[0] && curSysTableEntry < &initialSysEntTable[SYSCALL_ENTRY_TABLES]) { //0x00000668 & 0x00000678
             curSysTableEntry->next = g_pFreeSysEnt; //0x00000688
             g_pFreeSysEnt = curSysTableEntry; //0x0000068C
             curSysTableEntry = prevSysTableEntry; //0x00000690             
@@ -298,7 +298,7 @@ SceSysCallEntryTable *FreeSysTable(u32 sysTableEntryAddr)
     curSysTableEntry->numEntries += nextSysTableEntry->numEntries; //0x000006BC & 0x000006C4      
     curSysTableEntry->next = nextSysTableEntry->next; //0x000006CC
         
-    if (nextSysTableEntry >= &initialSysEntTable[0] && nextSysTableEntry <= &initialSysEntTable[TOP_SYSCALL_ENTRY_TABLE]) { //0x000006C8 & 0x000006D8
+    if (nextSysTableEntry >= &initialSysEntTable[0] && nextSysTableEntry < &initialSysEntTable[SYSCALL_ENTRY_TABLES]) { //0x000006C8 & 0x000006D8
         nextSysTableEntry->next = g_pFreeSysEnt; //0x000006E8
         g_pFreeSysEnt = nextSysTableEntry;   
     }

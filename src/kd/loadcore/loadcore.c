@@ -376,7 +376,7 @@ static SceResidentLibrary *FreeLibEntCB(SceResidentLibrary *libEntry)
         sceKernelFreeHeapMemory(g_loadCoreHeap(), libEntry->libName); 
         libEntry->libNameInHeap &= ~SCE_TRUE;
     }       
-    if (libEntry >= &g_LoadCoreLibEntries[0] && libEntry <= &g_LoadCoreLibEntries[TOP_RESIDENT_LIBRARY_CONTROL_BLOCK]) { //0x00000170 & 0x0000017C    
+    if (libEntry >= &g_LoadCoreLibEntries[0] && libEntry < &g_LoadCoreLibEntries[RESIDENT_LIBRARY_CONTROL_BLOCKS]) { //0x00000170 & 0x0000017C    
         libEntry->next = g_FreeLibEnt;
         g_FreeLibEnt = libEntry;
         
@@ -443,7 +443,7 @@ static SceStubLibrary *FreeLibStubCB(SceStubLibrary *stubLib)
         sceKernelFreeHeapMemory(g_loadCoreHeap(), stubLib->libName2); //0x0000031C       
         stubLib->libNameInHeap &= ~SCE_TRUE;
     }           
-    if (stubLib >= &g_LoadCoreLibStubs[0] && stubLib <= &g_LoadCoreLibStubs[TOP_STUB_LIBRARY_CONTROL_BLOCK]) { //0x000002C0 & 0x000002CC
+    if (stubLib >= &g_LoadCoreLibStubs[0] && stubLib < &g_LoadCoreLibStubs[STUB_LIBRARY_CONTROL_BLOCKS]) { //0x000002C0 & 0x000002CC
         stubLib->nextFree = g_FreeLibStub;
         g_FreeLibStub = stubLib;
         
@@ -753,33 +753,34 @@ s32 sceKernelRegisterLibrary(SceResidentLibraryEntryTable *libEntryTable)
 //Subroutine LoadCoreForKernel_538129F8 - Address 0x00001000
 s32 sceKernelCanReleaseLibrary(SceResidentLibraryEntryTable *libEntryTable)
 {
-   SceResidentLibrary *curLib = NULL;
-   SceStubLibrary *curStubLib = NULL;
-   u32 intrState;   
-   u32 index;
-   
-   intrState = loadCoreCpuSuspendIntr(); //0x00001014 
-  
-   index = getCyclicPolynomialHash(libEntryTable->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX, 
-                                   LOADCORE_LIB_HASH_TABLE_SIZE);  
-   for (curLib = g_loadCore.registeredLibs[index]; curLib; curLib = curLib->next) {
-        if (curLib->libEntryTable != libEntryTable) //0x00001090
-            continue;
-        
+    SceResidentLibrary *lib;
+    SceStubLibrary *curStubLib;
+    s32 intrState;
+    u32 index;
+
+    intrState = loadCoreCpuSuspendIntr(); //0x00001014
+
+    index = getCyclicPolynomialHash(libEntryTable->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX,
+                                    LOADCORE_LIB_HASH_TABLE_SIZE);
+    for (lib = g_loadCore.registeredLibs[index]; lib; lib = lib->next) {
+        if (lib->libEntryTable == libEntryTable) //0x00001090
+            break;
+    }
+    if (lib != NULL) {
         /*
          * Verify if there are currently loaded stub libraries which are
          * dependant on the specified resident library.  If this is the case,
          * the specified library cannot be released.
          */
-        for (curStubLib = curLib->stubLibs; curStubLib; curStubLib = curStubLib->next) {           
-             if (!(curStubLib->attribute & SCE_LIB_WEAK_IMPORT)) {
-                 loadCoreCpuResumeIntr(intrState);
-                 return SCE_ERROR_KERNEL_LIBRARY_IN_USE;
-             }
+        for (curStubLib = lib->stubLibs; curStubLib; curStubLib = curStubLib->next) {
+            if (!(curStubLib->attribute & SCE_LIB_WEAK_IMPORT)) {
+                loadCoreCpuResumeIntr(intrState);
+                return SCE_ERROR_KERNEL_LIBRARY_IN_USE;
+            }
         }
-   }  
-   loadCoreCpuResumeIntr(intrState);
-   return SCE_ERROR_OK;
+    }
+    loadCoreCpuResumeIntr(intrState);
+    return SCE_ERROR_OK;
 }
 
 //Subroutine LoadCoreForKernel_8EAE9534 - Address 0x00001110 
@@ -1223,14 +1224,14 @@ s32 sceKernelReleaseLibrary(SceResidentLibraryEntryTable *libEntryTable)
     
     prevLibSlotPtr = FoundLibrary(libEntryTable); //0x00002530
     lib = *prevLibSlotPtr;
-    if (lib != NULL) { //0x00002540
-        status = ReleaseLibEntCB(lib, prevLibSlotPtr); //0x00002568
-        loadCoreCpuResumeIntr(intrState); //0x00002574
-        return status;
+    if (lib == NULL) { //0x00002540
+        loadCoreCpuResumeIntr(intrState);
+        return SCE_ERROR_OK;
     }
-    
-    loadCoreCpuResumeIntr(intrState);
-    return SCE_ERROR_OK;  
+
+    status = ReleaseLibEntCB(lib, prevLibSlotPtr); //0x00002568
+    loadCoreCpuResumeIntr(intrState); //0x00002574
+    return status;
 }
 
 //Subroutine LoadCoreForKernel_6ECFFFBA - Address 0x00002584
@@ -1704,16 +1705,14 @@ static s32 ReleaseLibEntCB(SceResidentLibrary *lib, SceResidentLibrary **prevLib
 static SceResidentLibrary **FoundLibrary(SceResidentLibraryEntryTable *libEntryTable)
 {
     u32 index;
-    SceResidentLibrary *curLib = NULL; 
-    SceResidentLibrary **prevLib = NULL;
-    
-    index = getCyclicPolynomialHash(libEntryTable->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX, 
-                                                            LOADCORE_LIB_HASH_TABLE_SIZE);
-    for (curLib = g_loadCore.registeredLibs[index], prevLib = &g_loadCore.registeredLibs[index]; curLib; 
-       prevLib = &curLib->next, curLib = curLib->next) {
-         if (curLib->libEntryTable == libEntryTable) 
-             break;
-    }    
+    SceResidentLibrary **prevLib;
+
+    index = getCyclicPolynomialHash(libEntryTable->libName, LOADCORE_CYCLIC_POLYNOMIAL_HASH_RADIAX,
+                                    LOADCORE_LIB_HASH_TABLE_SIZE);
+    for (prevLib = &g_loadCore.registeredLibs[index]; *prevLib != NULL; prevLib = &(*prevLib)->next) {
+        if ((*prevLib)->libEntryTable == libEntryTable)
+            break;
+    }
     return prevLib;
 }
 
@@ -2116,37 +2115,33 @@ s32 sceKernelCheckPspConfig(u8 *file, u32 size)
 {
     s32 status;
     u32 newSize;
-    PspHeader *pspHdr = NULL;
-    
-    pspHdr = (PspHeader *)file;
-            
-    if (((pspHdr->magic[0] << 24) | (pspHdr->magic[1] << 16) | (pspHdr->magic[2] << 8) | pspHdr->magic[3]) != PSP_MAGIC) //0x00003DB8
-        return SCE_KERNEL_VALUE_UNITIALIZED;
-    
+
+    newSize = SCE_KERNEL_VALUE_UNITIALIZED;
+    if (*(u32 *)file != PSP_MAGIC_LE) { //0x00003DB8
+        newSize = SCE_KERNEL_VALUE_UNITIALIZED;
+        return newSize;
+    }
+
     if (g_prepareGetLengthFunc != NULL && g_prepareGetLengthFunc(file, size) != 0) //0x00003DE8 & 0x00003DF8
         return SCE_KERNEL_VALUE_UNITIALIZED;
-            
-    status = CheckLatestSubType(file); //0x00003E00
-    if (status == 0) //0x00003E08
+
+    if (CheckLatestSubType(file) == 0) //0x00003E00 & 0x00003E08
         return SCE_KERNEL_VALUE_UNITIALIZED;
-    
+
     if (g_setMaskFunc == NULL) //0x00003E1C
         return SCE_ERROR_KERNEL_LIBRARY_IS_NOT_LINKED;
-    
-    status = g_setMaskFunc(0, HWPTR(0xBFC00200)); //0x00003E2C
-    if (status != 0) //0x00003E34
+
+    if (g_setMaskFunc(0, HWPTR(0xBFC00200)) != 0) //0x00003E2C & 0x00003E34
         return SCE_KERNEL_VALUE_UNITIALIZED;
-    
-    if (g_getLengthFunc == NULL) { //0x00003E44
-        /* Decrypt a module. */
-        status = memlmd_EF73E85B(file, size, &newSize); //0x00003E70
-    }
-    else
+
+    if (g_getLengthFunc != NULL) //0x00003E44
         status = g_getLengthFunc(file, size, &newSize); //0x00003E50
-    
+    else
+        status = memlmd_EF73E85B(file, size, &newSize); //0x00003E70, decrypt a module.
+
     if (status != 0)
-        return SCE_KERNEL_VALUE_UNITIALIZED;
-    
+        newSize = SCE_KERNEL_VALUE_UNITIALIZED;
+
     return newSize;
 }
 
@@ -2176,13 +2171,8 @@ s32 sceKernelLoadRebootBin(u8 *file, u32 size)
     
     partInfo.size = sizeof(SceSysmemPartitionInfo); //0x00003F10
     status = sceKernelQueryMemoryPartitionInfo(SCE_KERNEL_PRIMARY_KERNEL_PARTITION, &partInfo); //0x00003F0C
-    if (status < SCE_ERROR_OK)
-        return SCE_KERNEL_VALUE_UNITIALIZED; //0x00003F14
-    
-    if ((u32)file < partInfo.startAddr) //0x00003F24
-        return SCE_KERNEL_VALUE_UNITIALIZED;
-    
-    if ((partInfo.startAddr + partInfo.memSize) < (u32)(file + size)) //0x00003F38
+    if (status < SCE_ERROR_OK || (u32)file < partInfo.startAddr ||
+      (partInfo.startAddr + partInfo.memSize) < (u32)(file + size)) //0x00003F38
         return SCE_KERNEL_VALUE_UNITIALIZED;
     
     status = CheckLatestSubType(file); //0x00003F58
@@ -2395,13 +2385,13 @@ static u32 sceKernelSetCompareLatestSubType(u32 (*funcPtr)(u32 tag))
 //LoadCoreForKernel_5FDDB07A - Address 0x0000567C
 s32 sceKernelSegmentChecksum(SceModule *mod)
 {
-    u32 i;
-    u32 checkSum;
+    s32 i;
+    u32 checkSum = 0;
     u32 *code;
     
     //0x00005684 - 0x000056AC
     code = (u32 *)mod->segmentAddr[0];
-    for (i = 0, checkSum = 0; i < 16; i++) { //0x000056A0
+    for (i = 0; i < 16; i++) { //0x000056A0
          checkSum += code[i];
          if (code[i] == JR_RA)
              break;

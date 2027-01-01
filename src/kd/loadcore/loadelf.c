@@ -1281,8 +1281,8 @@ static void readElfSegmentInfo(PspHeader *header, SceLoadCoreExecFileInfo *execI
     s32 i;
     u32 maxSegEnd = 0;
     
-    execInfo->modCodeSize = 0; //0x00006328
     execInfo->topAddr = (void *)header->segAddress[0]; //0x00006334
+    execInfo->modCodeSize = 0; //0x00006328
     execInfo->maxSegAlign = 0; //0x00006338
     
     for (i = 0; i < header->nSegments; i++) { //0x00006358 - 0x000063A8

@@ -93,44 +93,36 @@ static SceSysmemUidCB *g_ModuleType; //0x00008404
  */
 SceModule *sceKernelCreateModule(void)
 {
-    s32 status;
-    s32 intrState;    
-    SceModule *mod;
-    SceSysmemUidCB *cb = NULL;
-    
+    s32 intrState;
+    SceModule *mod = NULL;
+    SceSysmemUidCB *cb;
+
     intrState = loadCoreCpuSuspendIntr();
-    
+
     /*
      * The name of the created UID is temporary; once the module
      * is in the process of being loaded, its UID name is updated
-     * based on the module's name and its purpose. 
+     * based on the module's name and its purpose.
      */
-    status = sceKernelCreateUID(g_ModuleType, MODULE_TEMPORARY_UID_NAME, 0, &cb); //0x00006874
-    if (status < 0) { //0x0000687C
-        loadCoreCpuResumeIntr(intrState);
-        return NULL;
+    if (sceKernelCreateUID(g_ModuleType, MODULE_TEMPORARY_UID_NAME, 0, &cb) >= 0) { //0x00006874
+        mod = UID_CB_TO_DATA(cb, g_ModuleType, SceModule);
+        if (mod != NULL) { //0x00006898
+            //0x000068D0 - 0x0000689C
+            mod->modId = cb->uid; //0x000068A0
+            mod->moduleStartThreadPriority = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->moduleStartThreadStacksize = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->moduleStartThreadAttr = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->moduleStopThreadPriority = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->moduleStopThreadStacksize = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->moduleStopThreadAttr = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->moduleRebootBeforeThreadPriority = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->moduleRebootBeforeThreadStacksize = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->moduleRebootBeforeThreadAttr = SCE_KERNEL_VALUE_UNITIALIZED;
+            mod->countRegVal = pspCop0StateGet(COP0_STATE_COUNT);
+        }
     }
-    
-    mod = UID_CB_TO_DATA(cb, g_ModuleType, SceModule);
-    if (mod == NULL) { //0x00006898
-        loadCoreCpuResumeIntr(intrState);
-        return NULL;
-    }
-    //0x000068D0 - 0x0000689C
-    mod->modId = cb->uid; //0x000068A0
-    mod->moduleStartThreadPriority = SCE_KERNEL_VALUE_UNITIALIZED;
-    mod->moduleStartThreadStacksize = SCE_KERNEL_VALUE_UNITIALIZED;
-    mod->moduleStartThreadAttr = SCE_KERNEL_VALUE_UNITIALIZED;
-    mod->moduleStopThreadPriority = SCE_KERNEL_VALUE_UNITIALIZED;
-    mod->moduleStopThreadStacksize = SCE_KERNEL_VALUE_UNITIALIZED;
-    mod->moduleStopThreadAttr = SCE_KERNEL_VALUE_UNITIALIZED;
-    mod->moduleRebootBeforeThreadPriority = SCE_KERNEL_VALUE_UNITIALIZED;
-    mod->moduleRebootBeforeThreadStacksize = SCE_KERNEL_VALUE_UNITIALIZED;
-    mod->moduleRebootBeforeThreadAttr = SCE_KERNEL_VALUE_UNITIALIZED;   
-    mod->countRegVal = pspCop0StateGet(COP0_STATE_COUNT);
-    
     loadCoreCpuResumeIntr(intrState); //0x000068D4
-    return mod; 
+    return mod;
 }
 
 //Subroutine LoadCoreForKernel_F3DD4808 - Address 0x000068F8
@@ -245,28 +237,24 @@ s32 sceKernelAssignModule(SceModule *mod, SceLoadCoreExecFileInfo *execFileInfo)
 s32 sceKernelReleaseModule(SceModule *mod)
 {
     u32 intrState;
-    SceModule *curMod;
-    void *prevMod;
-   
-    if (mod == NULL) 
+    SceModule **prevMod;
+
+    if (mod == NULL)
         return SCE_ERROR_KERNEL_INVALID_ARGUMENT;
-       
+
     intrState = loadCoreCpuSuspendIntr(); //0x00006BDC
-    
+
     //0x00006BF0 - 0x00006C0C
-    prevMod = &g_loadCore.registeredMods;
-    for (curMod = g_loadCore.registeredMods; curMod; curMod = ((SceModule *)prevMod)->next) {
-        if (curMod == mod) { //0x00006C00        
-            ((SceModule *)prevMod)->next = curMod->next; //0x00006C34
-             
-            if (curMod->next == NULL) 
-                g_loadCore.lastRegMod = prevMod;
-                
+    for (prevMod = &g_loadCore.registeredMods; *prevMod != NULL; prevMod = &(*prevMod)->next) {
+        if (*prevMod == mod) { //0x00006C00
+            *prevMod = mod->next; //0x00006C34
+            if (*prevMod == NULL)
+                g_loadCore.lastRegMod = (SceModule *)prevMod;
+
             g_loadCore.regModCount--;
             loadCoreCpuResumeIntr(intrState);
             return SCE_ERROR_OK;
         }
-        prevMod = curMod; //0x00006C10
     }
     loadCoreCpuResumeIntr(intrState);
     return SCE_ERROR_KERNEL_ERROR;
@@ -275,26 +263,28 @@ s32 sceKernelReleaseModule(SceModule *mod)
 //Subroutine LoadCoreForKernel_37E6F41B - Address 0x00006C58
 s32 sceKernelGetModuleIdListForKernel(SceUID *modIdList, u32 size, u32 *modCount, u32 userModsOnly)
 {
-    SceModule *curMod = NULL;   
+    SceModule *curMod;
     u32 intrState;
-    u32 i;
-    
-    if (modIdList == NULL || modCount == NULL)
-        return SCE_ERROR_KERNEL_ILLEGAL_ADDR; //0x00006C8C
-    
-    intrState = loadCoreCpuSuspendIntr();
-    
-    /* All modules are counted, but only as many IDs as fit are stored. */
-    for (i = 0, curMod = g_loadCore.registeredMods; curMod; curMod = curMod->next) {
-         if ((userModsOnly & 1) && !(curMod->status & SCE_MODULE_USER_MODULE)) //0x00006D18
-             continue;
+    u32 i = 0;
 
-         if (i * sizeof(SceUID) < size) //0x00006CC4
-             modIdList[i] = curMod->modId; //0x00006D24
-         i++;
+    if (modIdList == NULL)
+        return SCE_ERROR_KERNEL_ILLEGAL_ADDR;
+    if (modCount == NULL)
+        return SCE_ERROR_KERNEL_ILLEGAL_ADDR; //0x00006C8C
+
+    intrState = loadCoreCpuSuspendIntr();
+
+    /* All modules are counted, but only as many IDs as fit are stored. */
+    for (curMod = g_loadCore.registeredMods; curMod; curMod = curMod->next) {
+        if ((userModsOnly & 1) && !(curMod->status & SCE_MODULE_USER_MODULE)) //0x00006D18
+            continue;
+
+        if (i * sizeof(SceUID) < size) //0x00006CC4
+            *modIdList++ = curMod->modId; //0x00006D24
+        i++;
     }
     *modCount = i;
-    
+
     loadCoreCpuResumeIntr(intrState);
     return SCE_ERROR_OK;
 }
@@ -312,29 +302,38 @@ s32 ModuleServiceInit(void)
     return sceKernelCreateUIDtype(MODULE_UID_TYPE_NAME, sizeof(SceModule), ModuleFuncs, 0, &g_ModuleType);
 }
 
+/* sceKernelFindModuleByUID() inline in sceKernelGetModuleFromUID(). */
+static __inline__ SceModule *FindModuleByUID(SceUID uid)
+{
+    u32 intrState;
+    SceModule *curMod;
+
+    intrState = loadCoreCpuSuspendIntr();
+
+    for (curMod = g_loadCore.registeredMods; curMod; curMod = curMod->next) {
+        if (curMod->modId == uid || curMod->secId == uid) {
+            loadCoreCpuResumeIntr(intrState);
+            return curMod;
+        }
+    }
+    loadCoreCpuResumeIntr(intrState);
+    return NULL;
+}
+
 //Subroutine LoadCoreForKernel_CD26E0CA - Address 0x00006D68
 SceModule *sceKernelGetModuleFromUID(SceUID uid)
 {
-    u32 intrState; 
-    u32 intrState2;   
-    SceModule *mod = NULL;
-    SceSysmemUidCB *block = NULL;
-    
+    u32 intrState;
+    SceModule *mod;
+    SceSysmemUidCB *block;
+
     intrState = loadCoreCpuSuspendIntr(); //0x00006D80
-    
-    if (sceKernelGetUIDcontrolBlockWithType(uid, g_ModuleType, &block) < SCE_ERROR_OK) { //0x00006D94 & 0x00006D9C
-        intrState2 = loadCoreCpuSuspendIntr(); //0x00006DD8
-        
-        for (mod = g_loadCore.registeredMods; mod; mod = mod->next) { //0x00006DF4 - 0x00006E10
-             if (mod->modId == uid || mod->secId == uid) //0x00006DF4 & 0x00006E00
-                 break;
-        }
-        loadCoreCpuResumeIntr(intrState2); //0x00006E14
-    }
-    else {
+
+    if (sceKernelGetUIDcontrolBlockWithType(uid, g_ModuleType, &block) < SCE_ERROR_OK) //0x00006D94 & 0x00006D9C
+        mod = FindModuleByUID(uid); //0x00006DD8 - 0x00006E20
+    else
         mod = UID_CB_TO_DATA(block, g_ModuleType, SceModule);
-    }
-    
+
     loadCoreCpuResumeIntr(intrState); //0x00006DB4
     return mod;
 }
@@ -450,18 +449,20 @@ s32 sceKernelGetModuleGPByAddressForKernel(u32 addr)
 
 //Subroutine LoadCoreForKernel_40972E6E - Address 0x000070FC
 SceModule *sceKernelFindModuleByUID(SceUID uid)
-{   
+{
     u32 intrState;
-    SceModule *curMod = NULL;
-    
-    intrState = loadCoreCpuSuspendIntr(); //0x0000710C
-    
+    SceModule *curMod;
+
+    intrState = loadCoreCpuSuspendIntr();
+
     for (curMod = g_loadCore.registeredMods; curMod; curMod = curMod->next) {
-         if (curMod->modId == uid || curMod->secId == uid) 
-             break;
+        if (curMod->modId == uid || curMod->secId == uid) {
+            loadCoreCpuResumeIntr(intrState);
+            return curMod;
+        }
     }
     loadCoreCpuResumeIntr(intrState);
-    return curMod;
+    return NULL;
 }
     
 
@@ -591,15 +592,18 @@ static s32 CheckDevkitVersion(SceModuleInfo *modInfo, u32 *fileDevKitVersion)
 /* Subroutine updateUIDName - Address 0x000073B8 */
 static void updateUIDName(SceModule *mod)
 {
-    u32 isSystemModule;
-
     if (mod->status & 0x2000) //0x000073D0
         return;
 
     /* Modules using the KIRK libraries are system modules, their names are hidden. */
-    isSystemModule = mod->attribute & (SCE_MODULE_KIRK_MEMLMD_LIB | SCE_MODULE_KIRK_SEMAPHORE_LIB);
-    if (mod->moduleBlockId > 0) //0x000073DC
-        sceKernelRenameUID(mod->moduleBlockId, isSystemModule ? MODULE_SYSTEM_BLOCK_NAME : mod->modName);
-
-    sceKernelRenameUID(mod->modId, isSystemModule ? MODULE_SYSTEM_MODULE_NAME : mod->modName);
+    if (mod->moduleBlockId > 0) { //0x000073DC
+        if ((mod->attribute & (SCE_MODULE_KIRK_MEMLMD_LIB | SCE_MODULE_KIRK_SEMAPHORE_LIB)))
+            sceKernelRenameUID(mod->moduleBlockId, MODULE_SYSTEM_BLOCK_NAME);
+        else
+            sceKernelRenameUID(mod->moduleBlockId, mod->modName);
+    }
+        if ((mod->attribute & (SCE_MODULE_KIRK_MEMLMD_LIB | SCE_MODULE_KIRK_SEMAPHORE_LIB)))
+            sceKernelRenameUID(mod->modId, MODULE_SYSTEM_MODULE_NAME);
+        else
+            sceKernelRenameUID(mod->modId, mod->modName);
 }

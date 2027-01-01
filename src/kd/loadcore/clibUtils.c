@@ -30,18 +30,17 @@ s32 strcmp(const char *s1, const char *s2)
 /* Subroutine strncpy - Address 0x0000754C */
 char *strncpy(char *dest, const char *src, s32 n) 
 {
-    char *tmpDest;
     int i;
+    char *tmpDest = dest;
     
     if (dest == NULL || src == NULL)
         return 0;
     
-    tmpDest = dest;
     for (i = 0; i < n; i++) {
          if ((*tmpDest++ = *src++) == '\0') {
-             while (++i < n)
-                    *tmpDest++ = '\0';
-             break;
+             for (i++; i < n; i++)
+                 *tmpDest++ = '\0';
+             return dest;
          }
     }
     return dest;
@@ -66,6 +65,7 @@ u32 strlen(const char *s)
 void *memcpy(void *dest, const void *src, u32 n)
 {
     u8 *tmpDest;
+    const u8 *tmpSrc;
        
     if (dest == NULL)
         return NULL;
@@ -75,9 +75,12 @@ void *memcpy(void *dest, const void *src, u32 n)
         return wmemcpy(dest, src, n);
     
     /* Byte alignment. */
-    tmpDest = dest;   
-    while (n-- != 0)
-           *tmpDest++ = *(u8 *)src++;
+    tmpDest = dest;
+    tmpSrc = src;
+    while (n != 0) {
+        *tmpDest++ = *tmpSrc++;
+        n--;
+    }
     
     return dest;
 }
