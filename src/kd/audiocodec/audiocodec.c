@@ -53,8 +53,8 @@ s32 sceMeAudio_driver_C300D466(u32 codec, u32 arg1, SceAudiocodecCodec *info);
 void *sceMeMalloc(s32 size);
 void sceMeFree(void *ptr);
 
-static s32 audiocodecGetInputSize(SceAudiocodecCodec *info, s32 codec);
-static s32 audiocodecGetOutputSize(SceAudiocodecCodec *info, s32 codec);
+static s32 audiocodecGetInputSize(SceAudiocodecCodec *info, u32 codec);
+static s32 audiocodecGetOutputSize(SceAudiocodecCodec *info, u32 codec);
 static s32 audiocodecGetMpegFrameSize(u32 version, s32 layer, s32 bitrateIndex, s32 freqIndex, s32 *size);
 
 /* Results -4..-1 of the ME functions, followed by the error used for any other non-zero result. */
@@ -78,49 +78,67 @@ static const u16 g_mpegFreqs[3][4] = {
 
 static inline s32 audiocodecMeError(s32 ret)
 {
-    if (ret == 0)
-        return 0;
+    if (ret != 0)
+        goto error;
+    return 0;
+
+error:
     if ((u32)ret < (u32)-4)
         ret = 0;
     return g_meErrors[ret + 4];
 }
 
-/* Subroutine sceAudiocodecCheckNeedMem - Address 0x00000000 */
-s32 sceAudiocodecCheckNeedMem(SceAudiocodecCodec *info, s32 codec)
+static inline s32 audiocodecCheckParams(SceAudiocodecCodec *info, u32 codec)
 {
-    s32 oldK1;
-    s32 ret;
-
     if (!ADDR_IS_RAM((u32)info))
         return AUDIOCODEC_ERROR_INVALID_ADDR;
     if (!AUDIOCODEC_IS_VALID(codec))
         return SCE_ERROR_NOT_SUPPORTED;
+    return 0;
+}
+
+/* Is the address (without its cache and kernel bits) in the 4 MB of the ME's EDRAM? */
+static inline SceBool audiocodecIsEdram(u32 addr)
+{
+    return ((addr << 3) >> 3) <= 0x3FFFFF;
+}
+
+/* Subroutine sceAudiocodecCheckNeedMem - Address 0x00000000 */
+s32 sceAudiocodecCheckNeedMem(SceAudiocodecCodec *info, u32 codec)
+{
+    s32 oldK1;
+    s32 ret;
+
+    ret = audiocodecCheckParams(info, codec);
+    if (ret != 0)
+        return ret;
 
     oldK1 = pspShiftK1();
-    ret = SCE_ERROR_PRIV_REQUIRED;
-    if (pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE)) {
-        info->unk0 = AUDIOCODEC_MAGIC;
-        ret = audiocodecMeError(sceMeAudio_driver_81956A0B(codec, info));
+    if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE)) {
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
+    info->unk0 = AUDIOCODEC_MAGIC;
+    ret = audiocodecMeError(sceMeAudio_driver_81956A0B(codec, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
 
 /* Subroutine sceAudiocodecInit - Address 0x000000CC */
-s32 sceAudiocodecInit(SceAudiocodecCodec *info, s32 codec)
+s32 sceAudiocodecInit(SceAudiocodecCodec *info, u32 codec)
 {
     s32 oldK1;
     s32 ret;
 
-    if (!ADDR_IS_RAM((u32)info))
-        return AUDIOCODEC_ERROR_INVALID_ADDR;
-    if (!AUDIOCODEC_IS_VALID(codec))
-        return SCE_ERROR_NOT_SUPPORTED;
+    ret = audiocodecCheckParams(info, codec);
+    if (ret != 0)
+        return ret;
 
     oldK1 = pspShiftK1();
     if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE) || !pspK1DynBufOk(info->edramAddr, info->neededMem)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
     /* MP3: the stream parameters are not known yet, see audiocodecGetInputSize() */
     if (codec == AUDIOCODEC_MP3)
@@ -129,25 +147,25 @@ s32 sceAudiocodecInit(SceAudiocodecCodec *info, s32 codec)
         sceKernelDcacheWritebackInvalidateRange(info->edramAddr, info->neededMem);
     info->unk0 = AUDIOCODEC_MAGIC;
     ret = audiocodecMeError(sceMeAudio_driver_6AD33F60(codec, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
 
 /* Subroutine sceAudiocodecInitMonoOut - Address 0x000001FC */
-s32 sceAudiocodecInitMonoOut(SceAudiocodecCodec *info, s32 codec)
+s32 sceAudiocodecInitMonoOut(SceAudiocodecCodec *info, u32 codec)
 {
     s32 oldK1;
     s32 ret;
 
-    if (!ADDR_IS_RAM((u32)info))
-        return AUDIOCODEC_ERROR_INVALID_ADDR;
-    if (!AUDIOCODEC_IS_VALID(codec))
-        return SCE_ERROR_NOT_SUPPORTED;
+    ret = audiocodecCheckParams(info, codec);
+    if (ret != 0)
+        return ret;
 
     oldK1 = pspShiftK1();
     if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE) || !pspK1DynBufOk(info->edramAddr, info->neededMem)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
     if (codec == AUDIOCODEC_MP3)
         info->unk56 = 9999;
@@ -155,73 +173,80 @@ s32 sceAudiocodecInitMonoOut(SceAudiocodecCodec *info, s32 codec)
         sceKernelDcacheWritebackInvalidateRange(info->edramAddr, info->neededMem);
     info->unk0 = AUDIOCODEC_MAGIC;
     ret = audiocodecMeError(sceMeAudio_driver_B57F033A(codec, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
 
 /* Subroutine sceAudiocodecDecode - Address 0x0000032C */
-s32 sceAudiocodecDecode(SceAudiocodecCodec *info, s32 codec)
+s32 sceAudiocodecDecode(SceAudiocodecCodec *info, u32 codec)
 {
     s32 oldK1;
-    s32 size;
     s32 ret;
+    s32 size;
+    s32 maxSize;
 
-    if (!ADDR_IS_RAM((u32)info))
-        return AUDIOCODEC_ERROR_INVALID_ADDR;
-    if (!AUDIOCODEC_IS_VALID(codec))
-        return SCE_ERROR_NOT_SUPPORTED;
+    ret = audiocodecCheckParams(info, codec);
+    if (ret != 0)
+        return ret;
 
     oldK1 = pspShiftK1();
+    maxSize = 0x10000;
     if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE) || !pspK1DynBufOk(info->edramAddr, info->neededMem)
-        || !pspK1StaBufOk(info->inBuf, 0x10000) || !pspK1StaBufOk(info->outBuf, 0x10000)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        || !pspK1DynBufOk(info->inBuf, maxSize) || !pspK1DynBufOk(info->outBuf, maxSize)) {
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
-    if (codec == AUDIOCODEC_MP3 || codec == AUDIOCODEC_1004) {
+
+    if (codec == AUDIOCODEC_MP3) {
         /* the frame size computed by the last sceAudiocodecGetInfo() */
         size = info->unk40.v32;
+    } else if (codec != AUDIOCODEC_1004) {
+        ret = audiocodecGetInputSize(info, codec);
+        if (ret < 0)
+            goto end;
+        size = ret;
     } else {
-        size = audiocodecGetInputSize(info, codec);
-        if (size < 0) {
-            pspSetK1(oldK1);
-            return size;
-        }
+        size = info->unk40.v32;
     }
     sceKernelDcacheWritebackRange(info->inBuf, size);
 
-    size = audiocodecGetOutputSize(info, codec);
-    if (size < 0) {
-        pspSetK1(oldK1);
-        return size;
-    }
-    sceKernelDcacheWritebackInvalidateRange(info->outBuf, size);
+    ret = audiocodecGetOutputSize(info, codec);
+    if (ret < 0)
+        goto end;
+    sceKernelDcacheWritebackInvalidateRange(info->outBuf, ret);
 
     ret = audiocodecMeError(sceMeAudio_driver_9A9E21EE(codec, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
 
 /* Subroutine sceAudiocodecGetInfo - Address 0x000004A0 */
-s32 sceAudiocodecGetInfo(SceAudiocodecCodec *info, s32 codec)
+s32 sceAudiocodecGetInfo(SceAudiocodecCodec *info, u32 codec)
 {
     s32 oldK1;
-    u32 arg;
     s32 ret;
+    s32 size;
+    u32 arg;
 
-    if (!ADDR_IS_RAM((u32)info))
-        return AUDIOCODEC_ERROR_INVALID_ADDR;
-    if (!AUDIOCODEC_IS_VALID(codec))
-        return SCE_ERROR_NOT_SUPPORTED;
+    ret = audiocodecCheckParams(info, codec);
+    if (ret != 0)
+        return ret;
 
     oldK1 = pspShiftK1();
     if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE) || !pspK1DynBufOk(info->edramAddr, info->neededMem)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
-    if ((codec == AUDIOCODEC_MP3 || codec == AUDIOCODEC_1004) && !pspK1DynBufOk(info->inBuf, info->unk40.v32)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+    if (codec == AUDIOCODEC_MP3 || codec == AUDIOCODEC_1004) {
+        size = info->unk40.v32;
+        if (!pspK1DynBufOk(info->inBuf, size)) {
+            ret = SCE_ERROR_PRIV_REQUIRED;
+            goto end;
+        }
     }
+
     switch (codec) {
     case AUDIOCODEC_AT3PLUS:
         arg = 4;
@@ -232,71 +257,69 @@ s32 sceAudiocodecGetInfo(SceAudiocodecCodec *info, s32 codec)
         break;
     default:
         /* nothing to query for the other codecs */
-        pspSetK1(oldK1);
-        return 0;
+        ret = 0;
+        goto end;
     }
     info->unk0 = AUDIOCODEC_MAGIC;
     ret = audiocodecMeError(sceMeAudio_driver_C300D466(codec, arg, info));
+end:
     pspSetK1(oldK1);
     return ret;
 }
 
 /* Subroutine sceAudiocodecGetMaxOutputByte - Address 0x00000608 */
-s32 sceAudiocodecGetMaxOutputByte(SceAudiocodecCodec *info, s32 codec, s32 *sizeOut)
-{
-    s32 oldK1;
-    s32 size;
-
-    if (!ADDR_IS_RAM((u32)info))
-        return AUDIOCODEC_ERROR_INVALID_ADDR;
-    if (!AUDIOCODEC_IS_VALID(codec))
-        return SCE_ERROR_NOT_SUPPORTED;
-
-    oldK1 = pspShiftK1();
-    if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE) || !pspK1StaBufOk(sizeOut, sizeof(*sizeOut))) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
-    }
-    size = audiocodecGetOutputSize(info, codec);
-    if (size < 0) {
-        pspSetK1(oldK1);
-        return size;
-    }
-    *sizeOut = size;
-    pspSetK1(oldK1);
-    return 0;
-}
-
-/* Subroutine sceAudiocodecGetEDRAM - Address 0x000006C4 */
-s32 sceAudiocodecGetEDRAM(SceAudiocodecCodec *info, s32 codec)
+s32 sceAudiocodecGetMaxOutputByte(SceAudiocodecCodec *info, u32 codec, s32 *sizeOut)
 {
     s32 oldK1;
     s32 ret;
-    void *mem;
 
-    if (!ADDR_IS_RAM((u32)info))
-        return AUDIOCODEC_ERROR_INVALID_ADDR;
-    if (!AUDIOCODEC_IS_VALID(codec))
-        return SCE_ERROR_NOT_SUPPORTED;
+    ret = audiocodecCheckParams(info, codec);
+    if (ret != 0)
+        return ret;
+
+    oldK1 = pspShiftK1();
+    if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE) || !pspK1StaBufOk(sizeOut, sizeof(*sizeOut))) {
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
+    }
+    ret = audiocodecGetOutputSize(info, codec);
+    if (ret < 0)
+        goto end;
+    *sizeOut = ret;
+    ret = 0;
+end:
+    pspSetK1(oldK1);
+    return ret;
+}
+
+/* Subroutine sceAudiocodecGetEDRAM - Address 0x000006C4 */
+s32 sceAudiocodecGetEDRAM(SceAudiocodecCodec *info, u32 codec)
+{
+    s32 oldK1;
+    s32 ret;
+
+    ret = audiocodecCheckParams(info, codec);
+    if (ret != 0)
+        return ret;
 
     oldK1 = pspShiftK1();
     ret = 0;
     if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE_EDRAM)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
     /* room to align the buffer on 64 bytes */
-    mem = sceMeMalloc((info->neededMem + 63) | 63);
-    info->allocMem = mem;
-    if (mem != NULL && ((u32)mem & 0x1FFFFFFF) < 0x400000) {
-        info->edramAddr = (void *)(((u32)mem + 63) & ~63);
+    info->allocMem = sceMeMalloc((info->neededMem + 63) | 63);
+    if (info->allocMem != NULL && audiocodecIsEdram((u32)info->allocMem)) {
+        info->edramAddr = (void *)(((u32)info->allocMem + 63) & ~63);
     } else {
         /* sceMeFree() is called even when sceMeMalloc() returned NULL */
         ret = AUDIOCODEC_ERROR_EDRAM_ALLOC;
         sceMeFree(info->allocMem);
-        info->allocMem = NULL;
         info->edramAddr = NULL;
+        info->allocMem = NULL;
     }
+end:
     pspSetK1(oldK1);
     return ret;
 }
@@ -305,28 +328,31 @@ s32 sceAudiocodecGetEDRAM(SceAudiocodecCodec *info, s32 codec)
 s32 sceAudiocodecReleaseEDRAM(SceAudiocodecCodec *info)
 {
     s32 oldK1;
+    s32 ret;
 
     oldK1 = pspShiftK1();
     if (!pspK1StaBufOk(info, AUDIOCODEC_INFO_SIZE_EDRAM) || !pspK1DynBufOk(info->edramAddr, info->neededMem)) {
-        pspSetK1(oldK1);
-        return SCE_ERROR_PRIV_REQUIRED;
+        ret = SCE_ERROR_PRIV_REQUIRED;
+        goto end;
     }
-    if (info->allocMem == NULL || ((u32)info->allocMem & 0x1FFFFFFF) >= 0x400000) {
-        pspSetK1(oldK1);
-        return AUDIOCODEC_ERROR_EDRAM_FREE;
+    if (info->allocMem == NULL || !audiocodecIsEdram((u32)info->allocMem)) {
+        ret = AUDIOCODEC_ERROR_EDRAM_FREE;
+        goto end;
     }
     sceMeFree(info->allocMem);
-    info->allocMem = NULL;
     info->edramAddr = NULL;
+    info->allocMem = NULL;
+    ret = 0;
+end:
     pspSetK1(oldK1);
-    return 0;
+    return ret;
 }
 
 /*
- * Subroutine sub_00000878 - Address 0x00000878
+ * Subroutine audiocodecGetInputSize - Address 0x00000878
  * Size of the input the ME reads for one frame, used to write back the data cache over info->inBuf.
  */
-static s32 audiocodecGetInputSize(SceAudiocodecCodec *info, s32 codec)
+static s32 audiocodecGetInputSize(SceAudiocodecCodec *info, u32 codec)
 {
     s32 ret;
 
@@ -346,9 +372,9 @@ static s32 audiocodecGetInputSize(SceAudiocodecCodec *info, s32 codec)
         }
         return audiocodecGetMpegFrameSize(info->unk56, info->unk60, info->unk68, info->unk72, &info->unk40.v32);
     case AUDIOCODEC_AAC:
-        if (info->unk44.v8.u44 == 0)
-            return 0x600;
-        return 0x609;
+        if (info->unk44.v8.u44 != 0)
+            return 0x609;
+        return 0x600;
     case AUDIOCODEC_1004:
         return audiocodecGetMpegFrameSize(info->unk48, info->unk52, info->unk60, info->unk64, &info->unk40.v32);
     case AUDIOCODEC_1005:
@@ -359,10 +385,10 @@ static s32 audiocodecGetInputSize(SceAudiocodecCodec *info, s32 codec)
 }
 
 /*
- * Subroutine sub_00000968 - Address 0x00000968
+ * Subroutine audiocodecGetOutputSize - Address 0x00000968
  * Size of the output the ME writes for one frame, used to invalidate the data cache over info->outBuf.
  */
-static s32 audiocodecGetOutputSize(SceAudiocodecCodec *info, s32 codec)
+static s32 audiocodecGetOutputSize(SceAudiocodecCodec *info, u32 codec)
 {
     s32 ret;
 
@@ -379,13 +405,15 @@ static s32 audiocodecGetOutputSize(SceAudiocodecCodec *info, s32 codec)
             if (ret < 0)
                 return ret;
         }
-        if (info->unk56 == 1)
-            return 0x1200;
-        return 0x900;
+        ret = 0x1200;
+        if (info->unk56 != 1)
+            ret = 0x900;
+        return ret;
     case AUDIOCODEC_AAC:
-        if (info->unk44.v8.u45 == 0)
-            return 0x1000;
-        return 0x2000;
+        ret = 0x1000;
+        if (info->unk44.v8.u45 != 0)
+            ret = 0x2000;
+        return ret;
     case AUDIOCODEC_1004:
         return 0x1200;
     case AUDIOCODEC_1005:
@@ -396,7 +424,7 @@ static s32 audiocodecGetOutputSize(SceAudiocodecCodec *info, s32 codec)
 }
 
 /*
- * Subroutine sub_00000A40 - Address 0x00000A40
+ * Subroutine audiocodecGetMpegFrameSize - Address 0x00000A40
  * Frame size of an MPEG audio stream, also stored to *size: (bitrate * 144) / frequency + 1, capped at 0x7C9 and
  * only computed for layer 1 or 2, halved for MPEG-2 and MPEG-2.5. The bitrate is in kbps and the frequency in Hz,
  * so this is not the frame size in bytes; kept as the original computes it.
@@ -406,27 +434,21 @@ static s32 audiocodecGetMpegFrameSize(u32 version, s32 layer, s32 bitrateIndex, 
     u32 bitrate;
     u32 freq;
     s32 frameSize;
-    s32 halfSize;
 
     bitrate = 0;
     if (version < 3 && bitrateIndex >= 0 && bitrateIndex < 15)
         bitrate = g_mpegBitrates[version & 1][bitrateIndex] * 8;
     freq = 0;
-    frameSize = 0x7C9;
     if (version < 3 && freqIndex >= 0 && freqIndex < 4)
         freq = g_mpegFreqs[version][freqIndex];
-    if (bitrate == 0 || freq == 0) {
-        halfSize = 0x7C9 >> 1;
-    } else {
-        if ((u32)(layer - 1) < 2) {
-            frameSize = bitrate * 144 / freq + 1;
-            if (frameSize > 0x7C9)
-                frameSize = 0x7C9;
-        }
-        halfSize = frameSize >> 1;
-    }
+
+    frameSize = 0x7C9;
+    if (bitrate != 0 && freq != 0 && (layer == 1 || layer == 2))
+        frameSize = bitrate * 144 / freq + 1;
+    if (frameSize > 0x7C9)
+        frameSize = 0x7C9;
     if (version != 1)
-        frameSize = halfSize;
+        frameSize >>= 1;
     *size = frameSize;
     return frameSize;
 }

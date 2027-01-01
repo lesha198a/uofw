@@ -33,7 +33,7 @@ typedef struct
     union {
         struct {
             u8 u44;
-            s8 u45;
+            u8 u45;
             s8 u46;
             s8 u47;
         } v8;
@@ -60,13 +60,13 @@ typedef struct
     void *allocMem; // 104
 } SceAudiocodecCodec;
 
-s32 sceAudiocodecCheckNeedMem(SceAudiocodecCodec *info, s32 codec);
-s32 sceAudiocodecInit(SceAudiocodecCodec *info, s32 codec);
-s32 sceAudiocodecInitMonoOut(SceAudiocodecCodec *info, s32 codec);
-s32 sceAudiocodecDecode(SceAudiocodecCodec *info, s32 codec);
-s32 sceAudiocodecGetInfo(SceAudiocodecCodec *info, s32 codec);
-s32 sceAudiocodecGetMaxOutputByte(SceAudiocodecCodec *info, s32 codec, s32 *sizeOut);
-s32 sceAudiocodecGetEDRAM(SceAudiocodecCodec *info, s32 codec);
+s32 sceAudiocodecCheckNeedMem(SceAudiocodecCodec *info, u32 codec);
+s32 sceAudiocodecInit(SceAudiocodecCodec *info, u32 codec);
+s32 sceAudiocodecInitMonoOut(SceAudiocodecCodec *info, u32 codec);
+s32 sceAudiocodecDecode(SceAudiocodecCodec *info, u32 codec);
+s32 sceAudiocodecGetInfo(SceAudiocodecCodec *info, u32 codec);
+s32 sceAudiocodecGetMaxOutputByte(SceAudiocodecCodec *info, u32 codec, s32 *sizeOut);
+s32 sceAudiocodecGetEDRAM(SceAudiocodecCodec *info, u32 codec);
 s32 sceAudiocodecReleaseEDRAM(SceAudiocodecCodec *info);
 
 #endif /* AVCODEC_AUDIOCODEC_H */
