@@ -1098,14 +1098,6 @@ s32 sceKernelStartThread(SceUID thid, SceSize arglen, void *argp)
         pspSync();
     }
 
-    /*
-     * Not in the original: a user thread which ended in a syscall still has the frame of that syscall, on the kernel
-     * stack used again now. sub_00002944() takes the stack of a user mode thread start event handler from it. The
-     * original finds the old $sp there only if the stack is not filled again (SCE_KERNEL_TH_NO_FILLSTACK) and because
-     * the frames of its compiler leave that word alone; otherwise it crashes. Without a frame, the handler runs
-     * below initSp.
-     */
-    thread->syscallFrame = NULL;
     thread->attr = thread->initAttr;
     thread->waitType = 0;
     thread->waitObj = NULL;
