@@ -2,7 +2,10 @@
    See the file COPYING for copying permission.
 */
 
-/* lowio, DDR controller (0xBD000000): the simple functions, hand-written assembly as well (see sysreg.S). */
+/*
+ * lowio, DDR controller (0xBD000000): the simple functions, hand-written assembly as well.
+ * The comment before each function is the same function in C (see sysreg.S).
+ */
 
     .set noreorder
     .set noat
@@ -25,6 +28,12 @@
     .globl sceDdrGetPowerDownCounter
 
 /* Subroutine ddrSetup - Address 0x00001194 */
+/*
+ * s32 ddrSetup(void)
+ * {
+ *     return 0;
+ * }
+ */
     .ent ddrSetup
 ddrSetup:
     jr      $ra
@@ -32,6 +41,12 @@ ddrSetup:
     .end ddrSetup
 
 /* Subroutine ddrRelease - Address 0x0000119C */
+/*
+ * s32 ddrRelease(void)
+ * {
+ *     return 0;
+ * }
+ */
     .ent ddrRelease
 ddrRelease:
     jr      $ra
@@ -39,6 +54,12 @@ ddrRelease:
     .end ddrRelease
 
 /* Subroutine ddrUnk11A4 - Address 0x000011A4 */
+/*
+ * s32 ddrUnk11A4(void)
+ * {
+ *     return 0;
+ * }
+ */
     .ent ddrUnk11A4
 ddrUnk11A4:
     jr      $ra
@@ -46,6 +67,12 @@ ddrUnk11A4:
     .end ddrUnk11A4
 
 /* Subroutine ddrUnk11AC - Address 0x000011AC */
+/*
+ * s32 ddrUnk11AC(void)
+ * {
+ *     return 0;
+ * }
+ */
     .ent ddrUnk11AC
 ddrUnk11AC:
     jr      $ra
@@ -53,6 +80,17 @@ ddrUnk11AC:
     .end ddrUnk11AC
 
 /* Subroutine sceDdrFlush - Address 0x000011B4 */
+/*
+ * int sceDdrFlush(int mask)
+ * {
+ *     pspSync();
+ *     mask &= 0xF;
+ *     HW(0xBD000004) = mask;
+ *     while (HW(0xBD000004) & mask)
+ *         ;
+ *     return 0;
+ * }
+ */
     .ent sceDdrFlush
 sceDdrFlush:
     sync
@@ -69,6 +107,18 @@ sceDdrFlush:
     .end sceDdrFlush
 
 /* Subroutine sceDdrSetPowerDownCounter - Address 0x000011DC */
+/*
+ * int sceDdrSetPowerDownCounter(s32 counter)
+ * {
+ *     u32 val = counter | 0x80000000;
+ *
+ *     if (counter <= 0)
+ *         val = 0;
+ *     HW(0xBD00002C) = val;
+ *     pspSync();
+ *     return 0;
+ * }
+ */
     .ent sceDdrSetPowerDownCounter
 sceDdrSetPowerDownCounter:
     lui     $t0, 0xBD00
@@ -83,6 +133,14 @@ sceDdrSetPowerDownCounter:
     .end sceDdrSetPowerDownCounter
 
 /* Subroutine sceDdrGetPowerDownCounter - Address 0x00001200 */
+/*
+ * int sceDdrGetPowerDownCounter(void)
+ * {
+ *     s32 val = HW(0xBD00002C);
+ *
+ *     return val & ((u32)(val >> 31) >> 1);
+ * }
+ */
     .ent sceDdrGetPowerDownCounter
 sceDdrGetPowerDownCounter:
     lui     $t0, 0xBD00

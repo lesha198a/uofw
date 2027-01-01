@@ -9,6 +9,9 @@
  * with the mask in $a0 and the new state in $a1 (1: set the bits, 0: clear them), and these keep their arguments and
  * the result on the stack. They return 1 if one of the bits was set before, else 0. The C prototypes of the exported
  * functions are in lowio_sysreg.h.
+ *
+ * The comment before each function is the same function in C. It is only for reading: compiled, it behaves the same
+ * (except where noted) but is not identical to the original.
  */
 
 #define SCE_ERROR_INVALID_INDEX     0x80000102
@@ -193,6 +196,12 @@
     .globl sceSysreg_driver_554E97F7
 
 /* Subroutine sceSysregTopResetEnable - Address 0x00000000 */
+/*
+ * s32 sceSysregTopResetEnable(void)
+ * {
+ *     return sysregResetControl(0x1, 1);
+ * }
+ */
     .ent sceSysregTopResetEnable
 sceSysregTopResetEnable:
     li      $a0, 1
@@ -201,6 +210,12 @@ sceSysregTopResetEnable:
     .end sceSysregTopResetEnable
 
 /* Subroutine sceSysregScResetEnable - Address 0x0000000C */
+/*
+ * s32 sceSysregScResetEnable(void)
+ * {
+ *     return sysregResetControl(0x2, 1);
+ * }
+ */
     .ent sceSysregScResetEnable
 sceSysregScResetEnable:
     li      $a0, 2
@@ -209,6 +224,12 @@ sceSysregScResetEnable:
     .end sceSysregScResetEnable
 
 /* Subroutine sceSysregMeResetEnable - Address 0x00000018 */
+/*
+ * s32 sceSysregMeResetEnable(void)
+ * {
+ *     return sysregResetControl(0x4, 1);
+ * }
+ */
     .ent sceSysregMeResetEnable
 sceSysregMeResetEnable:
     li      $a0, 4
@@ -217,6 +238,12 @@ sceSysregMeResetEnable:
     .end sceSysregMeResetEnable
 
 /* Subroutine sceSysregMeResetDisable - Address 0x00000024 */
+/*
+ * s32 sceSysregMeResetDisable(void)
+ * {
+ *     return sysregResetControl(0x4, 0);
+ * }
+ */
     .ent sceSysregMeResetDisable
 sceSysregMeResetDisable:
     li      $a0, 4
@@ -225,6 +252,12 @@ sceSysregMeResetDisable:
     .end sceSysregMeResetDisable
 
 /* Subroutine sceSysregAwResetEnable - Address 0x00000030 */
+/*
+ * s32 sceSysregAwResetEnable(void)
+ * {
+ *     return sysregResetControl(0x8, 1);
+ * }
+ */
     .ent sceSysregAwResetEnable
 sceSysregAwResetEnable:
     li      $a0, 8
@@ -233,6 +266,12 @@ sceSysregAwResetEnable:
     .end sceSysregAwResetEnable
 
 /* Subroutine sceSysregAwResetDisable - Address 0x0000003C */
+/*
+ * s32 sceSysregAwResetDisable(void)
+ * {
+ *     return sysregResetControl(0x8, 0);
+ * }
+ */
     .ent sceSysregAwResetDisable
 sceSysregAwResetDisable:
     li      $a0, 8
@@ -241,6 +280,12 @@ sceSysregAwResetDisable:
     .end sceSysregAwResetDisable
 
 /* Subroutine sceSysregVmeResetEnable - Address 0x00000048 */
+/*
+ * s32 sceSysregVmeResetEnable(void)
+ * {
+ *     return sysregResetControl(0x10, 1);
+ * }
+ */
     .ent sceSysregVmeResetEnable
 sceSysregVmeResetEnable:
     li      $a0, 0x10
@@ -249,6 +294,12 @@ sceSysregVmeResetEnable:
     .end sceSysregVmeResetEnable
 
 /* Subroutine sceSysregVmeResetDisable - Address 0x00000054 */
+/*
+ * s32 sceSysregVmeResetDisable(void)
+ * {
+ *     return sysregResetControl(0x10, 0);
+ * }
+ */
     .ent sceSysregVmeResetDisable
 sceSysregVmeResetDisable:
     li      $a0, 0x10
@@ -257,6 +308,12 @@ sceSysregVmeResetDisable:
     .end sceSysregVmeResetDisable
 
 /* Subroutine sceSysregAvcResetEnable - Address 0x00000060 */
+/*
+ * s32 sceSysregAvcResetEnable(void)
+ * {
+ *     return sysregResetControl(0x20, 1);
+ * }
+ */
     .ent sceSysregAvcResetEnable
 sceSysregAvcResetEnable:
     li      $a0, 0x20
@@ -265,6 +322,12 @@ sceSysregAvcResetEnable:
     .end sceSysregAvcResetEnable
 
 /* Subroutine sceSysregAvcResetDisable - Address 0x0000006C */
+/*
+ * s32 sceSysregAvcResetDisable(void)
+ * {
+ *     return sysregResetControl(0x20, 0);
+ * }
+ */
     .ent sceSysregAvcResetDisable
 sceSysregAvcResetDisable:
     li      $a0, 0x20
@@ -273,6 +336,12 @@ sceSysregAvcResetDisable:
     .end sceSysregAvcResetDisable
 
 /* Subroutine sceSysregUsbResetEnable - Address 0x00000078 */
+/*
+ * s32 sceSysregUsbResetEnable(void)
+ * {
+ *     return sysregResetControl(0x40, 1);
+ * }
+ */
     .ent sceSysregUsbResetEnable
 sceSysregUsbResetEnable:
     li      $a0, 0x40
@@ -281,6 +350,12 @@ sceSysregUsbResetEnable:
     .end sceSysregUsbResetEnable
 
 /* Subroutine sceSysregUsbResetDisable - Address 0x00000084 */
+/*
+ * s32 sceSysregUsbResetDisable(void)
+ * {
+ *     return sysregResetControl(0x40, 0);
+ * }
+ */
     .ent sceSysregUsbResetDisable
 sceSysregUsbResetDisable:
     li      $a0, 0x40
@@ -289,6 +364,12 @@ sceSysregUsbResetDisable:
     .end sceSysregUsbResetDisable
 
 /* Subroutine sceSysregAtaResetEnable - Address 0x00000090 */
+/*
+ * s32 sceSysregAtaResetEnable(void)
+ * {
+ *     return sysregResetControl(0x80, 1);
+ * }
+ */
     .ent sceSysregAtaResetEnable
 sceSysregAtaResetEnable:
     li      $a0, 0x80
@@ -297,6 +378,12 @@ sceSysregAtaResetEnable:
     .end sceSysregAtaResetEnable
 
 /* Subroutine sceSysregAtaResetDisable - Address 0x0000009C */
+/*
+ * s32 sceSysregAtaResetDisable(void)
+ * {
+ *     return sysregResetControl(0x80, 0);
+ * }
+ */
     .ent sceSysregAtaResetDisable
 sceSysregAtaResetDisable:
     li      $a0, 0x80
@@ -305,6 +392,15 @@ sceSysregAtaResetDisable:
     .end sceSysregAtaResetDisable
 
 /* Subroutine sceSysregMsifResetEnable - Address 0x000000A8 */
+/*
+ * s32 sceSysregMsifResetEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregResetControl(0x100 << no, 1);
+ * }
+ */
     .ent sceSysregMsifResetEnable
 sceSysregMsifResetEnable:
     bltz    $a0, 1f
@@ -319,6 +415,15 @@ sceSysregMsifResetEnable:
     .end sceSysregMsifResetEnable
 
 /* Subroutine sceSysregMsifResetDisable - Address 0x000000D4 */
+/*
+ * s32 sceSysregMsifResetDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregResetControl(0x100 << no, 0);
+ * }
+ */
     .ent sceSysregMsifResetDisable
 sceSysregMsifResetDisable:
     bltz    $a0, 1f
@@ -333,6 +438,12 @@ sceSysregMsifResetDisable:
     .end sceSysregMsifResetDisable
 
 /* Subroutine sceSysregKirkResetEnable - Address 0x00000100 */
+/*
+ * s32 sceSysregKirkResetEnable(void)
+ * {
+ *     return sysregResetControl(0x400, 1);
+ * }
+ */
     .ent sceSysregKirkResetEnable
 sceSysregKirkResetEnable:
     li      $a0, 0x400
@@ -341,6 +452,12 @@ sceSysregKirkResetEnable:
     .end sceSysregKirkResetEnable
 
 /* Subroutine sceSysregKirkResetDisable - Address 0x0000010C */
+/*
+ * s32 sceSysregKirkResetDisable(void)
+ * {
+ *     return sysregResetControl(0x400, 0);
+ * }
+ */
     .ent sceSysregKirkResetDisable
 sceSysregKirkResetDisable:
     li      $a0, 0x400
@@ -349,6 +466,12 @@ sceSysregKirkResetDisable:
     .end sceSysregKirkResetDisable
 
 /* Subroutine sceSysregAtahddResetEnable - Address 0x00000118 */
+/*
+ * s32 sceSysregAtahddResetEnable(void)
+ * {
+ *     return sysregResetControl(0x1000, 1);
+ * }
+ */
     .ent sceSysregAtahddResetEnable
 sceSysregAtahddResetEnable:
     li      $a0, 0x1000
@@ -357,6 +480,12 @@ sceSysregAtahddResetEnable:
     .end sceSysregAtahddResetEnable
 
 /* Subroutine sceSysregAtahddResetDisable - Address 0x00000124 */
+/*
+ * s32 sceSysregAtahddResetDisable(void)
+ * {
+ *     return sysregResetControl(0x1000, 0);
+ * }
+ */
     .ent sceSysregAtahddResetDisable
 sceSysregAtahddResetDisable:
     li      $a0, 0x1000
@@ -365,6 +494,12 @@ sceSysregAtahddResetDisable:
     .end sceSysregAtahddResetDisable
 
 /* Subroutine sceSysregUsbhostResetEnable - Address 0x00000130 */
+/*
+ * s32 sceSysregUsbhostResetEnable(void)
+ * {
+ *     return sysregResetControl(0x2000, 1);
+ * }
+ */
     .ent sceSysregUsbhostResetEnable
 sceSysregUsbhostResetEnable:
     li      $a0, 0x2000
@@ -373,6 +508,12 @@ sceSysregUsbhostResetEnable:
     .end sceSysregUsbhostResetEnable
 
 /* Subroutine sceSysregUsbhostResetDisable - Address 0x0000013C */
+/*
+ * s32 sceSysregUsbhostResetDisable(void)
+ * {
+ *     return sysregResetControl(0x2000, 0);
+ * }
+ */
     .ent sceSysregUsbhostResetDisable
 sceSysregUsbhostResetDisable:
     li      $a0, 0x2000
@@ -381,6 +522,15 @@ sceSysregUsbhostResetDisable:
     .end sceSysregUsbhostResetDisable
 
 /* Subroutine sceSysreg_driver_C6C75585 - Address 0x00000148 */
+/*
+ * s32 sceSysreg_driver_C6C75585(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregResetControl(0x4000 << no, 1);
+ * }
+ */
     .ent sceSysreg_driver_C6C75585
 sceSysreg_driver_C6C75585:
     bltz    $a0, 1f
@@ -395,6 +545,15 @@ sceSysreg_driver_C6C75585:
     .end sceSysreg_driver_C6C75585
 
 /* Subroutine sceSysreg_driver_0995F8F6 - Address 0x00000174 */
+/*
+ * s32 sceSysreg_driver_0995F8F6(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregResetControl(0x4000 << no, 0);
+ * }
+ */
     .ent sceSysreg_driver_0995F8F6
 sceSysreg_driver_0995F8F6:
     bltz    $a0, 1f
@@ -409,6 +568,12 @@ sceSysreg_driver_0995F8F6:
     .end sceSysreg_driver_0995F8F6
 
 /* Subroutine sceSysreg_driver_72887197 - Address 0x000001A0 */
+/*
+ * s32 sceSysreg_driver_72887197(void)
+ * {
+ *     return sysregResetControl(0x10000, 1);
+ * }
+ */
     .ent sceSysreg_driver_72887197
 sceSysreg_driver_72887197:
     lui     $a0, 0x1
@@ -417,6 +582,12 @@ sceSysreg_driver_72887197:
     .end sceSysreg_driver_72887197
 
 /* Subroutine sceSysreg_driver_32E02FDF - Address 0x000001AC */
+/*
+ * s32 sceSysreg_driver_32E02FDF(void)
+ * {
+ *     return sysregResetControl(0x10000, 0);
+ * }
+ */
     .ent sceSysreg_driver_32E02FDF
 sceSysreg_driver_32E02FDF:
     lui     $a0, 0x1
@@ -425,6 +596,22 @@ sceSysreg_driver_32E02FDF:
     .end sceSysreg_driver_32E02FDF
 
 /* Subroutine sysregResetControl - Address 0x000001B8 */
+/*
+ * static s32 sysregResetControl(u32 mask, s32 set)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC10004C);
+ *     s32 wasSet = (val & mask) != 0;
+ *
+ *     if (set)
+ *         val |= mask;
+ *     else
+ *         val &= ~mask;
+ *     HW(0xBC10004C) = val;
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return wasSet;
+ * }
+ */
     .ent sysregResetControl
 sysregResetControl:
     addiu   $sp, $sp, -16
@@ -452,6 +639,12 @@ sysregResetControl:
     .end sysregResetControl
 
 /* Subroutine sceSysreg_driver_73B3E52D - Address 0x00000210 */
+/*
+ * s32 sceSysreg_driver_73B3E52D(void)
+ * {
+ *     return (HW(0xBC10004C) >> 16) & 0x1;
+ * }
+ */
     .ent sceSysreg_driver_73B3E52D
 sceSysreg_driver_73B3E52D:
     lui     $v0, 0xBC10
@@ -461,6 +654,12 @@ sceSysreg_driver_73B3E52D:
     .end sceSysreg_driver_73B3E52D
 
 /* Subroutine sceSysregMeBusClockEnable - Address 0x00000220 */
+/*
+ * s32 sceSysregMeBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x1, 1);
+ * }
+ */
     .ent sceSysregMeBusClockEnable
 sceSysregMeBusClockEnable:
     li      $a0, 1
@@ -469,6 +668,12 @@ sceSysregMeBusClockEnable:
     .end sceSysregMeBusClockEnable
 
 /* Subroutine sceSysregMeBusClockDisable - Address 0x0000022C */
+/*
+ * s32 sceSysregMeBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x1, 0);
+ * }
+ */
     .ent sceSysregMeBusClockDisable
 sceSysregMeBusClockDisable:
     li      $a0, 1
@@ -477,6 +682,12 @@ sceSysregMeBusClockDisable:
     .end sceSysregMeBusClockDisable
 
 /* Subroutine sceSysregAwRegABusClockEnable - Address 0x00000238 */
+/*
+ * s32 sceSysregAwRegABusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x2, 1);
+ * }
+ */
     .ent sceSysregAwRegABusClockEnable
 sceSysregAwRegABusClockEnable:
     li      $a0, 2
@@ -485,6 +696,12 @@ sceSysregAwRegABusClockEnable:
     .end sceSysregAwRegABusClockEnable
 
 /* Subroutine sceSysregAwRegABusClockDisable - Address 0x00000244 */
+/*
+ * s32 sceSysregAwRegABusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x2, 0);
+ * }
+ */
     .ent sceSysregAwRegABusClockDisable
 sceSysregAwRegABusClockDisable:
     li      $a0, 2
@@ -493,6 +710,12 @@ sceSysregAwRegABusClockDisable:
     .end sceSysregAwRegABusClockDisable
 
 /* Subroutine sceSysregAwRegBBusClockEnable - Address 0x00000250 */
+/*
+ * s32 sceSysregAwRegBBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x4, 1);
+ * }
+ */
     .ent sceSysregAwRegBBusClockEnable
 sceSysregAwRegBBusClockEnable:
     li      $a0, 4
@@ -501,6 +724,12 @@ sceSysregAwRegBBusClockEnable:
     .end sceSysregAwRegBBusClockEnable
 
 /* Subroutine sceSysregAwRegBBusClockDisable - Address 0x0000025C */
+/*
+ * s32 sceSysregAwRegBBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x4, 0);
+ * }
+ */
     .ent sceSysregAwRegBBusClockDisable
 sceSysregAwRegBBusClockDisable:
     li      $a0, 4
@@ -509,6 +738,12 @@ sceSysregAwRegBBusClockDisable:
     .end sceSysregAwRegBBusClockDisable
 
 /* Subroutine sceSysregAwEdramBusClockEnable - Address 0x00000268 */
+/*
+ * s32 sceSysregAwEdramBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x8, 1);
+ * }
+ */
     .ent sceSysregAwEdramBusClockEnable
 sceSysregAwEdramBusClockEnable:
     li      $a0, 8
@@ -517,6 +752,12 @@ sceSysregAwEdramBusClockEnable:
     .end sceSysregAwEdramBusClockEnable
 
 /* Subroutine sceSysregAwEdramBusClockDisable - Address 0x00000274 */
+/*
+ * s32 sceSysregAwEdramBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x8, 0);
+ * }
+ */
     .ent sceSysregAwEdramBusClockDisable
 sceSysregAwEdramBusClockDisable:
     li      $a0, 8
@@ -525,6 +766,12 @@ sceSysregAwEdramBusClockDisable:
     .end sceSysregAwEdramBusClockDisable
 
 /* Subroutine sysregDmacplusBusClockEnable - Address 0x00000280 */
+/*
+ * s32 sysregDmacplusBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x10, 1);
+ * }
+ */
     .ent sysregDmacplusBusClockEnable
 sysregDmacplusBusClockEnable:
     li      $a0, 0x10
@@ -533,6 +780,12 @@ sysregDmacplusBusClockEnable:
     .end sysregDmacplusBusClockEnable
 
 /* Subroutine sysregDmacplusBusClockDisable - Address 0x0000028C */
+/*
+ * s32 sysregDmacplusBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x10, 0);
+ * }
+ */
     .ent sysregDmacplusBusClockDisable
 sysregDmacplusBusClockDisable:
     li      $a0, 0x10
@@ -541,6 +794,15 @@ sysregDmacplusBusClockDisable:
     .end sysregDmacplusBusClockDisable
 
 /* Subroutine sysregBusClockBit5Enable - Address 0x00000298 */
+/*
+ * s32 sysregBusClockBit5Enable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregBusClockControl(0x20 << no, 1);
+ * }
+ */
     .ent sysregBusClockBit5Enable
 sysregBusClockBit5Enable:
     bltz    $a0, 1f
@@ -555,6 +817,15 @@ sysregBusClockBit5Enable:
     .end sysregBusClockBit5Enable
 
 /* Subroutine sysregBusClockBit5Disable - Address 0x000002C4 */
+/*
+ * s32 sysregBusClockBit5Disable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregBusClockControl(0x20 << no, 0);
+ * }
+ */
     .ent sysregBusClockBit5Disable
 sysregBusClockBit5Disable:
     bltz    $a0, 1f
@@ -569,6 +840,12 @@ sysregBusClockBit5Disable:
     .end sysregBusClockBit5Disable
 
 /* Subroutine sceSysregKirkBusClockEnable - Address 0x000002F0 */
+/*
+ * s32 sceSysregKirkBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x80, 1);
+ * }
+ */
     .ent sceSysregKirkBusClockEnable
 sceSysregKirkBusClockEnable:
     li      $a0, 0x80
@@ -577,6 +854,12 @@ sceSysregKirkBusClockEnable:
     .end sceSysregKirkBusClockEnable
 
 /* Subroutine sceSysregKirkBusClockDisable - Address 0x000002FC */
+/*
+ * s32 sceSysregKirkBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x80, 0);
+ * }
+ */
     .ent sceSysregKirkBusClockDisable
 sceSysregKirkBusClockDisable:
     li      $a0, 0x80
@@ -585,6 +868,12 @@ sceSysregKirkBusClockDisable:
     .end sceSysregKirkBusClockDisable
 
 /* Subroutine sceSysregAtaBusClockEnable - Address 0x00000308 */
+/*
+ * s32 sceSysregAtaBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x100, 1);
+ * }
+ */
     .ent sceSysregAtaBusClockEnable
 sceSysregAtaBusClockEnable:
     li      $a0, 0x100
@@ -593,6 +882,12 @@ sceSysregAtaBusClockEnable:
     .end sceSysregAtaBusClockEnable
 
 /* Subroutine sceSysregAtaBusClockDisable - Address 0x00000314 */
+/*
+ * s32 sceSysregAtaBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x100, 0);
+ * }
+ */
     .ent sceSysregAtaBusClockDisable
 sceSysregAtaBusClockDisable:
     li      $a0, 0x100
@@ -601,6 +896,12 @@ sceSysregAtaBusClockDisable:
     .end sceSysregAtaBusClockDisable
 
 /* Subroutine sceSysregUsbBusClockEnable - Address 0x00000320 */
+/*
+ * s32 sceSysregUsbBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x200, 1);
+ * }
+ */
     .ent sceSysregUsbBusClockEnable
 sceSysregUsbBusClockEnable:
     li      $a0, 0x200
@@ -609,6 +910,12 @@ sceSysregUsbBusClockEnable:
     .end sceSysregUsbBusClockEnable
 
 /* Subroutine sceSysregUsbBusClockDisable - Address 0x0000032C */
+/*
+ * s32 sceSysregUsbBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x200, 0);
+ * }
+ */
     .ent sceSysregUsbBusClockDisable
 sceSysregUsbBusClockDisable:
     li      $a0, 0x200
@@ -617,6 +924,15 @@ sceSysregUsbBusClockDisable:
     .end sceSysregUsbBusClockDisable
 
 /* Subroutine sceSysregMsifBusClockEnable - Address 0x00000338 */
+/*
+ * s32 sceSysregMsifBusClockEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregBusClockControl(0x400 << no, 1);
+ * }
+ */
     .ent sceSysregMsifBusClockEnable
 sceSysregMsifBusClockEnable:
     bltz    $a0, 1f
@@ -631,6 +947,15 @@ sceSysregMsifBusClockEnable:
     .end sceSysregMsifBusClockEnable
 
 /* Subroutine sceSysregMsifBusClockDisable - Address 0x00000364 */
+/*
+ * s32 sceSysregMsifBusClockDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregBusClockControl(0x400 << no, 0);
+ * }
+ */
     .ent sceSysregMsifBusClockDisable
 sceSysregMsifBusClockDisable:
     bltz    $a0, 1f
@@ -645,6 +970,12 @@ sceSysregMsifBusClockDisable:
     .end sceSysregMsifBusClockDisable
 
 /* Subroutine sceSysregEmcddrBusClockEnable - Address 0x00000390 */
+/*
+ * s32 sceSysregEmcddrBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x1000, 1);
+ * }
+ */
     .ent sceSysregEmcddrBusClockEnable
 sceSysregEmcddrBusClockEnable:
     li      $a0, 0x1000
@@ -653,6 +984,12 @@ sceSysregEmcddrBusClockEnable:
     .end sceSysregEmcddrBusClockEnable
 
 /* Subroutine sceSysregEmcddrBusClockDisable - Address 0x0000039C */
+/*
+ * s32 sceSysregEmcddrBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x1000, 0);
+ * }
+ */
     .ent sceSysregEmcddrBusClockDisable
 sceSysregEmcddrBusClockDisable:
     li      $a0, 0x1000
@@ -661,6 +998,12 @@ sceSysregEmcddrBusClockDisable:
     .end sceSysregEmcddrBusClockDisable
 
 /* Subroutine sceSysregEmcsmBusClockEnable - Address 0x000003A8 */
+/*
+ * s32 sceSysregEmcsmBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x2000, 1);
+ * }
+ */
     .ent sceSysregEmcsmBusClockEnable
 sceSysregEmcsmBusClockEnable:
     li      $a0, 0x2000
@@ -669,6 +1012,12 @@ sceSysregEmcsmBusClockEnable:
     .end sceSysregEmcsmBusClockEnable
 
 /* Subroutine sceSysregEmcsmBusClockDisable - Address 0x000003B4 */
+/*
+ * s32 sceSysregEmcsmBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x2000, 0);
+ * }
+ */
     .ent sceSysregEmcsmBusClockDisable
 sceSysregEmcsmBusClockDisable:
     li      $a0, 0x2000
@@ -677,6 +1026,12 @@ sceSysregEmcsmBusClockDisable:
     .end sceSysregEmcsmBusClockDisable
 
 /* Subroutine sceSysregApbBusClockEnable - Address 0x000003C0 */
+/*
+ * s32 sceSysregApbBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x4000, 1);
+ * }
+ */
     .ent sceSysregApbBusClockEnable
 sceSysregApbBusClockEnable:
     li      $a0, 0x4000
@@ -685,6 +1040,12 @@ sceSysregApbBusClockEnable:
     .end sceSysregApbBusClockEnable
 
 /* Subroutine sceSysregApbBusClockDisable - Address 0x000003CC */
+/*
+ * s32 sceSysregApbBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x4000, 0);
+ * }
+ */
     .ent sceSysregApbBusClockDisable
 sceSysregApbBusClockDisable:
     li      $a0, 0x4000
@@ -693,6 +1054,15 @@ sceSysregApbBusClockDisable:
     .end sceSysregApbBusClockDisable
 
 /* Subroutine sceSysregAudioBusClockEnable - Address 0x000003D8 */
+/*
+ * s32 sceSysregAudioBusClockEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregBusClockControl(0x8000 << no, 1);
+ * }
+ */
     .ent sceSysregAudioBusClockEnable
 sceSysregAudioBusClockEnable:
     bltz    $a0, 1f
@@ -707,6 +1077,15 @@ sceSysregAudioBusClockEnable:
     .end sceSysregAudioBusClockEnable
 
 /* Subroutine sceSysregAudioBusClockDisable - Address 0x00000404 */
+/*
+ * s32 sceSysregAudioBusClockDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregBusClockControl(0x8000 << no, 0);
+ * }
+ */
     .ent sceSysregAudioBusClockDisable
 sceSysregAudioBusClockDisable:
     bltz    $a0, 1f
@@ -721,6 +1100,12 @@ sceSysregAudioBusClockDisable:
     .end sceSysregAudioBusClockDisable
 
 /* Subroutine sceSysregAtahddBusClockEnable - Address 0x00000430 */
+/*
+ * s32 sceSysregAtahddBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x20000, 1);
+ * }
+ */
     .ent sceSysregAtahddBusClockEnable
 sceSysregAtahddBusClockEnable:
     lui     $a0, 0x2
@@ -729,6 +1114,12 @@ sceSysregAtahddBusClockEnable:
     .end sceSysregAtahddBusClockEnable
 
 /* Subroutine sceSysregAtahddBusClockDisable - Address 0x0000043C */
+/*
+ * s32 sceSysregAtahddBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x20000, 0);
+ * }
+ */
     .ent sceSysregAtahddBusClockDisable
 sceSysregAtahddBusClockDisable:
     lui     $a0, 0x2
@@ -737,6 +1128,12 @@ sceSysregAtahddBusClockDisable:
     .end sceSysregAtahddBusClockDisable
 
 /* Subroutine sceSysregUsbhostBusClockEnable - Address 0x00000448 */
+/*
+ * s32 sceSysregUsbhostBusClockEnable(void)
+ * {
+ *     return sysregBusClockControl(0x40000, 1);
+ * }
+ */
     .ent sceSysregUsbhostBusClockEnable
 sceSysregUsbhostBusClockEnable:
     lui     $a0, 0x4
@@ -745,6 +1142,12 @@ sceSysregUsbhostBusClockEnable:
     .end sceSysregUsbhostBusClockEnable
 
 /* Subroutine sceSysregUsbhostBusClockDisable - Address 0x00000454 */
+/*
+ * s32 sceSysregUsbhostBusClockDisable(void)
+ * {
+ *     return sysregBusClockControl(0x40000, 0);
+ * }
+ */
     .ent sceSysregUsbhostBusClockDisable
 sceSysregUsbhostBusClockDisable:
     lui     $a0, 0x4
@@ -753,6 +1156,15 @@ sceSysregUsbhostBusClockDisable:
     .end sceSysregUsbhostBusClockDisable
 
 /* Subroutine sceSysreg_driver_3BB0B2C8 - Address 0x00000460 */
+/*
+ * s32 sceSysreg_driver_3BB0B2C8(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregBusClockControl(0x80000 << no, 1);
+ * }
+ */
     .ent sceSysreg_driver_3BB0B2C8
 sceSysreg_driver_3BB0B2C8:
     bltz    $a0, 1f
@@ -767,6 +1179,15 @@ sceSysreg_driver_3BB0B2C8:
     .end sceSysreg_driver_3BB0B2C8
 
 /* Subroutine sceSysreg_driver_76E57DC6 - Address 0x0000048C */
+/*
+ * s32 sceSysreg_driver_76E57DC6(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregBusClockControl(0x80000 << no, 0);
+ * }
+ */
     .ent sceSysreg_driver_76E57DC6
 sceSysreg_driver_76E57DC6:
     bltz    $a0, 1f
@@ -781,6 +1202,22 @@ sceSysreg_driver_76E57DC6:
     .end sceSysreg_driver_76E57DC6
 
 /* Subroutine sysregBusClockControl - Address 0x000004B8 */
+/*
+ * static s32 sysregBusClockControl(u32 mask, s32 set)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC100050);
+ *     s32 wasSet = (val & mask) != 0;
+ *
+ *     if (set)
+ *         val |= mask;
+ *     else
+ *         val &= ~mask;
+ *     HW(0xBC100050) = val;
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return wasSet;
+ * }
+ */
     .ent sysregBusClockControl
 sysregBusClockControl:
     addiu   $sp, $sp, -16
@@ -808,6 +1245,12 @@ sysregBusClockControl:
     .end sysregBusClockControl
 
 /* Subroutine sceSysregAtaClkEnable - Address 0x00000510 */
+/*
+ * s32 sceSysregAtaClkEnable(void)
+ * {
+ *     return sysregClk1Control(0x1, 1);
+ * }
+ */
     .ent sceSysregAtaClkEnable
 sceSysregAtaClkEnable:
     li      $a0, 1
@@ -816,6 +1259,12 @@ sceSysregAtaClkEnable:
     .end sceSysregAtaClkEnable
 
 /* Subroutine sceSysregAtaClkDisable - Address 0x0000051C */
+/*
+ * s32 sceSysregAtaClkDisable(void)
+ * {
+ *     return sysregClk1Control(0x1, 0);
+ * }
+ */
     .ent sceSysregAtaClkDisable
 sceSysregAtaClkDisable:
     li      $a0, 1
@@ -824,6 +1273,12 @@ sceSysregAtaClkDisable:
     .end sceSysregAtaClkDisable
 
 /* Subroutine sceSysregAtahddClkEnable - Address 0x00000528 */
+/*
+ * s32 sceSysregAtahddClkEnable(void)
+ * {
+ *     return sysregClk1Control(0x2, 1);
+ * }
+ */
     .ent sceSysregAtahddClkEnable
 sceSysregAtahddClkEnable:
     li      $a0, 2
@@ -832,6 +1287,12 @@ sceSysregAtahddClkEnable:
     .end sceSysregAtahddClkEnable
 
 /* Subroutine sceSysregAtahddClkDisable - Address 0x00000534 */
+/*
+ * s32 sceSysregAtahddClkDisable(void)
+ * {
+ *     return sysregClk1Control(0x2, 0);
+ * }
+ */
     .ent sceSysregAtahddClkDisable
 sceSysregAtahddClkDisable:
     li      $a0, 2
@@ -840,6 +1301,12 @@ sceSysregAtahddClkDisable:
     .end sceSysregAtahddClkDisable
 
 /* Subroutine sceSysregUsbhostClkEnable - Address 0x00000540 */
+/*
+ * s32 sceSysregUsbhostClkEnable(void)
+ * {
+ *     return sysregClk1Control(0x10000, 1);
+ * }
+ */
     .ent sceSysregUsbhostClkEnable
 sceSysregUsbhostClkEnable:
     lui     $a0, 0x1
@@ -848,6 +1315,12 @@ sceSysregUsbhostClkEnable:
     .end sceSysregUsbhostClkEnable
 
 /* Subroutine sceSysregUsbhostClkDisable - Address 0x0000054C */
+/*
+ * s32 sceSysregUsbhostClkDisable(void)
+ * {
+ *     return sysregClk1Control(0x10000, 0);
+ * }
+ */
     .ent sceSysregUsbhostClkDisable
 sceSysregUsbhostClkDisable:
     lui     $a0, 0x1
@@ -856,6 +1329,15 @@ sceSysregUsbhostClkDisable:
     .end sceSysregUsbhostClkDisable
 
 /* Subroutine sceSysregMsifClkEnable - Address 0x00000558 */
+/*
+ * s32 sceSysregMsifClkEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk1Control(0x100 << no, 1);
+ * }
+ */
     .ent sceSysregMsifClkEnable
 sceSysregMsifClkEnable:
     bltz    $a0, 1f
@@ -870,6 +1352,15 @@ sceSysregMsifClkEnable:
     .end sceSysregMsifClkEnable
 
 /* Subroutine sceSysregMsifClkDisable - Address 0x00000584 */
+/*
+ * s32 sceSysregMsifClkDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk1Control(0x100 << no, 0);
+ * }
+ */
     .ent sceSysregMsifClkDisable
 sceSysregMsifClkDisable:
     bltz    $a0, 1f
@@ -884,6 +1375,15 @@ sceSysregMsifClkDisable:
     .end sceSysregMsifClkDisable
 
 /* Subroutine sceSysreg_driver_A7C82BDD - Address 0x000005B0 */
+/*
+ * s32 sceSysreg_driver_A7C82BDD(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk1Control(0x1000000 << no, 1);
+ * }
+ */
     .ent sceSysreg_driver_A7C82BDD
 sceSysreg_driver_A7C82BDD:
     bltz    $a0, 1f
@@ -898,6 +1398,15 @@ sceSysreg_driver_A7C82BDD:
     .end sceSysreg_driver_A7C82BDD
 
 /* Subroutine sceSysreg_driver_FF0E07B1 - Address 0x000005DC */
+/*
+ * s32 sceSysreg_driver_FF0E07B1(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk1Control(0x1000000 << no, 0);
+ * }
+ */
     .ent sceSysreg_driver_FF0E07B1
 sceSysreg_driver_FF0E07B1:
     bltz    $a0, 1f
@@ -912,6 +1421,15 @@ sceSysreg_driver_FF0E07B1:
     .end sceSysreg_driver_FF0E07B1
 
 /* Subroutine sceSysregSpiClkEnable - Address 0x00000608 */
+/*
+ * s32 sceSysregSpiClkEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 6)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk2Control(0x1 << no, 1);
+ * }
+ */
     .ent sceSysregSpiClkEnable
 sceSysregSpiClkEnable:
     bltz    $a0, 1f
@@ -926,6 +1444,15 @@ sceSysregSpiClkEnable:
     .end sceSysregSpiClkEnable
 
 /* Subroutine sceSysregSpiClkDisable - Address 0x00000634 */
+/*
+ * s32 sceSysregSpiClkDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 6)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk2Control(0x1 << no, 0);
+ * }
+ */
     .ent sceSysregSpiClkDisable
 sceSysregSpiClkDisable:
     bltz    $a0, 1f
@@ -940,6 +1467,15 @@ sceSysregSpiClkDisable:
     .end sceSysregSpiClkDisable
 
 /* Subroutine sceSysregUartClkEnable - Address 0x00000660 */
+/*
+ * s32 sceSysregUartClkEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 6)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk2Control(0x40 << no, 1);
+ * }
+ */
     .ent sceSysregUartClkEnable
 sceSysregUartClkEnable:
     bltz    $a0, 1f
@@ -954,6 +1490,15 @@ sceSysregUartClkEnable:
     .end sceSysregUartClkEnable
 
 /* Subroutine sceSysregUartClkDisable - Address 0x0000068C */
+/*
+ * s32 sceSysregUartClkDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 6)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk2Control(0x40 << no, 0);
+ * }
+ */
     .ent sceSysregUartClkDisable
 sceSysregUartClkDisable:
     bltz    $a0, 1f
@@ -968,6 +1513,15 @@ sceSysregUartClkDisable:
     .end sceSysregUartClkDisable
 
 /* Subroutine sceSysregApbTimerClkEnable - Address 0x000006B8 */
+/*
+ * s32 sceSysregApbTimerClkEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 4)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk2Control(0x1000 << no, 1);
+ * }
+ */
     .ent sceSysregApbTimerClkEnable
 sceSysregApbTimerClkEnable:
     bltz    $a0, 1f
@@ -982,6 +1536,15 @@ sceSysregApbTimerClkEnable:
     .end sceSysregApbTimerClkEnable
 
 /* Subroutine sceSysregApbTimerClkDisable - Address 0x000006E4 */
+/*
+ * s32 sceSysregApbTimerClkDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 4)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk2Control(0x1000 << no, 0);
+ * }
+ */
     .ent sceSysregApbTimerClkDisable
 sceSysregApbTimerClkDisable:
     bltz    $a0, 1f
@@ -996,6 +1559,15 @@ sceSysregApbTimerClkDisable:
     .end sceSysregApbTimerClkDisable
 
 /* Subroutine sceSysregAudioClkEnable - Address 0x00000710 */
+/*
+ * s32 sceSysregAudioClkEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk2Control(0x10000 << no, 1);
+ * }
+ */
     .ent sceSysregAudioClkEnable
 sceSysregAudioClkEnable:
     bltz    $a0, 1f
@@ -1010,6 +1582,15 @@ sceSysregAudioClkEnable:
     .end sceSysregAudioClkEnable
 
 /* Subroutine sceSysregAudioClkDisable - Address 0x0000073C */
+/*
+ * s32 sceSysregAudioClkDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregClk2Control(0x10000 << no, 0);
+ * }
+ */
     .ent sceSysregAudioClkDisable
 sceSysregAudioClkDisable:
     bltz    $a0, 1f
@@ -1024,6 +1605,12 @@ sceSysregAudioClkDisable:
     .end sceSysregAudioClkDisable
 
 /* Subroutine sysregLcdcClkEnable - Address 0x00000768 */
+/*
+ * s32 sysregLcdcClkEnable(void)
+ * {
+ *     return sysregClk2Control(0x40000, 1);
+ * }
+ */
     .ent sysregLcdcClkEnable
 sysregLcdcClkEnable:
     lui     $a0, 0x4
@@ -1032,6 +1619,12 @@ sysregLcdcClkEnable:
     .end sysregLcdcClkEnable
 
 /* Subroutine sysregLcdcClkDisable - Address 0x00000774 */
+/*
+ * s32 sysregLcdcClkDisable(void)
+ * {
+ *     return sysregClk2Control(0x40000, 0);
+ * }
+ */
     .ent sysregLcdcClkDisable
 sysregLcdcClkDisable:
     lui     $a0, 0x4
@@ -1040,6 +1633,12 @@ sysregLcdcClkDisable:
     .end sysregLcdcClkDisable
 
 /* Subroutine sysregPwmClkEnable - Address 0x00000780 */
+/*
+ * s32 sysregPwmClkEnable(void)
+ * {
+ *     return sysregClk2Control(0x80000, 1);
+ * }
+ */
     .ent sysregPwmClkEnable
 sysregPwmClkEnable:
     lui     $a0, 0x8
@@ -1048,6 +1647,12 @@ sysregPwmClkEnable:
     .end sysregPwmClkEnable
 
 /* Subroutine sysregPwmClkDisable - Address 0x0000078C */
+/*
+ * s32 sysregPwmClkDisable(void)
+ * {
+ *     return sysregClk2Control(0x80000, 0);
+ * }
+ */
     .ent sysregPwmClkDisable
 sysregPwmClkDisable:
     lui     $a0, 0x8
@@ -1056,6 +1661,12 @@ sysregPwmClkDisable:
     .end sysregPwmClkDisable
 
 /* Subroutine sysregClk2Bit20Enable - Address 0x00000798 */
+/*
+ * s32 sysregClk2Bit20Enable(void)
+ * {
+ *     return sysregClk2Control(0x100000, 1);
+ * }
+ */
     .ent sysregClk2Bit20Enable
 sysregClk2Bit20Enable:
     lui     $a0, 0x10
@@ -1064,6 +1675,12 @@ sysregClk2Bit20Enable:
     .end sysregClk2Bit20Enable
 
 /* Subroutine sysregClk2Bit20Disable - Address 0x000007A4 */
+/*
+ * s32 sysregClk2Bit20Disable(void)
+ * {
+ *     return sysregClk2Control(0x100000, 0);
+ * }
+ */
     .ent sysregClk2Bit20Disable
 sysregClk2Bit20Disable:
     lui     $a0, 0x10
@@ -1072,6 +1689,12 @@ sysregClk2Bit20Disable:
     .end sysregClk2Bit20Disable
 
 /* Subroutine sysregI2cClkEnable - Address 0x000007B0 */
+/*
+ * s32 sysregI2cClkEnable(void)
+ * {
+ *     return sysregClk2Control(0x200000, 1);
+ * }
+ */
     .ent sysregI2cClkEnable
 sysregI2cClkEnable:
     lui     $a0, 0x20
@@ -1080,6 +1703,12 @@ sysregI2cClkEnable:
     .end sysregI2cClkEnable
 
 /* Subroutine sysregI2cClkDisable - Address 0x000007BC */
+/*
+ * s32 sysregI2cClkDisable(void)
+ * {
+ *     return sysregClk2Control(0x200000, 0);
+ * }
+ */
     .ent sysregI2cClkDisable
 sysregI2cClkDisable:
     lui     $a0, 0x20
@@ -1088,6 +1717,12 @@ sysregI2cClkDisable:
     .end sysregI2cClkDisable
 
 /* Subroutine sceSysregSircsClkEnable - Address 0x000007C8 */
+/*
+ * s32 sceSysregSircsClkEnable(void)
+ * {
+ *     return sysregClk2Control(0x400000, 1);
+ * }
+ */
     .ent sceSysregSircsClkEnable
 sceSysregSircsClkEnable:
     lui     $a0, 0x40
@@ -1096,6 +1731,12 @@ sceSysregSircsClkEnable:
     .end sceSysregSircsClkEnable
 
 /* Subroutine sceSysregSircsClkDisable - Address 0x000007D4 */
+/*
+ * s32 sceSysregSircsClkDisable(void)
+ * {
+ *     return sysregClk2Control(0x400000, 0);
+ * }
+ */
     .ent sceSysregSircsClkDisable
 sceSysregSircsClkDisable:
     lui     $a0, 0x40
@@ -1104,6 +1745,12 @@ sceSysregSircsClkDisable:
     .end sceSysregSircsClkDisable
 
 /* Subroutine sceSysregGpioClkEnable - Address 0x000007E0 */
+/*
+ * s32 sceSysregGpioClkEnable(void)
+ * {
+ *     return sysregClk2Control(0x800000, 1);
+ * }
+ */
     .ent sceSysregGpioClkEnable
 sceSysregGpioClkEnable:
     lui     $a0, 0x80
@@ -1112,6 +1759,12 @@ sceSysregGpioClkEnable:
     .end sceSysregGpioClkEnable
 
 /* Subroutine sceSysregGpioClkDisable - Address 0x000007EC */
+/*
+ * s32 sceSysregGpioClkDisable(void)
+ * {
+ *     return sysregClk2Control(0x800000, 0);
+ * }
+ */
     .ent sceSysregGpioClkDisable
 sceSysregGpioClkDisable:
     lui     $a0, 0x80
@@ -1120,6 +1773,12 @@ sceSysregGpioClkDisable:
     .end sceSysregGpioClkDisable
 
 /* Subroutine sceSysregAudioClkoutClkEnable - Address 0x000007F8 */
+/*
+ * s32 sceSysregAudioClkoutClkEnable(void)
+ * {
+ *     return sysregClk2Control(0x1000000, 1);
+ * }
+ */
     .ent sceSysregAudioClkoutClkEnable
 sceSysregAudioClkoutClkEnable:
     lui     $a0, 0x100
@@ -1128,6 +1787,12 @@ sceSysregAudioClkoutClkEnable:
     .end sceSysregAudioClkoutClkEnable
 
 /* Subroutine sceSysregAudioClkoutClkDisable - Address 0x00000804 */
+/*
+ * s32 sceSysregAudioClkoutClkDisable(void)
+ * {
+ *     return sysregClk2Control(0x1000000, 0);
+ * }
+ */
     .ent sceSysregAudioClkoutClkDisable
 sceSysregAudioClkoutClkDisable:
     lui     $a0, 0x100
@@ -1136,6 +1801,12 @@ sceSysregAudioClkoutClkDisable:
     .end sceSysregAudioClkoutClkDisable
 
 /* Subroutine sceSysreg_driver_F9C93DD4 - Address 0x00000810 */
+/*
+ * s32 sceSysreg_driver_F9C93DD4(void)
+ * {
+ *     return sysregClk2Control(0x2000000, 1);
+ * }
+ */
     .ent sceSysreg_driver_F9C93DD4
 sceSysreg_driver_F9C93DD4:
     lui     $a0, 0x200
@@ -1144,6 +1815,12 @@ sceSysreg_driver_F9C93DD4:
     .end sceSysreg_driver_F9C93DD4
 
 /* Subroutine sceSysreg_driver_B6296512 - Address 0x0000081C */
+/*
+ * s32 sceSysreg_driver_B6296512(void)
+ * {
+ *     return sysregClk2Control(0x2000000, 0);
+ * }
+ */
     .ent sceSysreg_driver_B6296512
 sceSysreg_driver_B6296512:
     lui     $a0, 0x200
@@ -1152,6 +1829,22 @@ sceSysreg_driver_B6296512:
     .end sceSysreg_driver_B6296512
 
 /* Subroutine sysregClk1Control - Address 0x00000828 */
+/*
+ * static s32 sysregClk1Control(u32 mask, s32 set)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC100054);
+ *     s32 wasSet = (val & mask) != 0;
+ *
+ *     if (set)
+ *         val |= mask;
+ *     else
+ *         val &= ~mask;
+ *     HW(0xBC100054) = val;
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return wasSet;
+ * }
+ */
     .ent sysregClk1Control
 sysregClk1Control:
     addiu   $sp, $sp, -16
@@ -1179,6 +1872,22 @@ sysregClk1Control:
     .end sysregClk1Control
 
 /* Subroutine sysregClk2Control - Address 0x00000880 */
+/*
+ * static s32 sysregClk2Control(u32 mask, s32 set)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC100058);
+ *     s32 wasSet = (val & mask) != 0;
+ *
+ *     if (set)
+ *         val |= mask;
+ *     else
+ *         val &= ~mask;
+ *     HW(0xBC100058) = val;
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return wasSet;
+ * }
+ */
     .ent sysregClk2Control
 sysregClk2Control:
     addiu   $sp, $sp, -16
@@ -1206,6 +1915,12 @@ sysregClk2Control:
     .end sysregClk2Control
 
 /* Subroutine sceSysreg_driver_FC0131A7 - Address 0x000008D8 */
+/*
+ * s32 sceSysreg_driver_FC0131A7(void)
+ * {
+ *     return sysregUsbClkSourceControl(1);
+ * }
+ */
     .ent sceSysreg_driver_FC0131A7
 sceSysreg_driver_FC0131A7:
     j       sysregUsbClkSourceControl
@@ -1213,6 +1928,12 @@ sceSysreg_driver_FC0131A7:
     .end sceSysreg_driver_FC0131A7
 
 /* Subroutine sceSysreg_driver_C9585F8E - Address 0x000008E0 */
+/*
+ * s32 sceSysreg_driver_C9585F8E(void)
+ * {
+ *     return sysregUsbClkSourceControl(0);
+ * }
+ */
     .ent sceSysreg_driver_C9585F8E
 sceSysreg_driver_C9585F8E:
     j       sysregUsbClkSourceControl
@@ -1220,6 +1941,12 @@ sceSysreg_driver_C9585F8E:
     .end sceSysreg_driver_C9585F8E
 
 /* Subroutine sceSysreg_driver_68AE6434 - Address 0x000008E8 */
+/*
+ * s32 sceSysreg_driver_68AE6434(void)
+ * {
+ *     return sysregUsbClkSourceControl(3);
+ * }
+ */
     .ent sceSysreg_driver_68AE6434
 sceSysreg_driver_68AE6434:
     j       sysregUsbClkSourceControl
@@ -1227,6 +1954,12 @@ sceSysreg_driver_68AE6434:
     .end sceSysreg_driver_68AE6434
 
 /* Subroutine sceSysreg_driver_14EB1393 - Address 0x000008F0 */
+/*
+ * s32 sceSysreg_driver_14EB1393(void)
+ * {
+ *     return sysregUsbClkSourceControl(2);
+ * }
+ */
     .ent sceSysreg_driver_14EB1393
 sceSysreg_driver_14EB1393:
     j       sysregUsbClkSourceControl
@@ -1237,6 +1970,30 @@ sceSysreg_driver_14EB1393:
  * Subroutine sysregUsbClkSourceControl - Address 0x000008F8
  *
  * flags: bit 0 = enable, bit 1 = second clock set. The original returns a stack slot it never writes.
+ */
+/*
+ * static s32 sysregUsbClkSourceControl(s32 flags)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC100054);
+ *     u32 mask1 = 0x90;
+ *     u32 mask2 = 0x10080;
+ *
+ *     if ((u32)HW(0xBC100040) >> 31) {
+ *         mask1 = 0x10;
+ *         mask2 = 0x04010010;
+ *     }
+ *     if ((flags >> 1) & 0x1)
+ *         mask1 = mask2;
+ *
+ *     if (flags & 0x1)
+ *         val |= mask1;
+ *     else
+ *         val &= ~mask1;
+ *     HW(0xBC100054) = val;
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return 0;
+ * }
  */
     .ent sysregUsbClkSourceControl
 sysregUsbClkSourceControl:
@@ -1274,6 +2031,12 @@ sysregUsbClkSourceControl:
     .end sysregUsbClkSourceControl
 
 /* Subroutine sceSysregUsbClkEnable - Address 0x00000974 */
+/*
+ * s32 sceSysregUsbClkEnable(u32 mask)
+ * {
+ *     return sysregUsbClkFieldControl(mask, 1);
+ * }
+ */
     .ent sceSysregUsbClkEnable
 sceSysregUsbClkEnable:
     j       sysregUsbClkFieldControl
@@ -1281,6 +2044,12 @@ sceSysregUsbClkEnable:
     .end sceSysregUsbClkEnable
 
 /* Subroutine sceSysregUsbClkDisable - Address 0x0000097C */
+/*
+ * s32 sceSysregUsbClkDisable(u32 mask)
+ * {
+ *     return sysregUsbClkFieldControl(mask, 0);
+ * }
+ */
     .ent sceSysregUsbClkDisable
 sceSysregUsbClkDisable:
     j       sysregUsbClkFieldControl
@@ -1291,6 +2060,23 @@ sceSysregUsbClkDisable:
  * Subroutine sysregUsbClkFieldControl - Address 0x00000984
  *
  * Both paths of the original set the mask bits, so "set" has no effect (disable does not clear them).
+ */
+/*
+ * static s32 sysregUsbClkFieldControl(u32 mask, s32 set)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC100054);
+ *     u32 field = (val >> 4) & 0xF;
+ *     u32 newField;
+ *
+ *     if (set)
+ *         newField = field | mask;
+ *     else
+ *         newField = field | mask;
+ *     HW(0xBC100054) = (val & ~0xF0) | ((newField & 0xF) << 4);
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return field;
+ * }
  */
     .ent sysregUsbClkFieldControl
 sysregUsbClkFieldControl:
@@ -1320,6 +2106,12 @@ sysregUsbClkFieldControl:
     .end sysregUsbClkFieldControl
 
 /* Subroutine sceSysregEmcsmIoEnable - Address 0x000009E0 */
+/*
+ * s32 sceSysregEmcsmIoEnable(void)
+ * {
+ *     return sysregIoControl(0x2, 1);
+ * }
+ */
     .ent sceSysregEmcsmIoEnable
 sceSysregEmcsmIoEnable:
     li      $a0, 2
@@ -1328,6 +2120,12 @@ sceSysregEmcsmIoEnable:
     .end sceSysregEmcsmIoEnable
 
 /* Subroutine sceSysregEmcsmIoDisable - Address 0x000009EC */
+/*
+ * s32 sceSysregEmcsmIoDisable(void)
+ * {
+ *     return sysregIoControl(0x2, 0);
+ * }
+ */
     .ent sceSysregEmcsmIoDisable
 sceSysregEmcsmIoDisable:
     li      $a0, 2
@@ -1336,6 +2134,12 @@ sceSysregEmcsmIoDisable:
     .end sceSysregEmcsmIoDisable
 
 /* Subroutine sceSysregUsbIoEnable - Address 0x000009F8 */
+/*
+ * s32 sceSysregUsbIoEnable(void)
+ * {
+ *     return sysregIoControl(0x4, 1);
+ * }
+ */
     .ent sceSysregUsbIoEnable
 sceSysregUsbIoEnable:
     li      $a0, 4
@@ -1344,6 +2148,12 @@ sceSysregUsbIoEnable:
     .end sceSysregUsbIoEnable
 
 /* Subroutine sceSysregUsbIoDisable - Address 0x00000A04 */
+/*
+ * s32 sceSysregUsbIoDisable(void)
+ * {
+ *     return sysregIoControl(0x4, 0);
+ * }
+ */
     .ent sceSysregUsbIoDisable
 sceSysregUsbIoDisable:
     li      $a0, 4
@@ -1352,6 +2162,12 @@ sceSysregUsbIoDisable:
     .end sceSysregUsbIoDisable
 
 /* Subroutine sceSysregAtaIoEnable - Address 0x00000A10 */
+/*
+ * s32 sceSysregAtaIoEnable(void)
+ * {
+ *     return sysregIoControl(0x8, 1);
+ * }
+ */
     .ent sceSysregAtaIoEnable
 sceSysregAtaIoEnable:
     li      $a0, 8
@@ -1360,6 +2176,12 @@ sceSysregAtaIoEnable:
     .end sceSysregAtaIoEnable
 
 /* Subroutine sceSysregAtaIoDisable - Address 0x00000A1C */
+/*
+ * s32 sceSysregAtaIoDisable(void)
+ * {
+ *     return sysregIoControl(0x8, 0);
+ * }
+ */
     .ent sceSysregAtaIoDisable
 sceSysregAtaIoDisable:
     li      $a0, 8
@@ -1368,6 +2190,15 @@ sceSysregAtaIoDisable:
     .end sceSysregAtaIoDisable
 
 /* Subroutine sceSysregMsifIoEnable - Address 0x00000A28 */
+/*
+ * s32 sceSysregMsifIoEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x10 << no, 1);
+ * }
+ */
     .ent sceSysregMsifIoEnable
 sceSysregMsifIoEnable:
     bltz    $a0, 1f
@@ -1382,6 +2213,15 @@ sceSysregMsifIoEnable:
     .end sceSysregMsifIoEnable
 
 /* Subroutine sceSysregMsifIoDisable - Address 0x00000A54 */
+/*
+ * s32 sceSysregMsifIoDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x10 << no, 0);
+ * }
+ */
     .ent sceSysregMsifIoDisable
 sceSysregMsifIoDisable:
     bltz    $a0, 1f
@@ -1396,6 +2236,12 @@ sceSysregMsifIoDisable:
     .end sceSysregMsifIoDisable
 
 /* Subroutine sysregLcdcIoEnable - Address 0x00000A80 */
+/*
+ * s32 sysregLcdcIoEnable(void)
+ * {
+ *     return sysregIoControl(0x40, 1);
+ * }
+ */
     .ent sysregLcdcIoEnable
 sysregLcdcIoEnable:
     li      $a0, 0x40
@@ -1404,6 +2250,12 @@ sysregLcdcIoEnable:
     .end sysregLcdcIoEnable
 
 /* Subroutine sysregLcdcIoDisable - Address 0x00000A8C */
+/*
+ * s32 sysregLcdcIoDisable(void)
+ * {
+ *     return sysregIoControl(0x40, 0);
+ * }
+ */
     .ent sysregLcdcIoDisable
 sysregLcdcIoDisable:
     li      $a0, 0x40
@@ -1412,6 +2264,15 @@ sysregLcdcIoDisable:
     .end sysregLcdcIoDisable
 
 /* Subroutine sceSysregAudioIoEnable - Address 0x00000A98 */
+/*
+ * s32 sceSysregAudioIoEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x80 << no, 1);
+ * }
+ */
     .ent sceSysregAudioIoEnable
 sceSysregAudioIoEnable:
     bltz    $a0, 1f
@@ -1426,6 +2287,15 @@ sceSysregAudioIoEnable:
     .end sceSysregAudioIoEnable
 
 /* Subroutine sceSysregAudioIoDisable - Address 0x00000AC4 */
+/*
+ * s32 sceSysregAudioIoDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x80 << no, 0);
+ * }
+ */
     .ent sceSysregAudioIoDisable
 sceSysregAudioIoDisable:
     bltz    $a0, 1f
@@ -1440,6 +2310,12 @@ sceSysregAudioIoDisable:
     .end sceSysregAudioIoDisable
 
 /* Subroutine sysregI2cIoEnable - Address 0x00000AF0 */
+/*
+ * s32 sysregI2cIoEnable(void)
+ * {
+ *     return sysregIoControl(0x200, 1);
+ * }
+ */
     .ent sysregI2cIoEnable
 sysregI2cIoEnable:
     li      $a0, 0x200
@@ -1448,6 +2324,12 @@ sysregI2cIoEnable:
     .end sysregI2cIoEnable
 
 /* Subroutine sysregI2cIoDisable - Address 0x00000AFC */
+/*
+ * s32 sysregI2cIoDisable(void)
+ * {
+ *     return sysregIoControl(0x200, 0);
+ * }
+ */
     .ent sysregI2cIoDisable
 sysregI2cIoDisable:
     li      $a0, 0x200
@@ -1456,6 +2338,12 @@ sysregI2cIoDisable:
     .end sysregI2cIoDisable
 
 /* Subroutine sceSysregSircsIoEnable - Address 0x00000B08 */
+/*
+ * s32 sceSysregSircsIoEnable(void)
+ * {
+ *     return sysregIoControl(0x400, 1);
+ * }
+ */
     .ent sceSysregSircsIoEnable
 sceSysregSircsIoEnable:
     li      $a0, 0x400
@@ -1464,6 +2352,12 @@ sceSysregSircsIoEnable:
     .end sceSysregSircsIoEnable
 
 /* Subroutine sceSysregSircsIoDisable - Address 0x00000B14 */
+/*
+ * s32 sceSysregSircsIoDisable(void)
+ * {
+ *     return sysregIoControl(0x400, 0);
+ * }
+ */
     .ent sceSysregSircsIoDisable
 sceSysregSircsIoDisable:
     li      $a0, 0x400
@@ -1472,6 +2366,12 @@ sceSysregSircsIoDisable:
     .end sceSysregSircsIoDisable
 
 /* Subroutine sceSysregAudioClkoutIoEnable - Address 0x00000B20 */
+/*
+ * s32 sceSysregAudioClkoutIoEnable(void)
+ * {
+ *     return sysregIoControl(0x800, 1);
+ * }
+ */
     .ent sceSysregAudioClkoutIoEnable
 sceSysregAudioClkoutIoEnable:
     li      $a0, 0x800
@@ -1480,6 +2380,12 @@ sceSysregAudioClkoutIoEnable:
     .end sceSysregAudioClkoutIoEnable
 
 /* Subroutine sceSysregAudioClkoutIoDisable - Address 0x00000B2C */
+/*
+ * s32 sceSysregAudioClkoutIoDisable(void)
+ * {
+ *     return sysregIoControl(0x800, 0);
+ * }
+ */
     .ent sceSysregAudioClkoutIoDisable
 sceSysregAudioClkoutIoDisable:
     li      $a0, 0x800
@@ -1488,6 +2394,12 @@ sceSysregAudioClkoutIoDisable:
     .end sceSysregAudioClkoutIoDisable
 
 /* Subroutine sysregUnsupported1 - Address 0x00000B38 */
+/*
+ * s32 sysregUnsupported1(void)
+ * {
+ *     return SCE_ERROR_NOT_SUPPORTED;
+ * }
+ */
     .ent sysregUnsupported1
 sysregUnsupported1:
     lui     $v0, 0x8000
@@ -1497,6 +2409,12 @@ sysregUnsupported1:
     .end sysregUnsupported1
 
 /* Subroutine sysregUnsupported2 - Address 0x00000B48 */
+/*
+ * s32 sysregUnsupported2(void)
+ * {
+ *     return SCE_ERROR_NOT_SUPPORTED;
+ * }
+ */
     .ent sysregUnsupported2
 sysregUnsupported2:
     lui     $v0, 0x8000
@@ -1506,6 +2424,12 @@ sysregUnsupported2:
     .end sysregUnsupported2
 
 /* Subroutine sysregPwmIoEnable - Address 0x00000B58 */
+/*
+ * s32 sysregPwmIoEnable(void)
+ * {
+ *     return sysregIoControl(0x2000, 1);
+ * }
+ */
     .ent sysregPwmIoEnable
 sysregPwmIoEnable:
     li      $a0, 0x2000
@@ -1514,6 +2438,12 @@ sysregPwmIoEnable:
     .end sysregPwmIoEnable
 
 /* Subroutine sysregPwmIoDisable - Address 0x00000B64 */
+/*
+ * s32 sysregPwmIoDisable(void)
+ * {
+ *     return sysregIoControl(0x2000, 0);
+ * }
+ */
     .ent sysregPwmIoDisable
 sysregPwmIoDisable:
     li      $a0, 0x2000
@@ -1522,6 +2452,12 @@ sysregPwmIoDisable:
     .end sysregPwmIoDisable
 
 /* Subroutine sceSysregAtahddIoEnable - Address 0x00000B70 */
+/*
+ * s32 sceSysregAtahddIoEnable(void)
+ * {
+ *     return sysregIoControl(0x4000, 1);
+ * }
+ */
     .ent sceSysregAtahddIoEnable
 sceSysregAtahddIoEnable:
     li      $a0, 0x4000
@@ -1530,6 +2466,12 @@ sceSysregAtahddIoEnable:
     .end sceSysregAtahddIoEnable
 
 /* Subroutine sceSysregAtahddIoDisable - Address 0x00000B7C */
+/*
+ * s32 sceSysregAtahddIoDisable(void)
+ * {
+ *     return sysregIoControl(0x4000, 0);
+ * }
+ */
     .ent sceSysregAtahddIoDisable
 sceSysregAtahddIoDisable:
     li      $a0, 0x4000
@@ -1538,6 +2480,15 @@ sceSysregAtahddIoDisable:
     .end sceSysregAtahddIoDisable
 
 /* Subroutine sceSysregUartIoEnable - Address 0x00000B88 */
+/*
+ * s32 sceSysregUartIoEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 6)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x10000 << no, 1);
+ * }
+ */
     .ent sceSysregUartIoEnable
 sceSysregUartIoEnable:
     bltz    $a0, 1f
@@ -1552,6 +2503,15 @@ sceSysregUartIoEnable:
     .end sceSysregUartIoEnable
 
 /* Subroutine sceSysregUartIoDisable - Address 0x00000BB4 */
+/*
+ * s32 sceSysregUartIoDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 6)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x10000 << no, 0);
+ * }
+ */
     .ent sceSysregUartIoDisable
 sceSysregUartIoDisable:
     bltz    $a0, 1f
@@ -1566,6 +2526,15 @@ sceSysregUartIoDisable:
     .end sceSysregUartIoDisable
 
 /* Subroutine sceSysregSpiIoEnable - Address 0x00000BE0 */
+/*
+ * s32 sceSysregSpiIoEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 6)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x1000000 << no, 1);
+ * }
+ */
     .ent sceSysregSpiIoEnable
 sceSysregSpiIoEnable:
     bltz    $a0, 1f
@@ -1580,6 +2549,15 @@ sceSysregSpiIoEnable:
     .end sceSysregSpiIoEnable
 
 /* Subroutine sceSysregSpiIoDisable - Address 0x00000C0C */
+/*
+ * s32 sceSysregSpiIoDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 6)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x1000000 << no, 0);
+ * }
+ */
     .ent sceSysregSpiIoDisable
 sceSysregSpiIoDisable:
     bltz    $a0, 1f
@@ -1594,6 +2572,15 @@ sceSysregSpiIoDisable:
     .end sceSysregSpiIoDisable
 
 /* Subroutine sceSysreg_driver_19F4C92D - Address 0x00000C38 */
+/*
+ * s32 sceSysreg_driver_19F4C92D(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x400000 << no, 1);
+ * }
+ */
     .ent sceSysreg_driver_19F4C92D
 sceSysreg_driver_19F4C92D:
     bltz    $a0, 1f
@@ -1608,6 +2595,15 @@ sceSysreg_driver_19F4C92D:
     .end sceSysreg_driver_19F4C92D
 
 /* Subroutine sceSysreg_driver_DA5B5ED9 - Address 0x00000C64 */
+/*
+ * s32 sceSysreg_driver_DA5B5ED9(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregIoControl(0x400000 << no, 0);
+ * }
+ */
     .ent sceSysreg_driver_DA5B5ED9
 sceSysreg_driver_DA5B5ED9:
     bltz    $a0, 1f
@@ -1622,6 +2618,12 @@ sceSysreg_driver_DA5B5ED9:
     .end sceSysreg_driver_DA5B5ED9
 
 /* Subroutine sceSysreg_driver_0607A4C4 - Address 0x00000C90 */
+/*
+ * s32 sceSysreg_driver_0607A4C4(void)
+ * {
+ *     return sysregIoControl(0x40000000, 1);
+ * }
+ */
     .ent sceSysreg_driver_0607A4C4
 sceSysreg_driver_0607A4C4:
     lui     $a0, 0x4000
@@ -1630,6 +2632,12 @@ sceSysreg_driver_0607A4C4:
     .end sceSysreg_driver_0607A4C4
 
 /* Subroutine sceSysreg_driver_803E5F37 - Address 0x00000C9C */
+/*
+ * s32 sceSysreg_driver_803E5F37(void)
+ * {
+ *     return sysregIoControl(0x40000000, 0);
+ * }
+ */
     .ent sceSysreg_driver_803E5F37
 sceSysreg_driver_803E5F37:
     lui     $a0, 0x4000
@@ -1638,6 +2646,12 @@ sceSysreg_driver_803E5F37:
     .end sceSysreg_driver_803E5F37
 
 /* Subroutine sysregIo8000Enable - Address 0x00000CA8 */
+/*
+ * s32 sysregIo8000Enable(void)
+ * {
+ *     return sysregIoControl(0x8000, 1);
+ * }
+ */
     .ent sysregIo8000Enable
 sysregIo8000Enable:
     li      $a0, 0x8000
@@ -1646,6 +2660,12 @@ sysregIo8000Enable:
     .end sysregIo8000Enable
 
 /* Subroutine sysregIo8000Disable - Address 0x00000CB4 */
+/*
+ * s32 sysregIo8000Disable(void)
+ * {
+ *     return sysregIoControl(0x8000, 0);
+ * }
+ */
     .ent sysregIo8000Disable
 sysregIo8000Disable:
     li      $a0, 0x8000
@@ -1654,6 +2674,12 @@ sysregIo8000Disable:
     .end sysregIo8000Disable
 
 /* Subroutine sysregIo80000000Enable - Address 0x00000CC0 */
+/*
+ * s32 sysregIo80000000Enable(void)
+ * {
+ *     return sysregIoControl(0x80000000, 1);
+ * }
+ */
     .ent sysregIo80000000Enable
 sysregIo80000000Enable:
     lui     $a0, 0x8000
@@ -1662,6 +2688,12 @@ sysregIo80000000Enable:
     .end sysregIo80000000Enable
 
 /* Subroutine sysregIo80000000Disable - Address 0x00000CCC */
+/*
+ * s32 sysregIo80000000Disable(void)
+ * {
+ *     return sysregIoControl(0x80000000, 0);
+ * }
+ */
     .ent sysregIo80000000Disable
 sysregIo80000000Disable:
     lui     $a0, 0x8000
@@ -1670,6 +2702,22 @@ sysregIo80000000Disable:
     .end sysregIo80000000Disable
 
 /* Subroutine sysregIoControl - Address 0x00000CD8 */
+/*
+ * static s32 sysregIoControl(u32 mask, s32 set)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC100078);
+ *     s32 wasSet = (val & mask) != 0;
+ *
+ *     if (set)
+ *         val |= mask;
+ *     else
+ *         val &= ~mask;
+ *     HW(0xBC100078) = val;
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return wasSet;
+ * }
+ */
     .ent sysregIoControl
 sysregIoControl:
     addiu   $sp, $sp, -16
@@ -1697,6 +2745,15 @@ sysregIoControl:
     .end sysregIoControl
 
 /* Subroutine sceSysregGpioIoEnable - Address 0x00000D30 */
+/*
+ * s32 sceSysregGpioIoEnable(s32 no)
+ * {
+ *     if (no < 0 || no >= 32)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregGpioIoControl(0x1 << no, 1);
+ * }
+ */
     .ent sceSysregGpioIoEnable
 sceSysregGpioIoEnable:
     bltz    $a0, 1f
@@ -1711,6 +2768,15 @@ sceSysregGpioIoEnable:
     .end sceSysregGpioIoEnable
 
 /* Subroutine sceSysregGpioIoDisable - Address 0x00000D5C */
+/*
+ * s32 sceSysregGpioIoDisable(s32 no)
+ * {
+ *     if (no < 0 || no >= 32)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregGpioIoControl(0x1 << no, 0);
+ * }
+ */
     .ent sceSysregGpioIoDisable
 sceSysregGpioIoDisable:
     bltz    $a0, 1f
@@ -1725,6 +2791,22 @@ sceSysregGpioIoDisable:
     .end sceSysregGpioIoDisable
 
 /* Subroutine sysregGpioIoControl - Address 0x00000D88 */
+/*
+ * static s32 sysregGpioIoControl(u32 mask, s32 set)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC10007C);
+ *     s32 wasSet = (val & mask) != 0;
+ *
+ *     if (set)
+ *         val |= mask;
+ *     else
+ *         val &= ~mask;
+ *     HW(0xBC10007C) = val;
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return wasSet;
+ * }
+ */
     .ent sysregGpioIoControl
 sysregGpioIoControl:
     addiu   $sp, $sp, -16
@@ -1752,6 +2834,12 @@ sysregGpioIoControl:
     .end sysregGpioIoControl
 
 /* Subroutine sceSysreg_driver_33EE43F0 - Address 0x00000DE0 */
+/*
+ * s32 sceSysreg_driver_33EE43F0(s32 no)
+ * {
+ *     return sysregReg74NibbleControl(no, 0, 0x1);
+ * }
+ */
     .ent sceSysreg_driver_33EE43F0
 sceSysreg_driver_33EE43F0:
     li      $a2, 1
@@ -1760,6 +2848,12 @@ sceSysreg_driver_33EE43F0:
     .end sceSysreg_driver_33EE43F0
 
 /* Subroutine sceSysreg_driver_6DA9347D - Address 0x00000DEC */
+/*
+ * s32 sceSysreg_driver_6DA9347D(s32 no)
+ * {
+ *     return sysregReg74NibbleControl(no, 1, 0x1);
+ * }
+ */
     .ent sceSysreg_driver_6DA9347D
 sceSysreg_driver_6DA9347D:
     li      $a2, 1
@@ -1768,6 +2862,12 @@ sceSysreg_driver_6DA9347D:
     .end sceSysreg_driver_6DA9347D
 
 /* Subroutine sceSysreg_driver_9E2F8FD5 - Address 0x00000DF8 */
+/*
+ * s32 sceSysreg_driver_9E2F8FD5(s32 no)
+ * {
+ *     return sysregReg74NibbleControl(no, 0, 0x2);
+ * }
+ */
     .ent sceSysreg_driver_9E2F8FD5
 sceSysreg_driver_9E2F8FD5:
     li      $a2, 2
@@ -1776,6 +2876,12 @@ sceSysreg_driver_9E2F8FD5:
     .end sceSysreg_driver_9E2F8FD5
 
 /* Subroutine sceSysreg_driver_4C0BED71 - Address 0x00000E04 */
+/*
+ * s32 sceSysreg_driver_4C0BED71(s32 no)
+ * {
+ *     return sysregReg74NibbleControl(no, 1, 0x2);
+ * }
+ */
     .ent sceSysreg_driver_4C0BED71
 sceSysreg_driver_4C0BED71:
     li      $a2, 2
@@ -1784,6 +2890,12 @@ sceSysreg_driver_4C0BED71:
     .end sceSysreg_driver_4C0BED71
 
 /* Subroutine sceSysreg_driver_1561BCD2 - Address 0x00000E10 */
+/*
+ * s32 sceSysreg_driver_1561BCD2(void)
+ * {
+ *     return sysregReg74Control(0x100, 1);
+ * }
+ */
     .ent sceSysreg_driver_1561BCD2
 sceSysreg_driver_1561BCD2:
     li      $a0, 0x100
@@ -1792,6 +2904,12 @@ sceSysreg_driver_1561BCD2:
     .end sceSysreg_driver_1561BCD2
 
 /* Subroutine sceSysreg_driver_9275DD37 - Address 0x00000E1C */
+/*
+ * s32 sceSysreg_driver_9275DD37(void)
+ * {
+ *     return sysregReg74Control(0x100, 0);
+ * }
+ */
     .ent sceSysreg_driver_9275DD37
 sceSysreg_driver_9275DD37:
     li      $a0, 0x100
@@ -1800,6 +2918,15 @@ sceSysreg_driver_9275DD37:
     .end sceSysreg_driver_9275DD37
 
 /* Subroutine sysregReg74NibbleControl - Address 0x00000E28 */
+/*
+ * static s32 sysregReg74NibbleControl(s32 no, s32 set, u32 mask)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregReg74Control(mask << (no * 4), set);
+ * }
+ */
     .ent sysregReg74NibbleControl
 sysregReg74NibbleControl:
     bltz    $a0, 1f
@@ -1813,6 +2940,15 @@ sysregReg74NibbleControl:
     .end sysregReg74NibbleControl
 
 /* Subroutine sceSysreg_driver_84E0F197 - Address 0x00000E50 */
+/*
+ * s32 sceSysreg_driver_84E0F197(s32 no, s32 set)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return sysregReg74Control(0x10000 << (no * 2), set);
+ * }
+ */
     .ent sceSysreg_driver_84E0F197
 sceSysreg_driver_84E0F197:
     bltz    $a0, 1f
@@ -1827,6 +2963,22 @@ sceSysreg_driver_84E0F197:
     .end sceSysreg_driver_84E0F197
 
 /* Subroutine sysregReg74Control - Address 0x00000E7C */
+/*
+ * static s32 sysregReg74Control(u32 mask, s32 set)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val = HW(0xBC100074);
+ *     s32 wasSet = (val & mask) != 0;
+ *
+ *     if (set)
+ *         val |= mask;
+ *     else
+ *         val &= ~mask;
+ *     HW(0xBC100074) = val;
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return wasSet;
+ * }
+ */
     .ent sysregReg74Control
 sysregReg74Control:
     addiu   $sp, $sp, -16
@@ -1854,6 +3006,12 @@ sysregReg74Control:
     .end sysregReg74Control
 
 /* Subroutine sceSysregUsbGetConnectStatus - Address 0x00000ED4 */
+/*
+ * s32 sceSysregUsbGetConnectStatus(void)
+ * {
+ *     return HW(0xBC100080) & 0x1;
+ * }
+ */
     .ent sceSysregUsbGetConnectStatus
 sceSysregUsbGetConnectStatus:
     lui     $v0, 0xBC10
@@ -1863,6 +3021,12 @@ sceSysregUsbGetConnectStatus:
     .end sceSysregUsbGetConnectStatus
 
 /* Subroutine sceSysregUsbQueryIntr - Address 0x00000EE4 */
+/*
+ * s32 sceSysregUsbQueryIntr(void)
+ * {
+ *     return (HW(0xBC100080) >> 1) & 0xF;
+ * }
+ */
     .ent sceSysregUsbQueryIntr
 sceSysregUsbQueryIntr:
     lui     $v0, 0xBC10
@@ -1872,6 +3036,17 @@ sceSysregUsbQueryIntr:
     .end sceSysregUsbQueryIntr
 
 /* Subroutine sceSysregUsbAcquireIntr - Address 0x00000EF4 */
+/*
+ * s32 sceSysregUsbAcquireIntr(s32 mask)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     s32 intr = (HW(0xBC100080) >> 1) & 0xF;
+ *
+ *     HW(0xBC100080) = ((mask & intr) & 0xF) << 1;
+ *     sceKernelCpuResumeIntrWithSync(oldIntr);
+ *     return intr;
+ * }
+ */
     .ent sceSysregUsbAcquireIntr
 sceSysregUsbAcquireIntr:
     addiu   $sp, $sp, -16
@@ -1896,6 +3071,12 @@ sceSysregUsbAcquireIntr:
     .end sceSysregUsbAcquireIntr
 
 /* Subroutine sceSysregUsbhostQueryIntr - Address 0x00000F40 */
+/*
+ * s32 sceSysregUsbhostQueryIntr(void)
+ * {
+ *     return HW(0xBC1000B0) & 0x7;
+ * }
+ */
     .ent sceSysregUsbhostQueryIntr
 sceSysregUsbhostQueryIntr:
     lui     $v0, 0xBC10
@@ -1905,6 +3086,17 @@ sceSysregUsbhostQueryIntr:
     .end sceSysregUsbhostQueryIntr
 
 /* Subroutine sceSysregUsbhostAcquireIntr - Address 0x00000F50 */
+/*
+ * s32 sceSysregUsbhostAcquireIntr(s32 mask)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     s32 intr = HW(0xBC1000B0) & 0x7;
+ *
+ *     HW(0xBC1000B0) = (mask & intr) & 0x7;
+ *     sceKernelCpuResumeIntrWithSync(oldIntr);
+ *     return intr;
+ * }
+ */
     .ent sceSysregUsbhostAcquireIntr
 sceSysregUsbhostAcquireIntr:
     addiu   $sp, $sp, -16
@@ -1928,6 +3120,15 @@ sceSysregUsbhostAcquireIntr:
     .end sceSysregUsbhostAcquireIntr
 
 /* Subroutine sceSysregMsifGetConnectStatus - Address 0x00000F98 */
+/*
+ * s32 sceSysregMsifGetConnectStatus(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return ((u32)HW(0xBC100080) >> (no * 8) >> 8) & 0x1;
+ * }
+ */
     .ent sceSysregMsifGetConnectStatus
 sceSysregMsifGetConnectStatus:
     bltz    $a0, 1f
@@ -1944,6 +3145,15 @@ sceSysregMsifGetConnectStatus:
     .end sceSysregMsifGetConnectStatus
 
 /* Subroutine sceSysregMsifQueryConnectIntr - Address 0x00000FCC */
+/*
+ * s32 sceSysregMsifQueryConnectIntr(s32 no)
+ * {
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     return ((u32)HW(0xBC100080) >> (no * 8) >> 9) & 0x7;
+ * }
+ */
     .ent sceSysregMsifQueryConnectIntr
 sceSysregMsifQueryConnectIntr:
     bltz    $a0, 1f
@@ -1960,6 +3170,22 @@ sceSysregMsifQueryConnectIntr:
     .end sceSysregMsifQueryConnectIntr
 
 /* Subroutine sceSysregMsifAcquireConnectIntr - Address 0x00001000 */
+/*
+ * s32 sceSysregMsifAcquireConnectIntr(s32 no, s32 mask)
+ * {
+ *     s32 oldIntr;
+ *     s32 intr;
+ *
+ *     if (no < 0 || no >= 2)
+ *         return SCE_ERROR_INVALID_INDEX;
+ *
+ *     oldIntr = sceKernelCpuSuspendIntr();
+ *     intr = ((u32)HW(0xBC100080) >> (no * 8) >> 9) & 0x7;
+ *     HW(0xBC100080) = ((mask & intr) << 9) << (no * 8);
+ *     sceKernelCpuResumeIntrWithSync(oldIntr);
+ *     return intr;
+ * }
+ */
     .ent sceSysregMsifAcquireConnectIntr
 sceSysregMsifAcquireConnectIntr:
     bltz    $a0, 1f
@@ -1994,6 +3220,15 @@ sceSysregMsifAcquireConnectIntr:
     .end sceSysregMsifAcquireConnectIntr
 
 /* Subroutine sceSysregInterruptToOther - Address 0x0000107C */
+/*
+ * s32 sceSysregInterruptToOther(void)
+ * {
+ *     pspSync();
+ *     HW(0xBC100044) = 1;
+ *     pspSync();
+ *     return 0;
+ * }
+ */
     .ent sceSysregInterruptToOther
 sceSysregInterruptToOther:
     lui     $v0, 0xBC10
@@ -2006,6 +3241,18 @@ sceSysregInterruptToOther:
     .end sceSysregInterruptToOther
 
 /* Subroutine sceSysregSemaTryLock - Address 0x00001098 */
+/*
+ * s32 sceSysregSemaTryLock(void)
+ * {
+ *     s32 id;
+ *
+ *     asm volatile ("mfc0 %0, $22" : "=r" (id)); // CPU ID
+ *     id += 1;
+ *     pspSync();
+ *     HW(0xBC100048) = id;
+ *     return (HW(0xBC100048) & 0x3) == id ? 0 : -1;
+ * }
+ */
     .ent sceSysregSemaTryLock
 sceSysregSemaTryLock:
     mfc0    $v1, $22
@@ -2022,6 +3269,15 @@ sceSysregSemaTryLock:
     .end sceSysregSemaTryLock
 
 /* Subroutine sceSysregSemaUnlock - Address 0x000010C4 */
+/*
+ * s32 sceSysregSemaUnlock(void)
+ * {
+ *     pspSync();
+ *     HW(0xBC100048) = 0;
+ *     pspSync();
+ *     return 0;
+ * }
+ */
     .ent sceSysregSemaUnlock
 sceSysregSemaUnlock:
     lui     $v0, 0xBC10
@@ -2034,6 +3290,20 @@ sceSysregSemaUnlock:
     .end sceSysregSemaUnlock
 
 /* Subroutine sceSysreg_driver_1E62714E - Address 0x000010E0 */
+/*
+ * s32 sceSysreg_driver_1E62714E(u32 *addr)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val;
+ *
+ *     while (sceSysregSemaTryLock() < 0)
+ *         ;
+ *     val = *addr;
+ *     sceSysregSemaUnlock();
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return val;
+ * }
+ */
     .ent sceSysreg_driver_1E62714E
 sceSysreg_driver_1E62714E:
     addiu   $sp, $sp, -16
@@ -2059,6 +3329,21 @@ sceSysreg_driver_1E62714E:
     .end sceSysreg_driver_1E62714E
 
 /* Subroutine sceSysreg_driver_554E97F7 - Address 0x0000112C */
+/*
+ * s32 sceSysreg_driver_554E97F7(u32 *addr, u32 andMask, u32 orMask)
+ * {
+ *     s32 oldIntr = sceKernelCpuSuspendIntr();
+ *     u32 val;
+ *
+ *     while (sceSysregSemaTryLock() < 0)
+ *         ;
+ *     val = *addr;
+ *     *addr = (val & andMask) | orMask;
+ *     sceSysregSemaUnlock();
+ *     sceKernelCpuResumeIntr(oldIntr);
+ *     return val;
+ * }
+ */
     .ent sceSysreg_driver_554E97F7
 sceSysreg_driver_554E97F7:
     addiu   $sp, $sp, -16
