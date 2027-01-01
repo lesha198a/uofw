@@ -48,7 +48,7 @@ static inline int pspK1PtrOk(const void *ptr)
 /* Used for buffer with "dynamic" size (specified in the functions' arguments) */
 static inline int pspK1DynBufOk(const void *ptr, int size)
 {
-    return (((((int)ptr + size) | (int)ptr | size) & pspGetK1()) >= 0);
+    return ((pspGetK1() & (((int)ptr + size) | (int)ptr | size)) >= 0);
 }
 
 /* Used for buffer with "static" size (specified in the function using $k1, like the size of a structure) */
