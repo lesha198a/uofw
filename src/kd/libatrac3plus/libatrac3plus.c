@@ -165,19 +165,20 @@ int sceAtracGetAtracID(u32 codecType)
     if (codecType < 0x1000 || codecType > 0x1001)
         return 0x80630004;
     int oldIntr = sceKernelCpuSuspendIntr();
-    SceAtracId *curId = &g_atracIds[0];
+    SceAtracId *ids = g_atracIds;
+    SceAtracIdInfo *curId = &ids->info;
     // 01EC
     int i;
     for (i = 0; i < 6; i++)
     {
-        if (curId->info.codec == codecType && curId->info.state == -1) // 0228
+        if (curId->codec == codecType && curId->state == -1) // 0228
         {
             ret = i;
-            curId->info.state = 1;
+            curId->state = 1;
             break;
         }
         // 01FC
-        curId++;
+        curId = (SceAtracIdInfo *)((SceAtracId *)curId + 1);
     }
     // 0208
     sceKernelCpuResumeIntr(oldIntr);
@@ -470,15 +471,13 @@ int sceAtracGetSoundSample(int atracID, int *endSample, int *loopStartSample, in
         return ret;
     int count = info->samplesPerChan;
     *endSample = info->endSample - count;
-    if (info->loopEnd != 0)
-    {
+    if (info->loopEnd == 0) {
+        *loopStartSample = -1;
+        *loopEndSample = -1;
+    } else {
         // 0D28
         *loopStartSample = info->loopStart - count;
         *loopEndSample = info->loopEnd - count;
-    }
-    else {
-        *loopStartSample = -1;
-        *loopEndSample = -1;
     }
     // 0D04
     return 0;
@@ -676,16 +675,16 @@ int sceAtracEndEntry(SceSize argSize __attribute__((unused)), const void *argBlo
 int sceAtracReleaseAtracID(int atracID)
 {
     int ret = 0x80630005;
-    if (atracID < 0 || atracID >= 6)
-        return ret;
-    // 14CC
-    int oldIntr = sceKernelCpuSuspendIntr();
-    if (g_atracIds[atracID].info.state > 0 && g_atracIds[atracID].info.state != 16) {
-        g_atracIds[atracID].info.state = -1;
-        ret = 0;
+    if (atracID >= 0 && atracID < 6) {
+        // 14CC
+        int oldIntr = sceKernelCpuSuspendIntr();
+        if (g_atracIds[atracID].info.state > 0 && g_atracIds[atracID].info.state != 16) {
+            g_atracIds[atracID].info.state = -1;
+            ret = 0;
+        }
+        // 1510
+        sceKernelCpuResumeIntr(oldIntr);
     }
-    // 1510
-    sceKernelCpuResumeIntr(oldIntr);
     return ret;
 }
 
@@ -818,7 +817,7 @@ int openAA3AndGetID(u8 *buffer, u32 readByte, int arg2, SceAtracFile *info)
 }
 
 // 1938
-int isValidState(char state)
+int isValidState(int state)
 {
     if (state == 8)
         return 0x80630031;
@@ -832,13 +831,12 @@ int isValidState(char state)
 // 1970
 int getOutputChan(SceAtracIdInfo *info, SceAudiocodecCodec *codec)
 {
-    if (info->codec == 0x1000) {
-        // 199C
-        return codec->unk72;
-    }
-    if (codec->unk40.v32 - 0xeU < 2)
-        return codec->unk52;
-    return 2;
+    int chan = 2;
+    if (info->codec == 0x1000)
+        chan = codec->unk72; // 199C
+    else if (codec->unk40.v32 - 0xeU < 2)
+        chan = codec->unk52;
+    return chan;
 }
 
 // 19A4
@@ -1180,7 +1178,7 @@ int getOffFromSample(SceAtracIdInfo *info, u32 sample)
     if (info->codec == 0x1001)
         max = 69;
     u32 unk = ((sample >> (0x100B - info->codec)) - 1) * info->sampleSize;
-    if ((sample & (0x7FF >> (info->codec & 1))) < max && unk != 0)
+    if ((sample & (0x7FFu >> (info->codec & 1))) < max && unk != 0)
         unk -= info->sampleSize;
     // 239C
     return unk + info->dataOff;
@@ -1198,7 +1196,7 @@ int getFrameFromSample(SceAtracIdInfo *info, u32 sample)
     u32 max = 368;
     if (info->codec == 0x1001)
         max = 69;
-    if ((sample & (0x7FF >> (info->codec & 1))) < max)
+    if ((sample & (0x7FFu >> (info->codec & 1))) < max)
         return 2;
     return 1;
 }

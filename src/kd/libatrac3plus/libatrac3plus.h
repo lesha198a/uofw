@@ -27,7 +27,7 @@ typedef struct
     // 6: looping -> second buffer needed
     char state; // 21
     char unk22;
-    char numChan; // 23
+    u8 numChan; // 23
     u16 sampleSize; // 24
     u16 codec; // 26
     u32 dataOff; // 28
@@ -82,7 +82,7 @@ int setMOutHalfwayBuffer(SceAtracId *id, u8 *buffer, u32 readByte, u32 bufferByt
 int resetId(SceAtracId *info);
 int allocEdram(void);
 int openAA3AndGetID(u8 *buffer, u32 readByte, int arg2, SceAtracFile *info);
-int isValidState(char state);
+int isValidState(int state);
 int getOutputChan(SceAtracIdInfo *info, SceAudiocodecCodec *codec);
 int decodeFrame(SceAtracId *id, short *outAddr, u32 *samples, u32 *finishFlag);
 void sub_1C54(SceAtracIdInfo *info);
