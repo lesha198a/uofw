@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  █████████████████████████░░░░░░░░░░░░░░░  64.3%  83 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  32.9%  1710 / 5195 KiB
-Matching ███████████████████░░░░░░░░░░░░░░░░░░░░░  48.5%  2660 / 5490 functions of the measured modules
+Matching ████████████████████░░░░░░░░░░░░░░░░░░░░  50.7%  2782 / 5490 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 7 more are incomplete.
@@ -21,54 +21,54 @@ Matching: functions whose code is byte-identical to the original when built with
 | ata |  | 18598 | ⬜ to do | - |
 | audio | [`src/kd/audio`](src/kd/audio) | 15096 | ✅ builds | 6 / 42 |
 | audiocodec | [`src/kd/audiocodec`](src/kd/audiocodec) | 3844 | ✅ builds | 0 / 11 |
-| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 8 / 70 |
+| avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 13 / 70 |
 | cert_loader | [`src/kd/cert_loader`](src/kd/cert_loader) | 4636 | ✅ builds | 3 / 6 |
 | chkreg | [`src/kd/chkreg`](src/kd/chkreg) | 3178 | ✅ builds | 10 / 11 |
 | chnnlsv | [`src/kd/chnnlsv`](src/kd/chnnlsv) | 7484 | ✅ builds | 13 / 18 |
 | clockgen | [`src/kd/clockgen`](src/kd/clockgen) | 2836 | ✅ builds | 8 / 16 |
-| codec | [`src/kd/codec`](src/kd/codec) | 4692 | ✅ builds | 6 / 24 |
-| codepage | [`src/kd/codepage`](src/kd/codepage) | 14590 | ✅ builds | 33 / 83 |
-| ctrl | [`src/kd/ctrl`](src/kd/ctrl) | 11706 | ✅ builds | 20 / 40 |
+| codec | [`src/kd/codec`](src/kd/codec) | 4692 | ✅ builds | 9 / 24 |
+| codepage | [`src/kd/codepage`](src/kd/codepage) | 14590 | ✅ builds | 35 / 83 |
+| ctrl | [`src/kd/ctrl`](src/kd/ctrl) | 11706 | ✅ builds | 23 / 40 |
 | display | [`src/kd/display`](src/kd/display) | 17192 | 🚧 incomplete | - |
-| dmacman | [`src/kd/dmacman`](src/kd/dmacman) | 8998 | ✅ builds | 7 / 29 |
+| dmacman | [`src/kd/dmacman`](src/kd/dmacman) | 8998 | ✅ builds | 8 / 29 |
 | exceptionman | [`src/kd/exceptionman`](src/kd/exceptionman) | 4006 | ✅ builds | 11 / 25 |
 | fatms |  | 56828 | ⬜ to do | - |
 | g729 | [`src/kd/g729`](src/kd/g729) | 4846 | ✅ builds | 0 / 12 |
 | ge | [`src/kd/ge`](src/kd/ge) | 29336 | ✅ builds | 22 / 64 |
 | hpremote | [`src/kd/hpremote`](src/kd/hpremote) | 11146 | ✅ builds | 34 / 48 |
 | http_storage | [`src/kd/http_storage`](src/kd/http_storage) | 2918 | ✅ builds | 1 / 10 |
-| idstorage | [`src/kd/idstorage`](src/kd/idstorage) | 9454 | ✅ builds | 3 / 27 |
+| idstorage | [`src/kd/idstorage`](src/kd/idstorage) | 9454 | ✅ builds | 11 / 27 |
 | ifhandle | [`src/kd/ifhandle`](src/kd/ifhandle) | 17492 | ✅ builds | 40 / 70 |
 | impose |  | 46794 | ⬜ to do | - |
-| init | [`src/kd/init`](src/kd/init) | 12194 | ✅ builds | 1 / 20 |
+| init | [`src/kd/init`](src/kd/init) | 12194 | ✅ builds | 4 / 20 |
 | interruptman | [`src/kd/interruptman`](src/kd/interruptman) | 15884 | ✅ builds | 43 / 83 |
-| iofilemgr | [`src/kd/iofilemgr`](src/kd/iofilemgr) | 30326 | ✅ builds | 72 / 141 |
+| iofilemgr | [`src/kd/iofilemgr`](src/kd/iofilemgr) | 30326 | ✅ builds | 76 / 141 |
 | iofilemgr_dnas | [`src/kd/iofilemgr_dnas`](src/kd/iofilemgr_dnas) | 8172 | ✅ builds | 9 / 22 |
-| irda | [`src/kd/irda`](src/kd/irda) | 6864 | ✅ builds | 20 / 37 |
-| isofs | [`src/kd/isofs`](src/kd/isofs) | 30232 | ✅ builds | 40 / 99 |
+| irda | [`src/kd/irda`](src/kd/irda) | 6864 | ✅ builds | 23 / 37 |
+| isofs | [`src/kd/isofs`](src/kd/isofs) | 30232 | ✅ builds | 41 / 99 |
 | led | [`src/kd/led`](src/kd/led) | 4312 | ✅ builds | 2 / 8 |
 | lfatfs | [`src/kd/lfatfs`](src/kd/lfatfs) | 51474 | 🚧 incomplete | - |
-| lflash_fatfmt | [`src/kd/lflash_fatfmt`](src/kd/lflash_fatfmt) | 6588 | ✅ builds | 6 / 9 |
+| lflash_fatfmt | [`src/kd/lflash_fatfmt`](src/kd/lflash_fatfmt) | 6588 | ✅ builds | 7 / 9 |
 | libaac | [`src/kd/libaac`](src/kd/libaac) | 6686 | ✅ builds | 1 / 21 |
 | libasfparser |  | 56882 | ⬜ to do | - |
-| libatrac3plus | [`src/kd/libatrac3plus`](src/kd/libatrac3plus) | 17458 | ✅ builds | 3 / 82 |
+| libatrac3plus | [`src/kd/libatrac3plus`](src/kd/libatrac3plus) | 17458 | ✅ builds | 4 / 82 |
 | libaudiocodec2 |  | 20490 | ⬜ to do | - |
 | libdnas |  | 16984 | ⬜ to do | - |
 | libdnas_core | [`src/kd/libdnas_core`](src/kd/libdnas_core) | 14056 | ✅ builds | 1 / 28 |
 | libgameupdate | [`src/kd/libgameupdate`](src/kd/libgameupdate) | 17378 | ✅ builds | 11 / 28 |
 | libhttp |  | 110470 | ⬜ to do | - |
-| libmp3 | [`src/kd/libmp3`](src/kd/libmp3) | 12748 | ✅ builds | 21 / 45 |
-| libmp4 | [`src/kd/libmp4`](src/kd/libmp4) | 33792 | ✅ builds | 60 / 168 |
+| libmp3 | [`src/kd/libmp3`](src/kd/libmp3) | 12748 | ✅ builds | 22 / 45 |
+| libmp4 | [`src/kd/libmp4`](src/kd/libmp4) | 33792 | ✅ builds | 61 / 168 |
 | libparse_http | [`src/kd/libparse_http`](src/kd/libparse_http) | 2542 | ✅ builds | 2 / 8 |
 | libparse_uri | [`src/kd/libparse_uri`](src/kd/libparse_uri) | 12096 | ✅ builds | 11 / 32 |
 | libssl |  | 199050 | ⬜ to do | - |
 | libupdown | [`src/kd/libupdown`](src/kd/libupdown) | 15712 | ✅ builds | 31 / 53 |
-| loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 18 / 87 |
+| loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 20 / 87 |
 | loadexec | [`src/kd/loadexec`](src/kd/loadexec) | 56012 | ✅ builds | 29 / 57 |
-| lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 156 / 430 |
+| lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 158 / 430 |
 | mcctrl | [`src/kd/mcctrl`](src/kd/mcctrl) | 5462 | ✅ builds | 13 / 22 |
-| me_wrapper | [`src/kd/me_wrapper`](src/kd/me_wrapper) | 12662 | ✅ builds | 8 / 42 |
-| mediaman | [`src/kd/mediaman`](src/kd/mediaman) | 6016 | ✅ builds | 22 / 49 |
+| me_wrapper | [`src/kd/me_wrapper`](src/kd/me_wrapper) | 12662 | ✅ builds | 10 / 42 |
+| mediaman | [`src/kd/mediaman`](src/kd/mediaman) | 6016 | ✅ builds | 31 / 49 |
 | mediasync |  | 21770 | ⬜ to do | - |
 | memab | [`src/kd/memab`](src/kd/memab) | 13224 | ✅ builds | 9 / 27 |
 | memlmd | [`src/kd/memlmd`](src/kd/memlmd) | 10690 | ✅ builds | 15 / 30 |
@@ -79,19 +79,19 @@ Matching: functions whose code is byte-identical to the original when built with
 | mlnbridge_msapp | [`src/kd/mlnbridge_msapp`](src/kd/mlnbridge_msapp) | 2654 | ✅ builds | 5 / 11 |
 | modulemgr | [`src/kd/modulemgr`](src/kd/modulemgr) | 42018 | ✅ builds | 21 / 103 |
 | mp4msv |  | 162470 | ⬜ to do | - |
-| mpeg | [`src/kd/mpeg`](src/kd/mpeg) | 35142 | ✅ builds | 115 / 174 |
+| mpeg | [`src/kd/mpeg`](src/kd/mpeg) | 35142 | ✅ builds | 116 / 174 |
 | mpeg_vsh |  | 46570 | ⬜ to do | - |
 | mpegbase | [`src/kd/mpegbase`](src/kd/mpegbase) | 6756 | ✅ builds | 2 / 18 |
 | msaudio |  | 29536 | ⬜ to do | - |
 | msstor |  | 67428 | ⬜ to do | - |
-| np | [`src/kd/np`](src/kd/np) | 23432 | ✅ builds | 22 / 60 |
+| np | [`src/kd/np`](src/kd/np) | 23432 | ✅ builds | 24 / 60 |
 | np9660 |  | 39634 | ⬜ to do | - |
 | np_auth | [`src/kd/np_auth`](src/kd/np_auth) | 15982 | ✅ builds | 19 / 47 |
 | np_campaign | [`src/kd/np_campaign`](src/kd/np_campaign) | 13000 | ✅ builds | 13 / 28 |
 | np_commerce2 | [`src/kd/np_commerce2`](src/kd/np_commerce2) | 47526 | ✅ builds | 48 / 159 |
 | np_commerce2_regcam |  | 101608 | ⬜ to do | - |
 | np_commerce2_store |  | 115220 | ⬜ to do | - |
-| np_core | [`src/kd/np_core`](src/kd/np_core) | 4126 | ✅ builds | 6 / 22 |
+| np_core | [`src/kd/np_core`](src/kd/np_core) | 4126 | ✅ builds | 15 / 22 |
 | np_inst | [`src/kd/np_inst`](src/kd/np_inst) | 2926 | ✅ builds | 5 / 11 |
 | np_matching2 |  | 203490 | ⬜ to do | - |
 | np_service |  | 78256 | ⬜ to do | - |
@@ -99,51 +99,51 @@ Matching: functions whose code is byte-identical to the original when built with
 | openpsid | [`src/kd/openpsid`](src/kd/openpsid) | 16512 | 🚧 incomplete | - |
 | pops |  | 1134970 | ⬜ to do | - |
 | popsman |  | 21192 | ⬜ to do | - |
-| power | [`src/kd/power`](src/kd/power) | 32458 | ✅ builds | 88 / 139 |
+| power | [`src/kd/power`](src/kd/power) | 32458 | ✅ builds | 89 / 139 |
 | psheet | [`src/kd/psheet`](src/kd/psheet) | 12514 | ✅ builds | 12 / 30 |
-| pspnet | [`src/kd/pspnet`](src/kd/pspnet) | 51078 | ✅ builds | 158 / 204 |
-| pspnet_adhoc | [`src/kd/pspnet_adhoc`](src/kd/pspnet_adhoc) | 34362 | ✅ builds | 70 / 93 |
+| pspnet | [`src/kd/pspnet`](src/kd/pspnet) | 51078 | ✅ builds | 159 / 204 |
+| pspnet_adhoc | [`src/kd/pspnet_adhoc`](src/kd/pspnet_adhoc) | 34362 | ✅ builds | 71 / 93 |
 | pspnet_adhoc_auth |  | 20200 | ⬜ to do | - |
 | pspnet_adhoc_discover | [`src/kd/pspnet_adhoc_discover`](src/kd/pspnet_adhoc_discover) | 5528 | ✅ builds | 3 / 11 |
-| pspnet_adhoc_download | [`src/kd/pspnet_adhoc_download`](src/kd/pspnet_adhoc_download) | 19722 | ✅ builds | 32 / 60 |
+| pspnet_adhoc_download | [`src/kd/pspnet_adhoc_download`](src/kd/pspnet_adhoc_download) | 19722 | ✅ builds | 33 / 60 |
 | pspnet_adhoc_matching |  | 21152 | ⬜ to do | - |
 | pspnet_adhoc_transfer_int | [`src/kd/pspnet_adhoc_transfer_int`](src/kd/pspnet_adhoc_transfer_int) | 10620 | ✅ builds | 35 / 45 |
 | pspnet_adhocctl |  | 28858 | ⬜ to do | - |
 | pspnet_apctl |  | 80394 | ⬜ to do | - |
-| pspnet_inet | [`src/kd/pspnet_inet`](src/kd/pspnet_inet) | 222560 | ✅ builds | 366 / 499 |
+| pspnet_inet | [`src/kd/pspnet_inet`](src/kd/pspnet_inet) | 222560 | ✅ builds | 368 / 499 |
 | pspnet_resolver | [`src/kd/pspnet_resolver`](src/kd/pspnet_resolver) | 11780 | ✅ builds | 10 / 32 |
 | pspnet_upnp |  | 43284 | ⬜ to do | - |
 | pspnet_wispr | [`src/kd/pspnet_wispr`](src/kd/pspnet_wispr) | 13520 | ✅ builds | 24 / 48 |
 | registry | [`src/kd/registry`](src/kd/registry) | 30572 | 🚧 incomplete | - |
-| rtc | [`src/kd/rtc`](src/kd/rtc) | 19760 | ✅ builds | 36 / 72 |
+| rtc | [`src/kd/rtc`](src/kd/rtc) | 19760 | ✅ builds | 37 / 72 |
 | sc_sascore | [`src/kd/sc_sascore`](src/kd/sc_sascore) | 13006 | ✅ builds | 2 / 37 |
 | semawm |  | 32222 | ⬜ to do | - |
 | sircs | [`src/kd/sircs`](src/kd/sircs) | 11404 | ✅ builds | 11 / 38 |
-| syscon | [`src/syscon`](src/syscon) | 22036 | ✅ builds | 110 / 171 |
-| sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 159 / 377 |
+| syscon | [`src/syscon`](src/syscon) | 22036 | ✅ builds | 121 / 171 |
+| sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 187 / 377 |
 | systimer | [`src/kd/systimer`](src/kd/systimer) | 3426 | ✅ builds | 7 / 13 |
 | threadman | [`src/kd/threadman`](src/kd/threadman) | 115864 | ✅ builds | 304 / 333 |
 | umd9660 |  | 35754 | ⬜ to do | - |
-| umdcache | [`src/kd/umdcache`](src/kd/umdcache) | 15310 | ✅ builds | 31 / 55 |
+| umdcache | [`src/kd/umdcache`](src/kd/umdcache) | 15310 | ✅ builds | 33 / 55 |
 | umdman | [`src/kd/umdman`](src/kd/umdman) | 69828 | 🚧 incomplete | - |
 | usb |  | 43402 | ⬜ to do | - |
 | usb1seg |  | 23542 | ⬜ to do | - |
 | usbacc | [`src/kd/usbacc`](src/kd/usbacc) | 3884 | ✅ builds | 0 / 8 |
-| usbcam | [`src/kd/usbcam`](src/kd/usbcam) | 41484 | ✅ builds | 20 / 103 |
+| usbcam | [`src/kd/usbcam`](src/kd/usbcam) | 41484 | ✅ builds | 23 / 103 |
 | usbdmb |  | 22284 | ⬜ to do | - |
 | usbgps |  | 25176 | ⬜ to do | - |
-| usbmic | [`src/kd/usbmic`](src/kd/usbmic) | 8204 | ✅ builds | 8 / 21 |
+| usbmic | [`src/kd/usbmic`](src/kd/usbmic) | 8204 | ✅ builds | 9 / 21 |
 | usbpspcm |  | 18418 | ⬜ to do | - |
-| usbstor | [`src/kd/usbstor`](src/kd/usbstor) | 10444 | ✅ builds | 7 / 29 |
+| usbstor | [`src/kd/usbstor`](src/kd/usbstor) | 10444 | ✅ builds | 9 / 29 |
 | usbstorboot | [`src/kd/usbstorboot`](src/kd/usbstorboot) | 8066 | ✅ builds | 18 / 39 |
 | usbstormgr |  | 31262 | ⬜ to do | - |
 | usbstorms |  | 24540 | ⬜ to do | - |
 | usersystemlib | [`src/kd/usersystemlib`](src/kd/usersystemlib) | 3478 | ✅ builds | 5 / 20 |
 | utility |  | 51958 | ⬜ to do | - |
 | vaudio | [`src/kd/vaudio`](src/kd/vaudio) | 5826 | ✅ builds | 13 / 19 |
-| videocodec | [`src/kd/videocodec`](src/kd/videocodec) | 4612 | ✅ builds | 5 / 21 |
+| videocodec | [`src/kd/videocodec`](src/kd/videocodec) | 4612 | ✅ builds | 8 / 21 |
 | vshbridge |  | 29612 | ⬜ to do | - |
-| vshbridge_msapp | [`src/kd/vshbridge_msapp`](src/kd/vshbridge_msapp) | 8142 | ✅ builds | 32 / 37 |
+| vshbridge_msapp | [`src/kd/vshbridge_msapp`](src/kd/vshbridge_msapp) | 8142 | ✅ builds | 33 / 37 |
 | wlan | [`src/kd/wlan`](src/kd/wlan) | 110520 | 🚧 incomplete | - |
 | wlanfirm | [`src/kd/wlanfirm`](src/kd/wlanfirm) | 89586 | ✅ builds | 0 / 1 |
 
