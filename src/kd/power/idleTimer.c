@@ -215,16 +215,18 @@ static s32 _scePowerVblankInterrupt(s32 subIntNm, void *arg)
     (void)subIntNm;
     (void)arg;
 
+    u64 curSystemTime;
     u8 isAcSupplied;
     s32 oldGp;
 
-    g_PowerIdle.curSystemTime = sceKernelGetSystemTimeWide(); // 0x00003240
+    curSystemTime = sceKernelGetSystemTimeWide();
+    g_PowerIdle.curSystemTime = curSystemTime; // 0x00003240
 
     isAcSupplied = sceSysconIsAcSupplied(); // 0x0000325C
     oldGp = pspGetGp(); // 0x00003264
 
     /* Enumerate through all idle timer callback slots and check which timer callbacks need to be invoked. */
-    u32 i;
+    s32 i;
     for (i = 0; i < POWER_IDLE_TIMER_NUM_SLOTS; i++) // 0x00003274
     {
         /* Check if a idle callback has been registered in the slot. */
@@ -250,7 +252,7 @@ static s32 _scePowerVblankInterrupt(s32 subIntNm, void *arg)
         {
             /* Reset the current idle timer. */
             g_PowerIdle.idleTimerCb[i].isResetted = SCE_TRUE;
-            g_PowerIdle.idleTimerCb[i].baseTime = g_PowerIdle.curSystemTime;
+            g_PowerIdle.idleTimerCb[i].baseTime = curSystemTime;
         }
 
         /* 
@@ -294,7 +296,7 @@ static s32 _scePowerVblankInterrupt(s32 subIntNm, void *arg)
          * Check if enough time has ellapsed so that the idle timer callback has reached/passed its specified
          * due time.
          */
-        u64 ellapsedTime = g_PowerIdle.curSystemTime - g_PowerIdle.idleTimerCb[i].baseTime; // 0x00003350 - 0x0000337C & 0x000033B0 - 0x000033C0
+        u64 ellapsedTime = curSystemTime - g_PowerIdle.idleTimerCb[i].baseTime; // 0x00003350 - 0x0000337C & 0x000033B0 - 0x000033C0
         if (ellapsedTime < g_PowerIdle.idleTimerCb[i].dueTime)
         {
             /* The timer callback has not yet reached its due time, proceed with the next idle callback. */
