@@ -166,6 +166,7 @@ void updateAudioBuf(int arg)
  *
  * arg: Memory type: 0 for output, 1 for SRCOutput, 2 for input
  */
+/* Subroutine dmaUpdate - Address 0x000001EC */
 int dmaUpdate(int arg)
 {
     dbg_printf("Running %s\n", __FUNCTION__);
