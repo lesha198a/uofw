@@ -183,7 +183,7 @@ static u8 sbcsSearchTable(u32 c, const u16 *tbl)
     s32 i;
 
     for (i = 0; i < 128; i++) {
-        if (tbl[i] == c)
+        if (tbl[i] == (u16)c)
             return i + 0x80;
     }
     return 0;
