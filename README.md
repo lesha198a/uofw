@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching █████████████████████████░░░░░░░░░░░░░░░  63.9%  3562 / 5572 functions of the measured modules
+Matching █████████████████████████░░░░░░░░░░░░░░░  64.8%  3637 / 5615 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -21,7 +21,7 @@ The sign in the table shows how close a module is to the original: 🟢 at least
 |---|---|--:|---|--:|
 | amctrl | [`src/kd/amctrl`](src/kd/amctrl) | 8270 | ✅ builds | 🟠 7 / 21 |
 | ata |  | 18598 | ⬜ to do | - |
-| audio | [`src/kd/audio`](src/kd/audio) | 15096 | ✅ builds | 🟠 14 / 42 |
+| audio | [`src/kd/audio`](src/kd/audio) | 15096 | ✅ builds | 🟠 14 / 43 |
 | audiocodec | [`src/kd/audiocodec`](src/kd/audiocodec) | 3844 | ✅ builds | 🟢 10 / 11 |
 | avcodec | [`src/kd/avcodec`](src/kd/avcodec) | 20530 | ✅ builds | 🟡 43 / 70 |
 | cert_loader | [`src/kd/cert_loader`](src/kd/cert_loader) | 4636 | ✅ builds | 🟡 3 / 6 |
@@ -32,18 +32,18 @@ The sign in the table shows how close a module is to the original: 🟢 at least
 | codepage | [`src/kd/codepage`](src/kd/codepage) | 14590 | ✅ builds | 🟠 41 / 83 |
 | ctrl | [`src/kd/ctrl`](src/kd/ctrl) | 11706 | ✅ builds | 🟡 23 / 40 |
 | display | [`src/kd/display`](src/kd/display) | 17192 | 🚧 incomplete | - |
-| dmacman | [`src/kd/dmacman`](src/kd/dmacman) | 8998 | ✅ builds | 🟠 8 / 29 |
+| dmacman | [`src/kd/dmacman`](src/kd/dmacman) | 8998 | ✅ builds | 🟠 11 / 29 |
 | exceptionman | [`src/kd/exceptionman`](src/kd/exceptionman) | 4006 | ✅ builds | 🟠 12 / 25 |
 | fatms |  | 56828 | ⬜ to do | - |
 | g729 | [`src/kd/g729`](src/kd/g729) | 4846 | ✅ builds | 🔴 0 / 12 |
 | ge | [`src/kd/ge`](src/kd/ge) | 29336 | ✅ builds | 🟠 25 / 64 |
 | hpremote | [`src/kd/hpremote`](src/kd/hpremote) | 11146 | ✅ builds | 🟡 34 / 48 |
 | http_storage | [`src/kd/http_storage`](src/kd/http_storage) | 2918 | ✅ builds | 🟢 10 / 10 |
-| idstorage | [`src/kd/idstorage`](src/kd/idstorage) | 9454 | ✅ builds | 🟠 11 / 27 |
+| idstorage | [`src/kd/idstorage`](src/kd/idstorage) | 9454 | ✅ builds | 🟠 13 / 28 |
 | ifhandle | [`src/kd/ifhandle`](src/kd/ifhandle) | 17492 | ✅ builds | 🟡 41 / 70 |
 | impose |  | 46794 | ⬜ to do | - |
 | init | [`src/kd/init`](src/kd/init) | 12194 | ✅ builds | 🔴 4 / 20 |
-| interruptman | [`src/kd/interruptman`](src/kd/interruptman) | 15884 | ✅ builds | 🟡 44 / 83 |
+| interruptman | [`src/kd/interruptman`](src/kd/interruptman) | 15884 | ✅ builds | 🟡 45 / 83 |
 | iofilemgr | [`src/kd/iofilemgr`](src/kd/iofilemgr) | 30326 | ✅ builds | 🟡 80 / 141 |
 | iofilemgr_dnas | [`src/kd/iofilemgr_dnas`](src/kd/iofilemgr_dnas) | 8172 | ✅ builds | 🟡 11 / 22 |
 | irda | [`src/kd/irda`](src/kd/irda) | 6864 | ✅ builds | 🟡 23 / 37 |
@@ -53,7 +53,7 @@ The sign in the table shows how close a module is to the original: 🟢 at least
 | lflash_fatfmt | [`src/kd/lflash_fatfmt`](src/kd/lflash_fatfmt) | 6588 | ✅ builds | 🟢 7 / 9 |
 | libaac | [`src/kd/libaac`](src/kd/libaac) | 6686 | ✅ builds | 🔴 1 / 21 |
 | libasfparser |  | 56882 | ⬜ to do | - |
-| libatrac3plus | [`src/kd/libatrac3plus`](src/kd/libatrac3plus) | 17458 | ✅ builds | 🟠 27 / 82 |
+| libatrac3plus | [`src/kd/libatrac3plus`](src/kd/libatrac3plus) | 17458 | ✅ builds | 🟠 29 / 82 |
 | libaudiocodec2 |  | 20490 | ⬜ to do | - |
 | libdnas | [`src/kd/libdnas`](src/kd/libdnas) | 16984 | ✅ builds | 🟢 36 / 39 |
 | libdnas_core | [`src/kd/libdnas_core`](src/kd/libdnas_core) | 14056 | ✅ builds | 🟢 22 / 28 |
@@ -65,12 +65,12 @@ The sign in the table shows how close a module is to the original: 🟢 at least
 | libparse_uri | [`src/kd/libparse_uri`](src/kd/libparse_uri) | 12096 | ✅ builds | 🟠 11 / 32 |
 | libssl |  | 199050 | ⬜ to do | - |
 | libupdown | [`src/kd/libupdown`](src/kd/libupdown) | 15712 | ✅ builds | 🟡 35 / 53 |
-| loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 🟠 33 / 87 |
-| loadexec | [`src/kd/loadexec`](src/kd/loadexec) | 56012 | ✅ builds | 🟡 32 / 57 |
+| loadcore | [`src/kd/loadcore`](src/kd/loadcore) | 36580 | ✅ builds | 🟡 53 / 100 |
+| loadexec | [`src/kd/loadexec`](src/kd/loadexec) | 56012 | ✅ builds | 🟡 33 / 57 |
 | lowio | [`src/kd/lowio`](src/kd/lowio) | 56052 | ✅ builds | 🟢 390 / 430 |
 | mcctrl | [`src/kd/mcctrl`](src/kd/mcctrl) | 5462 | ✅ builds | 🟡 15 / 22 |
-| me_wrapper | [`src/kd/me_wrapper`](src/kd/me_wrapper) | 12662 | ✅ builds | 🔴 10 / 42 |
-| mediaman | [`src/kd/mediaman`](src/kd/mediaman) | 6016 | ✅ builds | 🟡 34 / 49 |
+| me_wrapper | [`src/kd/me_wrapper`](src/kd/me_wrapper) | 12662 | ✅ builds | 🟠 14 / 42 |
+| mediaman | [`src/kd/mediaman`](src/kd/mediaman) | 6016 | ✅ builds | 🟢 39 / 49 |
 | mediasync |  | 21770 | ⬜ to do | - |
 | memab | [`src/kd/memab`](src/kd/memab) | 13224 | ✅ builds | 🟠 10 / 27 |
 | memlmd | [`src/kd/memlmd`](src/kd/memlmd) | 10690 | ✅ builds | 🟡 21 / 30 |
@@ -122,7 +122,7 @@ The sign in the table shows how close a module is to the original: 🟢 at least
 | semawm |  | 32222 | ⬜ to do | - |
 | sircs | [`src/kd/sircs`](src/kd/sircs) | 11404 | ✅ builds | 🟠 11 / 38 |
 | syscon | [`src/syscon`](src/syscon) | 22036 | ✅ builds | 🟡 121 / 171 |
-| sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 🟡 203 / 377 |
+| sysmem | [`src/kd/sysmem`](src/kd/sysmem) | 87956 | ✅ builds | 🟡 224 / 405 |
 | systimer | [`src/kd/systimer`](src/kd/systimer) | 3426 | ✅ builds | 🟢 16 / 16 |
 | threadman | [`src/kd/threadman`](src/kd/threadman) | 115864 | ✅ builds | 🟢 304 / 333 |
 | umd9660 |  | 35754 | ⬜ to do | - |
@@ -140,14 +140,14 @@ The sign in the table shows how close a module is to the original: 🟢 at least
 | usbstorboot | [`src/kd/usbstorboot`](src/kd/usbstorboot) | 8066 | ✅ builds | 🟡 23 / 39 |
 | usbstormgr |  | 31262 | ⬜ to do | - |
 | usbstorms |  | 24540 | ⬜ to do | - |
-| usersystemlib | [`src/kd/usersystemlib`](src/kd/usersystemlib) | 3478 | ✅ builds | 🟠 5 / 20 |
+| usersystemlib | [`src/kd/usersystemlib`](src/kd/usersystemlib) | 3478 | ✅ builds | 🟢 20 / 20 |
 | utility |  | 51958 | ⬜ to do | - |
 | vaudio | [`src/kd/vaudio`](src/kd/vaudio) | 5826 | ✅ builds | 🟡 13 / 19 |
 | videocodec | [`src/kd/videocodec`](src/kd/videocodec) | 4612 | ✅ builds | 🟡 12 / 21 |
 | vshbridge |  | 29612 | ⬜ to do | - |
 | vshbridge_msapp | [`src/kd/vshbridge_msapp`](src/kd/vshbridge_msapp) | 8142 | ✅ builds | 🟢 34 / 37 |
 | wlan | [`src/kd/wlan`](src/kd/wlan) | 110520 | 🚧 incomplete | - |
-| wlanfirm | [`src/kd/wlanfirm`](src/kd/wlanfirm) | 89586 | ✅ builds | 🔴 0 / 1 |
+| wlanfirm | [`src/kd/wlanfirm`](src/kd/wlanfirm) | 89586 | ✅ builds | 🟢 1 / 1 |
 
 </details>
 <!-- progress:end -->

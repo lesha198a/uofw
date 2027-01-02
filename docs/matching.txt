@@ -3,7 +3,7 @@
 # <source directory in src/> <identical functions> <all functions of the original>
 syscon                           121  171
 kd/amctrl                          7   21
-kd/audio                          14   42
+kd/audio                          14   43
 kd/audiocodec                     10   11
 kd/avcodec                        43   70
 kd/cert_loader                     3    6
@@ -13,16 +13,16 @@ kd/clockgen                       15   17
 kd/codec                          14   24
 kd/codepage                       41   83
 kd/ctrl                           23   40
-kd/dmacman                         8   29
+kd/dmacman                        11   29
 kd/exceptionman                   12   25
 kd/g729                            0   12
 kd/ge                             25   64
 kd/hpremote                       34   48
 kd/http_storage                   10   10
-kd/idstorage                      11   27
+kd/idstorage                      13   28
 kd/ifhandle                       41   70
 kd/init                            4   20
-kd/interruptman                   44   83
+kd/interruptman                   45   83
 kd/iofilemgr                      80  141
 kd/iofilemgr_dnas                 11   22
 kd/irda                           23   37
@@ -30,7 +30,7 @@ kd/isofs                          43   99
 kd/led                             9   10
 kd/lflash_fatfmt                   7    9
 kd/libaac                          1   21
-kd/libatrac3plus                  27   82
+kd/libatrac3plus                  29   82
 kd/libdnas                        36   39
 kd/libdnas_core                   22   28
 kd/libgameupdate                  15   28
@@ -39,15 +39,15 @@ kd/libmp4                        102  168
 kd/libparse_http                   7    8
 kd/libparse_uri                   11   32
 kd/libupdown                      35   53
-kd/loadcore                       33   87
-kd/loadexec                       32   57
+kd/loadcore                       53  100
+kd/loadexec                       33   57
 kd/lowio                         390  430
 kd/mcctrl                         15   22
-kd/mediaman                       34   49
+kd/mediaman                       39   49
 kd/memab                          10   27
 kd/memlmd                         21   30
 kd/mesg_led                       33   47
-kd/me_wrapper                     10   42
+kd/me_wrapper                     14   42
 kd/mlnbridge_msapp                 7   11
 kd/np                             27   60
 kd/np_auth                        24   47
@@ -72,7 +72,7 @@ kd/pspnet_wispr                   28   48
 kd/rtc                            51   72
 kd/sc_sascore                      8   37
 kd/sircs                          11   38
-kd/sysmem                        203  377
+kd/sysmem                        224  405
 kd/systimer                       16   16
 kd/threadman                     304  333
 kd/umdcache                       33   55
@@ -81,8 +81,8 @@ kd/usbcam                         32  103
 kd/usbmic                         10   21
 kd/usbstor                        14   29
 kd/usbstorboot                    23   39
-kd/usersystemlib                   5   20
+kd/usersystemlib                  20   20
 kd/vaudio                         13   19
 kd/videocodec                     12   21
 kd/vshbridge_msapp                34   37
-kd/wlanfirm                        0    1
+kd/wlanfirm                        1    1
