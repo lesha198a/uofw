@@ -63,6 +63,7 @@ int initRpc()
 	return sceKernelEnableIntr(SCE_MECODEC_INT);
 }
 
+/* Subroutine sub_1026 - Address 0x000015BC */
 int sub_1026()
 {
 	int ret = 0;
@@ -78,6 +79,7 @@ int sub_1026()
 	return ret;
 }
 
+/* Subroutine sub_0x10005 - Address 0x00001AF0 */
 int sub_0x10005()
 {
 	if (*(int*)0xBFC00718 != 0) {
@@ -87,14 +89,17 @@ int sub_0x10005()
 	return sub_00001C30((void*)(0x80000000|(sceKernelGetMEeDramSaveAddr() & 0x1fffffff)), 0);
 }
 
+/* Subroutine sub_16389 - Address 0x00001934 */
 int sub_16389()
 {
 	volatile int *hwAddress = (int*)0xbfc00700;
 	*hwAddress = -1;
-	int* meTable = (int*)0xbfc00600;
+	int saveAddr = sceKernelGetMEeDramSaveAddr();
+	int saveSize = sceKernelGetMEeDramSaveSize();
+	volatile int* meTable = (int*)0xbfc00600;
 	meTable[0] = 399;//copy sceKernelGetMEeDramSaveSize() bytes on me main memory to sceKernelGetMEeDramSaveAddr() then halt me
-	meTable[2] = sceKernelGetMEeDramSaveAddr();
-	meTable[3] = sceKernelGetMEeDramSaveSize();
+	meTable[2] = saveAddr;
+	meTable[3] = saveSize;
 	meTable[4] = 0;
 	meTable[5] = 0;
 	meTable[6] = 0;
@@ -113,6 +118,7 @@ int sub_16389()
 	return 0;
 }
 
+/* Subroutine sub_0x100000 - Address 0x00001B54 */
 int sub_0x100000()
 {
 	 sceMeRpcLock();
@@ -122,11 +128,12 @@ int sub_0x100000()
 	return 0;
 }
 
+/* Subroutine sub_0x1000020 - Address 0x00001A00 */
 int sub_0x1000020(){
 	volatile int* address = (int*)0xbfc0070c;
 	int first = *address;
 	int second = *address;
-	int* meTable = (int*)0xbfc00600;
+	volatile int* meTable = (int*)0xbfc00600;
 	meTable[0] = 391;//same as sceMePower_driver_E9F69ACF
 	meTable[2] = (first & 0x1ff0000)>>16;
 	meTable[3] = second & 0x1ff;
@@ -143,6 +150,7 @@ int sub_0x1000020(){
 	return 0;
 }
 
+/* Subroutine sub_0x1000002 - Address 0x00001640 */
 int sub_0x1000002(int arg)
 {
 	sceKernelLockMutex(meRpc.mutex, 1, NULL);
@@ -157,7 +165,7 @@ int sub_0x1000002(int arg)
 		else
 			return 0;
 	}
-	int* meTable = (int*)0xbfc00600;
+	volatile int* meTable = (int*)0xbfc00600;
 	meTable[0] = 7;//sets 0xbfc00714 to arg0 then calls sceSysregMsifClkSelect(0, arg0) same as sceMePowerSelectAvcClock
 	meTable[2] = arg0;//if (val==1 && ((arg>>1)>=133)) arg = 0, if (val==3 && ((arg>>1)>=133)) arg0 = 2
 	meTable[3] = 0;
@@ -173,6 +181,7 @@ int sub_0x1000002(int arg)
 	return 0;	
 }
 
+/* Subroutine sub_0x1000f - Address 0x00001BA0 */
 int sub_0x1000f()
 {
 	volatile int *hwAddress = (int*)0xbfc00700;
@@ -1051,11 +1060,13 @@ void sceMeFree(void *ptr)
 	sceMeCore_driver_FA398D71(385, ptr);
 }
 /**************************sceMeCore_driver****************************/
+/* Subroutine sceMeRpcLock - Address 0x0000172C */
 int sceMeRpcLock()
 {
 	return sceKernelLockMutex(meRpc.mutex, 1, NULL);
 }
 
+/* Subroutine sceMeRpcUnlock - Address 0x00001754 */
 int sceMeRpcUnlock()
 {
 	return sceKernelUnlockMutex(meRpc.mutex, 1);
@@ -1086,6 +1097,7 @@ __attribute__((noreturn)) void decompressAndRunMeImage(void *data)
 	    ;
 }
 
+/* Subroutine decrypt - Address 0x00001C04 */
 u32 decrypt(void *data, s32 size)
 {
 	u32 newSize;
@@ -1203,7 +1215,7 @@ int sceMeCore_driver_FA398D71(int cmd, ...)
 	int ret = sceKernelLockMutex(meRpc.mutex, 1, NULL);
 	if (ret < 0)
 		return ret;
-	int* meTable = (int*)0xbfc00600;
+	volatile int* meTable = (int*)0xbfc00600;
 	meTable[0] = cmd;
 	meTable[2] = va_arg(ap, int);
 	meTable[3] = va_arg(ap, int);
