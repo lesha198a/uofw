@@ -1816,6 +1816,7 @@ int audioInputInit(int arg0, int gain, int arg2, int arg3, int arg4, int arg5)
 /*
  * The DMA callback for input.
  */
+/* Subroutine audioInputDmaCb - Address 0x00002D64 */
 int audioInputDmaCb(int arg0, int arg1)
 {
     dbg_printf("Running %s\n", __FUNCTION__);

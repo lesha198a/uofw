@@ -1348,7 +1348,8 @@ s32 rebootKernel(void *arg)
 }
 
 /* Subroutine runExecFromThread - Address 0x00002864 */
-s32 runExecFromThread(u32 args __attribute__((unused)), RunExecParams *opt) // 2864
+/* Subroutine runExecFromThread - Address 0x00002864 */
+s32 runExecFromThread(u32 args __attribute__((unused)), RunExecParams *opt)
 {
     NpDrmArg npDrmArg;
     SceKernelLoadExecVSHParam vshParam;

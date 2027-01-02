@@ -11,7 +11,7 @@ decodeKL4E:
     li         $t2, 6
     addiu      $a1, $sp, -2656
     sw         $s0, 2656($sp)
-    move       $t9, $zr
+    addu       $t9, $zr, $zr
     li         $t0, 1
     sw         $s3, 2668($sp)
     li         $s3, -1
@@ -467,7 +467,7 @@ loc_000005AC:
     slti       $s1, $s1, 3
     bnez       $s1, loc_00000590
     addiu      $v0, $t3, 0
-    move       $t3, $t6
+    addu       $t3, $t6, $zr
     ins        $t6, $v0, 0, 2
 
 loc_000005D0:		
@@ -586,7 +586,7 @@ loc_0000071C:
     sb         $t7, 2033($t9)
     bnez       $t8, loc_000003F4
     addiu      $t8, $t8, -8
-    move       $v1, $t3
+    addu       $v1, $t3, $zr
     subu       $t5, $t3, $a0
     bnez       $t5, loc_00000574
     addu       $t6, $t3, $t6
