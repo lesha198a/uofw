@@ -534,7 +534,7 @@ SceUID sceKernelCreateVTimer(const char *name, SceKernelVTimerOptParam *opt)
         return SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
     }
 
-    status = sceKernelCreateUID(g_threadman.vtimerType, name, pspGetK1() >> 31, &uid);
+    status = sceKernelCreateUID(g_threadman.vtimerType, name, (pspGetK1() >> 31) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         pspSetK1(oldK1);
         return status;

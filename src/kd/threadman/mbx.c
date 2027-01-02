@@ -81,7 +81,7 @@ SceUID sceKernelCreateMbx(const char *name, SceUInt attr, SceKernelMbxOptParam *
 
     intr = sceKernelCpuSuspendIntr();
 
-    status = sceKernelCreateUID(g_threadman.mbxType, name, attr | (pspGetK1() >> 31), &uid);
+    status = sceKernelCreateUID(g_threadman.mbxType, name, (attr | (pspGetK1() >> 31)) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         sceKernelCpuResumeIntr(intr);
         pspSetK1(oldK1);

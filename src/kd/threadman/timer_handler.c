@@ -281,7 +281,7 @@ SceUID _sceKernelSetAlarm(u64 clock, SceKernelAlarmHandler handler, void *common
 
     intr = sceKernelCpuSuspendIntr();
 
-    status = sceKernelCreateUID(g_threadman.alarmType, "SceThreadmanAlarm", pspGetK1() >> 31, &uid);
+    status = sceKernelCreateUID(g_threadman.alarmType, "SceThreadmanAlarm", (pspGetK1() >> 31) & 0xFF, &uid);
     if (status != SCE_ERROR_OK)
         goto end;
 

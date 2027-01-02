@@ -162,7 +162,7 @@ SceUID sceKernelRegisterThreadEventHandler(const char *name, SceUID threadID, s3
         }
     }
 
-    status = sceKernelCreateUID(g_threadman.threadEventHandlerType, name, pspGetK1() >> 31, &uid);
+    status = sceKernelCreateUID(g_threadman.threadEventHandlerType, name, (pspGetK1() >> 31) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         sceKernelCpuResumeIntr(intr);
         pspSetK1(oldK1);
@@ -425,7 +425,7 @@ SceUID sceKernelCreateCallback(const char *name, SceKernelCallbackFunction func,
 
     intr = sceKernelCpuSuspendIntr();
 
-    status = sceKernelCreateUID(g_threadman.callbackType, name, pspGetK1() >> 31, &uid);
+    status = sceKernelCreateUID(g_threadman.callbackType, name, (pspGetK1() >> 31) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         sceKernelCpuResumeIntr(intr);
         pspSetK1(oldK1);

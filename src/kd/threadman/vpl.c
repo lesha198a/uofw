@@ -99,7 +99,7 @@ SceUID sceKernelCreateVpl(const char *name, int part, int attr, unsigned int siz
         return SCE_ERROR_KERNEL_ILLEGAL_PERMISSION;
     }
 
-    status = sceKernelCreateUID(g_threadman.vplType, name, attr | (pspGetK1() >> 31), &uid);
+    status = sceKernelCreateUID(g_threadman.vplType, name, (attr | (pspGetK1() >> 31)) & 0xFF, &uid);
     if (status != SCE_ERROR_OK)
         goto error;
     vpl = UID_CB_TO_DATA(uid, g_threadman.vplType, SceThreadmanVpl);

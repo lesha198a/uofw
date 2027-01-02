@@ -81,7 +81,7 @@ SceUID sceKernelCreateEventFlag(const char *name, int attr, int bits, SceKernelE
 
     intr = sceKernelCpuSuspendIntr();
 
-    status = sceKernelCreateUID(g_threadman.eventFlagType, name, attr | (pspGetK1() >> 31), &uid);
+    status = sceKernelCreateUID(g_threadman.eventFlagType, name, (attr | (pspGetK1() >> 31)) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         sceKernelCpuResumeIntr(intr);
         pspSetK1(oldK1);

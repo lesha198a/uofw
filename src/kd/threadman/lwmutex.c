@@ -102,7 +102,7 @@ s32 sceKernelCreateLwMutex(SceLwMutex *mutex, const char *name, u32 attr, s32 in
     if (option != NULL)
         memcpy(&g_threadman.statusBuf.lwMutexOption, option, (option->size < 5) ? option->size : 4);
 
-    status = sceKernelCreateUID(g_threadman.lwMutexType, name, attr | (pspGetK1() >> 31), &uid);
+    status = sceKernelCreateUID(g_threadman.lwMutexType, name, (attr | (pspGetK1() >> 31)) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         sceKernelCpuResumeIntr(intr);
         pspSetK1(oldK1);

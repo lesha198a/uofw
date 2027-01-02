@@ -148,7 +148,7 @@ SceUID sceKernelCreateMsgPipe(const char *name, int part, int attr, SceSize bufS
         buf = sceKernelGetBlockHeadAddr(blockId);
     }
 
-    status = sceKernelCreateUID(g_threadman.msgPipeType, name, attr | (pspGetK1() >> 31), &uid);
+    status = sceKernelCreateUID(g_threadman.msgPipeType, name, (attr | (pspGetK1() >> 31)) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         if (blockId > 0)
             sceKernelFreePartitionMemory(blockId);

@@ -179,7 +179,7 @@ int sceKernelCreateFpl(const char *name, int part, int attr, unsigned int size, 
     }
     base = sceKernelGetBlockHeadAddr(blockId);
 
-    status = sceKernelCreateUID(g_threadman.fplType, name, attr | (pspGetK1() >> 31), &uid);
+    status = sceKernelCreateUID(g_threadman.fplType, name, (attr | (pspGetK1() >> 31)) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         if (links != NULL)
             sceKernelFreeHeapMemory(g_threadman.heapId, links);

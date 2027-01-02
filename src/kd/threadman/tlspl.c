@@ -172,7 +172,7 @@ SceUID sceKernelCreateTlspl(const char *name, int part, int attr, unsigned int s
     }
     base = sceKernelGetBlockHeadAddr(blockId);
 
-    status = sceKernelCreateUID(g_threadman.tlsplType, name, attr | (pspGetK1() >> 31), &uid);
+    status = sceKernelCreateUID(g_threadman.tlsplType, name, (attr | (pspGetK1() >> 31)) & 0xFF, &uid);
     if (status != SCE_ERROR_OK) {
         if (links != NULL)
             sceKernelFreeHeapMemory(g_threadman.heapId, links);
