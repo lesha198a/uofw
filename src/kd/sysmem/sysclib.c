@@ -895,6 +895,7 @@ int snprintf(char *str, u32 size, const char *format, ...)
     return ret;
 }
 
+/* Subroutine sprintf_char - Address 0x0000E2EC */
 void sprintf_char(int *ctx, int c)
 {
     if (c >= 256)
@@ -905,6 +906,7 @@ void sprintf_char(int *ctx, int c)
     }
 }
 
+/* Subroutine snprintf_char - Address 0x0000E314 */
 void snprintf_char(int *ctx, int c)
 {
     if (c >= 256 || ctx[1] >= ctx[0])

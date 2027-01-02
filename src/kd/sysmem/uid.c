@@ -466,6 +466,7 @@ SceSysmemUidCB *search_UidType_By_Name(const char *name)
     return 0;
 }
 
+/* Subroutine search_UIDObj_By_Name_With_Type - Address 0x0000B4EC */
 SceSysmemUidCB *search_UIDObj_By_Name_With_Type(const char *name, SceSysmemUidCB *type)
 {
     SceSysmemUidCB *parent = type->PARENT0;
@@ -511,6 +512,7 @@ SceSysmemUidLookupFunc MetaRootFuncs[] = {
     { 0, NULL }
 };
 
+/* Subroutine InitUidRoot - Address 0x0000B56C */
 void InitUidRoot(SceSysmemUidCB *root, char *rootName, SceSysmemUidCB *metaRoot, char *metaRootName)
 {
     int oldIntr = suspendIntr();
@@ -544,6 +546,7 @@ void InitUidRoot(SceSysmemUidCB *root, char *rootName, SceSysmemUidCB *metaRoot,
     resumeIntr(oldIntr);
 }
 
+/* Subroutine _sceKernelCreateUIDtypeInherit_sub - Address 0x0000B6E0 */
 int _sceKernelCreateUIDtypeInherit_sub(SceSysmemUidCB *root, SceSysmemUidCB *basic, SceSysmemUidCB *metaBasic,
                                     char *basicName, char *metaBasicName, int size, SceSysmemUidLookupFunc *funcTable,
                                     SceSysmemUidLookupFunc *metaFuncTable, SceSysmemUidCB **outUidType)
@@ -761,11 +764,13 @@ SceSysmemUidList *sceKernelGetUidmanCB(void)
     return &g_uidTypeList;
 }
 
+/* Subroutine obj_no_op - Address 0x0000BE00 */
 s32 obj_no_op(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap __attribute__((unused)))
 {
     return uid->uid;
 }
 
+/* Subroutine obj_do_delete - Address 0x0000BE08 */
 s32 obj_do_delete(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap __attribute__((unused)))
 {
     uid->meta = NULL;
@@ -779,6 +784,7 @@ s32 obj_do_delete(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__
     return 0;
 }
 
+/* Subroutine obj_do_delete2 - Address 0x0000BE60 */
 s32 obj_do_delete2(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 funcId, va_list ap)
 {
     SceSysmemHoldHead *head = *UID_CB_TO_DATA(uid, g_uidTypeList.basic, SceSysmemHoldHead *);
@@ -837,6 +843,7 @@ s32 obj_do_delete2(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 funcId,
     return sceKernelCallUIDObjCommonFunction(uid, uidWithFunc, funcId, ap);
 }
 
+/* Subroutine obj_do_name - Address 0x0000BFC0 */
 s32 obj_do_name(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
     s32 length = va_arg(ap, s32);
@@ -858,11 +865,13 @@ s32 obj_do_name(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((
     return 0;
 }
 
+/* Subroutine obj_do_type - Address 0x0000C010 */
 s32 obj_do_type(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap __attribute__((unused)))
 {
     return uid->meta->uid;
 }
 
+/* Subroutine obj_do_isKindOf - Address 0x0000C01C */
 s32 obj_do_isKindOf(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
     SceUID typeId = va_arg(ap, SceUID);
@@ -878,6 +887,7 @@ s32 obj_do_isKindOf(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute
     return (cur == typeUid);
 }
 
+/* Subroutine obj_do_isMemberOf - Address 0x0000C0C0 */
 s32 obj_do_isMemberOf(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
     SceUID id = va_arg(ap, SceUID);
@@ -889,6 +899,7 @@ s32 obj_do_isMemberOf(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribu
     return (uid->meta == uid2);
 }
 
+/* Subroutine obj_do_doseNotRecognize - Address 0x0000C138 */
 s32 obj_do_doseNotRecognize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
     Kprintf("WARNING: %s of %s not support 0x%x key\n", uid->name, uid->meta->name, va_arg(ap, s32));

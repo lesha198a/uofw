@@ -302,11 +302,13 @@ SceSysmemUidLookupFunc HeapFuncs[] =
     { 0, NULL}
 };
 
+/* Subroutine HeapInit - Address 0x00003680 */
 void HeapInit(void)
 {
     sceKernelCreateUIDtype("SceSysmemHeap", sizeof(SceSysmemHeap), HeapFuncs, NULL, &g_HeapType);
 }
 
+/* Subroutine _CreateHeap - Address 0x000036B8 */
 int _CreateHeap(void *partition, int size, int attr, SceSysmemHeapBlock **out)
 {
     SceSysmemHeapBlock *ptr;
@@ -394,6 +396,7 @@ s32 sceKernelHeapTotalFreeSize(SceUID id)
     return ret;
 }
 
+/* Subroutine heap_do_initialize - Address 0x000039F4 */
 s32 heap_do_initialize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 funcId, va_list ap)
 {
     sceKernelCallUIDObjCommonFunction(uid, uidWithFunc, funcId, ap);
@@ -404,6 +407,7 @@ s32 heap_do_initialize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 fun
     return uid->uid;
 }
 
+/* Subroutine heap_do_delete - Address 0x00003A3C */
 s32 heap_do_delete(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 funcId, va_list ap)
 {
     SceSysmemHeap *heap = UID_CB_TO_DATA(uid, g_HeapType, SceSysmemHeap);
@@ -413,6 +417,7 @@ s32 heap_do_delete(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 funcId,
     return uid->uid;
 }
 
+/* Subroutine heap_do_alloc - Address 0x00003AC4 */
 s32 heap_do_alloc(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
     u32 size = va_arg(ap, u32);
@@ -424,6 +429,7 @@ s32 heap_do_alloc(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__
     return uid->uid;
 }
 
+/* Subroutine heap_do_free - Address 0x00003B34 */
 s32 heap_do_free(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
     s32 ret = _FreeHeapMemory(UID_CB_TO_DATA(uid, g_HeapType, SceSysmemHeap), va_arg(ap, void*));
@@ -432,12 +438,14 @@ s32 heap_do_free(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__(
     return uid->uid;
 }
 
+/* Subroutine heap_do_totalfreesize - Address 0x00003B84 */
 s32 heap_do_totalfreesize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
     *va_arg(ap, s32*) = _TotalFreeSize(UID_CB_TO_DATA(uid, g_HeapType, SceSysmemHeap));
     return uid->uid;
 }
 
+/* Subroutine _DeleteHeap - Address 0x00003BD0 */
 s32 _DeleteHeap(SceSysmemHeap *heap)
 {
     SceSysmemHeapBlock *firstBlock = heap->firstBlock;
@@ -464,6 +472,7 @@ s32 _DeleteHeap(SceSysmemHeap *heap)
     return _FreePartitionMemory(firstBlock);
 }
 
+/* Subroutine _TotalFreeSize - Address 0x00003C84 */
 s32 _TotalFreeSize(SceSysmemHeap *heap)
 {
     s32 size = 0;

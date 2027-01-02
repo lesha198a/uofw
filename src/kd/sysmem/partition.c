@@ -208,6 +208,7 @@ s32 sceKernelQueryMemoryPartitionInfo(s32 mpid, SceSysmemPartitionInfo *info)
     return 0;
 }
 
+/* Subroutine PartitionInit - Address 0x000041B0 */
 void PartitionInit(SceSysmemMemoryPartition *part)
 {
     if (part->size != 0) {
@@ -395,6 +396,7 @@ s32 sceKernelFillFreeBlock(s32 mpid, u32 c)
     return 0;
 }
 
+/* Subroutine partition_do_initialize - Address 0x00004688 */
 s32 partition_do_initialize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 funcId, va_list ap)
 {
     sceKernelCallUIDObjCommonFunction(uid, uidWithFunc, funcId, ap);
@@ -407,6 +409,7 @@ s32 partition_do_initialize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s3
     return uid->uid;
 }
 
+/* Subroutine partition_do_delete - Address 0x000046E0 */
 s32 partition_do_delete(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 funcId, va_list ap)
 {
     SceSysmemMemoryPartition *part = UID_CB_TO_DATA(uid, g_PartType, SceSysmemMemoryPartition);
@@ -430,16 +433,19 @@ s32 partition_do_delete(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc, s32 fu
     return uid->uid;
 }
 
+/* Subroutine partition_do_resize - Address 0x000047BC */
 s32 partition_do_resize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap __attribute__((unused)))
 {
     return uid->uid;
 }
 
+/* Subroutine partition_do_querypartinfo - Address 0x000047C4 */
 s32 partition_do_querypartinfo(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap __attribute__((unused)))
 {
     return uid->uid;
 }
 
+/* Subroutine partition_do_maxfreememsize - Address 0x000047CC */
 s32 partition_do_maxfreememsize(SceSysmemUidCB *uid, SceSysmemUidCB *uidWithFunc __attribute__((unused)), s32 funcId __attribute__((unused)), va_list ap)
 {
     s32 *size = va_arg(ap, s32*);
