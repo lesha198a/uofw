@@ -270,7 +270,7 @@ typedef struct {
     /* The number of consecutive internal controller data buffer updates 
      * the emulated analog pad values will be applied. 
      */
-    u32 uiAnalogMake;
+    s32 uiAnalogMake;
     /* Emulated user buttons of ::SceCtrlButtons.  You cannot emulate 
      * kernel buttons and the emulated buttons will only be applied for 
      * applications running in User mode.
@@ -284,7 +284,7 @@ typedef struct {
     /* The number of consecutive internal controller data buffer updates
      * the emulated buttons will be applied. 
      */
-    u32 uiButtonMake;
+    s32 uiButtonMake;
 } SceCtrlEmulationData;
 
 /*
@@ -504,6 +504,7 @@ static s32 _sceCtrlReadBuf(SceCtrlData2 *data, s32 nBufs, u32 arg3, u8 mode);
  */
 SceCtrl g_ctrl;
 
+/* 0x27F8 */
 SceKernelDeci2Ops g_ctrlDeci2Ops = { 
     .size = 0x28,
     .ops = {
@@ -524,6 +525,7 @@ SceKernelDeci2Ops g_ctrlDeci2Ops = {
  * PSP hardware (power) effects, i.e. entering Sleep mode and resuming
  * from Sleep mode.
  */
+/* 0x2850 */
 SceSysEventHandler g_ctrlSysEvent = {
     .size = sizeof(SceSysEventHandler),
     .name = "SceCtrl",
@@ -550,12 +552,12 @@ SceSysEventHandler g_ctrlSysEvent = {
  * applications.  The member "buttons" of these buffers only contains
  * User buttons.
  */
-SceCtrlData ctrlUserBufs[CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS];
+SceCtrlData ctrlUserBufs[CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS]; /* 0x2BB0 */
 /* 
  * The 64 interval controller button data buffers used for Kernel mode
  * applications.
  */
-SceCtrlData ctrlKernelBufs[CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS];
+SceCtrlData ctrlKernelBufs[CTRL_NUM_INTERNAL_CONTROLLER_BUFFERS]; /* 0x2FB0 */
 
 s32 sceCtrlInit(void) 
 {   
@@ -685,10 +687,10 @@ s32 sceCtrlResume(void)
     s32 status;
 
     status = sceSyscon_driver_97765E27();
-    if (status == 1)
-        g_ctrl.prevButtons |= 0x20000000;  
-    else
+    if (status == 0)
         g_ctrl.prevButtons &= ~0x20000000;
+    else if (status == 1)
+        g_ctrl.prevButtons |= 0x20000000;
 
     g_ctrl.unk15 = -1;
     
@@ -766,8 +768,8 @@ s32 sceCtrlSetSamplingCycle(u32 cycle)
 
     if (cycle == 0) {
         prevCycle = g_ctrl.updateCycle;
-        sceKernelEnableSubIntr(SCE_VBLANK_INT, 0x13);
         g_ctrl.updateCycle = 0;
+        sceKernelEnableSubIntr(SCE_VBLANK_INT, 0x13);
 
         sceSTimerSetHandler(g_ctrl.timerID, 0, NULL, NULL);
         sceSTimerStopCount(g_ctrl.timerID);
@@ -777,8 +779,8 @@ s32 sceCtrlSetSamplingCycle(u32 cycle)
     }
     else {
         prevCycle = g_ctrl.updateCycle;
-        sceSTimerStartCount(g_ctrl.timerID);
         g_ctrl.updateCycle = cycle;
+        sceSTimerStartCount(g_ctrl.timerID);
         sdkVersion = sceKernelGetCompiledSdkVersion();
         
         cycle = (sdkVersion > CTRL_BUF_UPDATE_INCREASE_CYCLE_SDK_VER) ? cycle : cycle + 1;
@@ -917,6 +919,7 @@ s32 sceCtrlPeekLatch(SceCtrlLatch *pLatch)
 {
     SceCtrlInternalData *pCtrlStateData;
     s32 intrState;
+    s32 readLatchCount;
     s32 oldK1;
 
     oldK1 = pspShiftK1();
@@ -937,11 +940,12 @@ s32 sceCtrlPeekLatch(SceCtrlLatch *pLatch)
     pLatch->buttonBreak = pCtrlStateData->btnBreak;
     pLatch->buttonPress = pCtrlStateData->btnPress;
     pLatch->buttonRelease = pCtrlStateData->btnRelease;
+    readLatchCount = pCtrlStateData->readLatchCount;
 
     sceKernelCpuResumeIntr(intrState);
     pspSetK1(oldK1);
 
-    return pCtrlStateData->readLatchCount;
+    return readLatchCount;
 }
 
 s32 sceCtrlReadLatch(SceCtrlLatch *pLatch) 
@@ -965,9 +969,6 @@ s32 sceCtrlReadLatch(SceCtrlLatch *pLatch)
     else
         pCtrlStateData = &g_ctrl.kernelModeData;
 
-    readLatchCount = pCtrlStateData->readLatchCount;
-    pCtrlStateData->readLatchCount = 0;
-    
     pLatch->buttonMake = pCtrlStateData->btnMake;
     pLatch->buttonBreak = pCtrlStateData->btnBreak;
     pLatch->buttonPress = pCtrlStateData->btnPress;
@@ -977,6 +978,9 @@ s32 sceCtrlReadLatch(SceCtrlLatch *pLatch)
     pCtrlStateData->btnBreak = 0;
     pCtrlStateData->btnPress = 0;
     pCtrlStateData->btnRelease = 0;
+
+    readLatchCount = pCtrlStateData->readLatchCount;
+    pCtrlStateData->readLatchCount = 0;
 
     sceKernelCpuResumeIntr(intrState);
     pspSetK1(oldK1);
@@ -1204,6 +1208,7 @@ u32 sceCtrlUpdateCableTypeReq(void)
  * 
  * Returns 0 on success.
  */
+/* Subroutine _sceCtrlSysEventHandler - Address 0x00000364 */
 static s32 _sceCtrlSysEventHandler(s32 eventId, char *eventName, void *param, s32 *result) 
 {
     s32 sysconStatus;
@@ -1254,6 +1259,7 @@ static s32 _sceCtrlSysEventHandler(s32 eventId, char *eventName, void *param, s3
  * 
  * Returns 0.        
  */
+/* Subroutine _sceCtrlDummyAlarm - Address 0x00001DD8 */
 static SceUInt _sceCtrlDummyAlarm(void *opt) 
 {
     s32 intrState;
@@ -1290,6 +1296,7 @@ static SceUInt _sceCtrlDummyAlarm(void *opt)
  * 
  * Returns -1.
  */
+/* Subroutine _sceCtrlVblankIntr - Address 0x00000440 */
 static s32 _sceCtrlVblankIntr(s32 subIntNm, void *arg)
 {
     s32 intrState;
@@ -1345,9 +1352,9 @@ static s32 _sceCtrlVblankIntr(s32 subIntNm, void *arg)
  *
  * Returns -1.
  */
+/* Subroutine _sceCtrlTimerIntr - Address 0x00000528 */
 static s32 _sceCtrlTimerIntr(s32 timerId, u32 count, void *common, u32 arg4) 
 {
-    u8 sysconCtrlCmd;
     s32 intrState;
     s32 status;    
 
@@ -1356,7 +1363,6 @@ static s32 _sceCtrlTimerIntr(s32 timerId, u32 count, void *common, u32 arg4)
 	(void)common;
 	(void)arg4;
 
-    sysconCtrlCmd = PSP_SYSCON_CMD_GET_KERNEL_DIGITAL_KEY;  
     intrState = sceKernelCpuSuspendIntr();
     
     /* 
@@ -1368,10 +1374,12 @@ static s32 _sceCtrlTimerIntr(s32 timerId, u32 count, void *common, u32 arg4)
             g_ctrl.sysconStatus.busy.intr1 = SCE_TRUE;
 
             /* Specify the requested controller device input data. */
-            if (g_ctrl.samplingMode[USER_MODE] != SCE_CTRL_INPUT_DIGITAL_ONLY)
-                sysconCtrlCmd = PSP_SYSCON_CMD_GET_KERNEL_DIGITAL_KEY_ANALOG;
+            if ((g_ctrl.samplingMode[USER_MODE] | g_ctrl.samplingMode[KERNEL_MODE]) == SCE_CTRL_INPUT_DIGITAL_ONLY)
+                g_ctrl.sysPacket[0].tx[PSP_SYSCON_TX_CMD] = PSP_SYSCON_CMD_GET_KERNEL_DIGITAL_KEY;
+            else
+                g_ctrl.sysPacket[0].tx[PSP_SYSCON_TX_CMD] = PSP_SYSCON_CMD_GET_KERNEL_DIGITAL_KEY_ANALOG;
 
-            g_ctrl.sysPacket[0].tx[PSP_SYSCON_TX_CMD] = sysconCtrlCmd;
+            g_ctrl.sysPacket[0].tx[PSP_SYSCON_TX_LEN] = 2;
             status = sceSysconCmdExecAsync(&g_ctrl.sysPacket[0], 1, _sceCtrlSysconCmdIntr1, NULL);
             if (status < SCE_ERROR_OK)
                 g_ctrl.sysconStatus.busy.intr1 = SCE_FALSE;
@@ -1397,6 +1405,7 @@ static s32 _sceCtrlTimerIntr(s32 timerId, u32 count, void *common, u32 arg4)
  *
  * Returns 0.
  */
+/* Subroutine _sceCtrlSysconCmdIntr1 - Address 0x00000610 */
 static s32 _sceCtrlSysconCmdIntr1(SceSysconPacket *sysPacket, void *argp)
 {
     u32 rawButtons;
@@ -1405,7 +1414,7 @@ static s32 _sceCtrlSysconCmdIntr1(SceSysconPacket *sysPacket, void *argp)
     u32 curButtons, prevButtons, newButtons;
     u8 analogX, analogY;
     u8 aXCenterOffset, aYCenterOffset;
-    u8 idleVal;
+    s32 idleVal;
     u8 sampling;
     u32 resetButtonsMake, resetButtonsPress;
     u32 idleResetButtons;
@@ -1580,6 +1589,7 @@ static s32 _sceCtrlSysconCmdIntr1(SceSysconPacket *sysPacket, void *argp)
     }
 }
 
+/* Subroutine _sceCtrlSysconCmdIntr2 - Address 0x00001E4C */
 static s32 _sceCtrlSysconCmdIntr2(SceSysconPacket *packet, void *argp)
 {   
 	(void)packet;
@@ -1612,7 +1622,7 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
     u8 analogY, tmpAnalogY;
     u8 aXCenterOffset, aXCenterOffset2;
     u8 aYCenterOffset, aYCenterOffset2;
-    u8 minIdleReset;
+    s32 minIdleReset;
 	s32(*transferInputFunc)(void *, SceCtrlData2 *);
     s32 status;
     s32 res;
@@ -1630,7 +1640,7 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
     u32 changedButtons;
     u32 uModeBtnEmulation, uModeBtnEmulationAll;
     u32 kModeBtnEmulation, kModeBtnEmulationAll;
-    u32 numBufUpdates;
+    s32 numBufUpdates;
     u8 rfEventMode, rfEventModeTimeLeft;
     u32 i, j;
     /* global pointer. */
@@ -1724,7 +1734,7 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
                      if (res != 0)
                          g_ctrl.cancelIdleTimer = SCE_TRUE;
                  }
-                 if (g_ctrl.cancelIdleTimer == SCE_FALSE && g_ctrl.samplingMode[USER_MODE] == SCE_CTRL_INPUT_DIGITAL_ANALOG) {
+                 if (g_ctrl.cancelIdleTimer == SCE_FALSE && g_ctrl.samplingMode[USER_MODE] != SCE_CTRL_INPUT_DIGITAL_ONLY) {
                      aXCenterOffset = pspMax(ctrlKernelBufExt->aX - CTRL_ANALOG_PAD_CENTER_VALUE, 
                                              -(ctrlKernelBufExt->aX - CTRL_ANALOG_PAD_CENTER_VALUE));
                      tmpAnalogX = aXCenterOffset;
@@ -1947,9 +1957,8 @@ static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY)
                       * this part is finished, the first part will be executed again.
                       */
                      if (rfEventModeTimeLeft == 0) {                        
-                         rfEventMode = (rfEventMode == RAPID_FIRE_EVENT_BUTTONS_ON) ? RAPID_FIRE_EVENT_BUTTONS_OFF : 
-                                                                                      RAPID_FIRE_EVENT_BUTTONS_ON;
-                         rfEventModeTimeLeft = (rfEventMode == RAPID_FIRE_EVENT_BUTTONS_OFF) ? 
+                         rfEventMode ^= RAPID_FIRE_EVENT_BUTTONS_ON ^ RAPID_FIRE_EVENT_BUTTONS_OFF;
+                         rfEventModeTimeLeft = (rfEventMode & 1) ?
                                                         g_ctrl.rapidFire[i].uiBreak : 
                                                         g_ctrl.rapidFire[i].uiMake;
                      }
