@@ -22,7 +22,7 @@ kd/http_storage                   10   10
 kd/idstorage                      11   27
 kd/ifhandle                       41   70
 kd/init                            4   20
-kd/interruptman                   43   83
+kd/interruptman                   44   83
 kd/iofilemgr                      80  141
 kd/iofilemgr_dnas                 11   22
 kd/irda                           23   37

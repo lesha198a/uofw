@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching █████████████████████████░░░░░░░░░░░░░░░  63.9%  3561 / 5572 functions of the measured modules
+Matching █████████████████████████░░░░░░░░░░░░░░░  63.9%  3562 / 5572 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -43,7 +43,7 @@ The sign in the table shows how close a module is to the original: 🟢 at least
 | ifhandle | [`src/kd/ifhandle`](src/kd/ifhandle) | 17492 | ✅ builds | 🟡 41 / 70 |
 | impose |  | 46794 | ⬜ to do | - |
 | init | [`src/kd/init`](src/kd/init) | 12194 | ✅ builds | 🔴 4 / 20 |
-| interruptman | [`src/kd/interruptman`](src/kd/interruptman) | 15884 | ✅ builds | 🟡 43 / 83 |
+| interruptman | [`src/kd/interruptman`](src/kd/interruptman) | 15884 | ✅ builds | 🟡 44 / 83 |
 | iofilemgr | [`src/kd/iofilemgr`](src/kd/iofilemgr) | 30326 | ✅ builds | 🟡 80 / 141 |
 | iofilemgr_dnas | [`src/kd/iofilemgr_dnas`](src/kd/iofilemgr_dnas) | 8172 | ✅ builds | 🟡 11 / 22 |
 | irda | [`src/kd/irda`](src/kd/irda) | 6864 | ✅ builds | 🟡 23 / 37 |
