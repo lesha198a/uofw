@@ -42,7 +42,7 @@ void sceUmdClearDriveStatus(s32 state);
 
 void sceUmdSetDriveStatus(s32 state);
 
-u32 sceUmdSetErrorStatus(s32 state);
+void sceUmdSetErrorStatus(s32 state);
 
 s32 sceUmdGetErrorStatus(void);
 
