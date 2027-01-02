@@ -1653,12 +1653,13 @@ int audioInputSetup()
     ret = sceKernelDmaOpSetupLink(g_audio.dmaPtr[2], 0xD00F, &g_audio.hwBuf[32]);
     if (ret != 0)
         return ret;
-    char flags = g_audio.flags;
+    u8 flags = g_audio.flags;
     if (flags == 0)
     {
         // 2A68
         HW(0xBE000000) = 1;
         sceCodec_driver_376399B6(1);
+        flags = g_audio.flags;
     }
     // 2A10
     HW(0xBE000024) = (char)((flags | 4) & 0xFF) - 4;
@@ -1824,7 +1825,7 @@ int audioInputDmaCb(int arg0, int arg1)
         dmaUpdate(2);
         return -1;
     }
-    int *ptr = KUNCACHED(&g_audio.hwBuf[34] + ((*(int*)(arg0 + 40) + 0x80000000 - (u32)(&g_audio.hwBuf[36]) < 32) << 5));
+    int *ptr = KUNCACHED(&g_audio.hwBuf[34] + ((*(int*)(arg0 + 40) + 0x80000000 - (u32)(&g_audio.hwBuf[36]) < 32) << 3));
     *ptr = 0;
     sceKernelSetEventFlag(g_audio.evFlagId, 0x80000000);
     return 0;
