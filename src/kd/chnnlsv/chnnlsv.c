@@ -12,7 +12,7 @@
 
 SCE_MODULE_INFO("sceChnnlsv", SCE_MODULE_KERNEL | SCE_MODULE_KIRK_SEMAPHORE_LIB | SCE_MODULE_ATTR_EXCLUSIVE_LOAD
                               | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 4);
-SCE_SDK_VERSION(SDK_VERSION);
+SCE_SDK_VERSION(0x06060002); /* not SDK_VERSION: this module was built with 6.60.0002 */
 
 //Subroutine _SdCrypt - Address 0x00000000
 s32 _SdCrypt(void *buf, u8 *data, u32 size, u8 *data2, u8 *unk4, u32 mode)

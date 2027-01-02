@@ -17,7 +17,7 @@
 #include "iofilemgr_dnas_int.h"
 
 SCE_MODULE_INFO("sceIoFilemgrDNAS", SCE_MODULE_KERNEL | SCE_MODULE_ATTR_CANT_STOP | SCE_MODULE_ATTR_EXCLUSIVE_LOAD | SCE_MODULE_ATTR_EXCLUSIVE_START, 1, 9);
-SCE_SDK_VERSION(SDK_VERSION);
+SCE_SDK_VERSION(0x06060002); /* not SDK_VERSION: this module was built with 6.60.0002 */
 
 static s32 dnasUnlock(void);
 static s32 dnasHookAdd(SceIoHookType **hook);
