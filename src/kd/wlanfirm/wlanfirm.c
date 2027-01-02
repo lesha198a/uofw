@@ -28,11 +28,32 @@ SCE_SDK_VERSION(SDK_VERSION);
 s32 sceIdStorageLookup(u16, u32, void*, u32);
 void sceWlanDrv_driver_90E5530F(void*, s32, void*, s32);
 
-s32 module_start(SceSize argc __attribute__((unused)), void *argp __attribute__((unused)))
+#ifndef PSP_MODEL_1G
+/* Is the WLAN chip of this PSP a Voyager? The upper digit of the leaf 0x45 says so. */
+static inline s32 checkChip(void)
 {
     u16 key45;
+    s32 res;
 
+    // sceIdStorage_driver_6FE062D1
+    res = sceIdStorageLookup(0x45, 0, &key45, sizeof(u16));
+    if (res < 0) {
+        return res;
+    }
+
+    if ((key45 & 0xF000) == 0x1000) {
+        return 0;
+    }
+
+    return 0x80410D86;
+}
+#endif
+
+s32 module_start(SceSize argc __attribute__((unused)), void *argp __attribute__((unused)))
+{
 #ifdef PSP_MODEL_1G
+    u16 key45;
+
     // sceIdStorage_driver_6FE062D1
     sceIdStorageLookup(0x45, 0, &key45, sizeof(u16));
 
@@ -40,12 +61,7 @@ s32 module_start(SceSize argc __attribute__((unused)), void *argp __attribute__(
         return 1;
     }
 #else
-    // sceIdStorage_driver_6FE062D1
-    if (sceIdStorageLookup(0x45, 0, &key45, sizeof(u16)) < 0) {
-        return 1;
-    }
-
-    if ((key45 & 0xF000) != 0x1000) {
+    if (checkChip() != 0) {
         return 1;
     }
 #endif
