@@ -697,7 +697,7 @@ static void InitThreadEntry(SceSize args, void *argp)
     } else {
         if (bootInfo->unk24 >= 3) {
             g_init->applicationType = SCE_INIT_APPLICATION_VSH;
-            StopInit(__FUNCTION__, __LINE__);
+            StopInit(__FUNCTION__, 2028); /* the line number in Sony's source */
         }
         g_init->apiType = bootInfo->modules[bootInfo->numModules - 1].bootData;
         switch (g_init->apiType) {
@@ -888,7 +888,7 @@ static void InitThreadEntry(SceSize args, void *argp)
                 if (status < SCE_ERROR_OK && (mod->attr & 2))
                     ExitInit(status);
             } else if ((mod->attr & 2) == 0 || sub_0DD0(bootInfo) == 0)
-                StopInit(__FUNCTION__, __LINE__);
+                StopInit(__FUNCTION__, 2313);
             
             if (mod->argPartId != 0)
                 sceKernelFreePartitionMemory(mod->argPartId);
