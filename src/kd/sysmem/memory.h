@@ -24,7 +24,7 @@ void JointSmemCtlBlk(SceSysmemMemoryPartition *part, SceSysmemCtlBlk *ctlBlk);
 
 void _ReturnSegBlankList(SceSysmemSeg *seg);
 
-void *sceKernelFillBlock64(void *dst, s32 c, u32 size);
+void sceKernelFillBlock64(void *dst, s32 c, u32 size);
 
 void MemoryBlockServiceInit(void);
 void sceKernelProtectMemoryBlock(SceSysmemMemoryPartition *part, void *addr);

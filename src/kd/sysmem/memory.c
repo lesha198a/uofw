@@ -2106,19 +2106,30 @@ void *sceKernelMemmoveWithFill(void *dst, void *src, u32 size, s32 fill)
 }
 
 /* Subroutine sceKernelFillBlock64 - Address 0x00008EE0 */
-void *sceKernelFillBlock64(void *dst, s32 c, u32 size)
+void sceKernelFillBlock64(void *dst, s32 c, u32 size)
 {
     void *end = dst + size;
     s32 *curDst = dst;
     // 8EEC
     while (curDst != end) {
         pspCache(0x18, curDst);
-        curDst[ 0] = curDst[ 1] = curDst[ 2] = curDst[ 3] = c;
-        curDst[ 4] = curDst[ 5] = curDst[ 6] = curDst[ 7] = c;
-        curDst[ 8] = curDst[ 9] = curDst[10] = curDst[11] = c;
-        curDst[12] = curDst[13] = curDst[14] = curDst[15] = c;
+        curDst[ 0] = c;
+        curDst[ 1] = c;
+        curDst[ 2] = c;
+        curDst[ 3] = c;
+        curDst[ 4] = c;
+        curDst[ 5] = c;
+        curDst[ 6] = c;
+        curDst[ 7] = c;
+        curDst[ 8] = c;
+        curDst[ 9] = c;
+        curDst[10] = c;
+        curDst[11] = c;
+        curDst[12] = c;
+        curDst[13] = c;
+        curDst[14] = c;
+        curDst[15] = c;
         curDst += 16;
     }
-    return dst;
 }
 
