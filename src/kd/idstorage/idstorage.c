@@ -660,6 +660,7 @@ s32 sceIdStorageWriteLeaf(u16 id, void *buf)
 }
 
 //0xCC8
+/* Subroutine _sceIdStorageFlushCB - Address 0x00000CC8 */
 static s32 _sceIdStorageFlushCB(void *arg)
 {
     (void)arg;

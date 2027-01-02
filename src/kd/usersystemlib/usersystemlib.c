@@ -18,6 +18,9 @@ SCE_MODULE_INFO(
 );
 SCE_MODULE_START_THREAD_PARAMETER(3, SCE_KERNEL_MODULE_INIT_PRIORITY, 0x400, 0);
 SCE_MODULE_BOOTSTART("_UsersystemLibInit");
+/* 0xb68: the original does not use the value as a constant but reads it from here. */
+const volatile s32 g_stackSize = STACK_SIZE;
+
 SCE_SDK_VERSION(SDK_VERSION);
 
 SceGeLazy g_lazy = {
@@ -30,13 +33,13 @@ static u8 g_stack[STACK_SIZE]; // bc0
 SceThread *g_thread; // 2bc0
 static s32 g_cmdList[CMD_LIST_SIZE]; // 2c00
 
-// module_start
+/* Subroutine _UsersystemLibInit - Address 0x00000000 */
 s32 _UsersystemLibInit(SceSize argSize __attribute__((unused)), const void *argBlock __attribute__((unused)))
 {
     // InterruptManager_EEE43F47
     sceKernelRegisterUserSpaceIntrStack(
         (s32)g_stack, // 0xBC0
-        STACK_SIZE, // 0x2000
+        g_stackSize, // 0x2000
         (s32)&g_thread // 0x2BC0
     );
 
