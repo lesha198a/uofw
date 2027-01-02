@@ -157,7 +157,7 @@ s32 SyscallTableInit(u32 seed, SceSyscallTable **syscallTable)
  *   
  */
 /* Subroutine AllocSysTable - Address 0x000004B4 */
-s32 AllocSysTable(u16 numEntries)
+s32 AllocSysTable(s32 numEntries)
 {
     SceSysCallEntryTable *sysTableEntry = NULL;
     SceSysCallEntryTable *newSysTableEntry = NULL;
@@ -203,7 +203,7 @@ s32 AllocSysTable(u16 numEntries)
                  g_pFreeSysEnt = g_pFreeSysEnt->next;
              }
              newSysTableEntry->inUse = SCE_FALSE; //0x00000550
-             newSysTableEntry->startAddr = sysTableEntry->startAddr + numEntries; //0x0000055C
+             newSysTableEntry->startAddr = sysTableEntry->startAddr + (u16)numEntries; //0x0000055C
              newSysTableEntry->numEntries = sysTableEntry->numEntries - numEntries;
              newSysTableEntry->next = sysTableEntry->next;
              

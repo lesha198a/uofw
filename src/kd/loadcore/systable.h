@@ -27,7 +27,7 @@ typedef struct SceSysCallEntryTable {
 
 s32 SyscallTableInit(u32 seed, SceSyscallTable **syscallTable);
 
-s32 AllocSysTable(u16 numEntries);
+s32 AllocSysTable(s32 numEntries);
 
 SceSysCallEntryTable *FreeSysTable(u32 sysTableEntryAddr);
 
