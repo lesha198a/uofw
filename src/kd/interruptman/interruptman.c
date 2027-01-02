@@ -866,7 +866,7 @@ void *mymemset(void *dstVoid, u8 c, s32 n)
     u8 *dst = dstVoid;
 
     if (dst != NULL) {
-        while (n-- > 0)
+        for (; n > 0; n--)
             *(dst++) = c;
     }
     return dstVoid;
