@@ -579,7 +579,7 @@ int sceKernelDmaOpQuit(sceKernelDmaOperation *op)
 /* Subroutine sceKernelDmaOpConcatenate - Address 0x00000D80 */
 int sceKernelDmaOpConcatenate(sceKernelDmaOperation *op, void *lli)
 {
-    PL080_LLI *end;
+    volatile PL080_LLI *end;
     PL080_LLI *prevEnd;
     s32 intr;
     u32 flags;
@@ -615,7 +615,7 @@ int sceKernelDmaOpConcatenate(sceKernelDmaOperation *op, void *lli)
         HW(regs + 0x10) = cfg | 0x40000;
         if (HW(regs + 8) != 0) {
             prevEnd = op->EndLLI;
-            op->EndLLI = end;
+            op->EndLLI = (PL080_LLI *)end;
             prevEnd->LLI = (u32)lli;
         } else {
             mode = cfg & 0x1003800;
@@ -632,7 +632,7 @@ int sceKernelDmaOpConcatenate(sceKernelDmaOperation *op, void *lli)
                         ;
                     HW(regs + 8) = (u32)lli;
                     cfg = HW(regs + 0x10);
-                    op->EndLLI = end;
+                    op->EndLLI = (PL080_LLI *)end;
                     HW(regs + 0x10) = cfg | 1;
                 }
             }
@@ -640,7 +640,7 @@ int sceKernelDmaOpConcatenate(sceKernelDmaOperation *op, void *lli)
         HW(regs + 0x10) &= ~0x40000;
     } else if (flags & DMA_OP_QUEUED) {
         prevEnd = op->EndLLI;
-        op->EndLLI = end;
+        op->EndLLI = (PL080_LLI *)end;
         prevEnd->LLI = (u32)lli;
     } else {
         ret = SCE_ERROR_KERNEL_ERROR;
@@ -978,7 +978,7 @@ int sceKernelDmaOpAssign(sceKernelDmaOperation *op, int mask0, int mask1, int co
     if (op->uiFlag & DMA_OP_RUNNING)
         return SCE_ERROR_KERNEL_DMAC_OP_RUNNING;
     op->uiConfiguration = config;
-    op->uiChMask[0] = (mask0 & 0xFF) | ((mask1 & 0xFF) << 8);
+    op->uiChMask[0] = ((mask1 & 0xFF) << 8) | (mask0 & 0xFF);
     op->uiFlag = DMA_OP_ASSIGNED;
     return 0;
 }

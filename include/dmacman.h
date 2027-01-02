@@ -68,11 +68,11 @@ struct sceKernelDmaOperation {
     u32       evpat; // 24
     volatile SceUShort16 uiFlag; // 28
     volatile short dmaCh; // 30
-    SceUInt   uiSrcAddr; // 32
-    SceUInt   uiDestAddr; // 36
-    SceUInt   uiLLI; // 40
-    SceUInt   uiControl; // 44
-    SceUInt   uiConfiguration; // 48
+    volatile SceUInt uiSrcAddr; // 32
+    volatile SceUInt uiDestAddr; // 36
+    volatile SceUInt uiLLI; // 40
+    volatile SceUInt uiControl; // 44
+    volatile SceUInt uiConfiguration; // 48
     SceUShort16 uiChMask[2]; // 52
     struct PL080_LLI * HeadLLI; // 56
     struct PL080_LLI * EndLLI; // 60
