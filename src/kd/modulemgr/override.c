@@ -226,6 +226,7 @@ OverrideRule g_OverrideList[] = { // 0x000098FC
  *
  * Returns SCE_TRUE if the module was replaced by a kernel module, SCE_FALSE otherwise.
  */
+/* Subroutine _CheckOverride - Address 0x00008568 */
 SceBool _CheckOverride(s32 apiType, void *modBuf, SceUID *pFd) // 0x00008568
 {
     if (apiType != SCE_EXEC_FILE_APITYPE_MODULE_BUFFER_USBWLAN && apiType != SCE_EXEC_FILE_APITYPE_MODULE_USER) // 0x000085B0

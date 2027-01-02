@@ -1466,7 +1466,7 @@ end:
     return status;
 }
 
-// sub_00007968
+/* Subroutine _ProcessModuleExportEnt - Address 0x00007968 */
 static s32 _ProcessModuleExportEnt(SceModule *pMod, SceResidentLibraryEntryTable *pLib)
 {
     u32 i;
@@ -1538,7 +1538,7 @@ s32 __attribute__ ((noinline)) installerSceKernelProbeExecutableObject(u8 *buf, 
 }
 #endif
 
-// sub_00007C34
+/* Subroutine allocate_module_block - Address 0x00007C34 */
 static s32 allocate_module_block(SceModuleMgrParam *pModParams)
 {
     s32 status;
@@ -1641,7 +1641,7 @@ static s32 allocate_module_block(SceModuleMgrParam *pModParams)
     }
 }
 
-// sub_00007ED8
+/* Subroutine _CheckSkipPbpHeader - Address 0x00007ED8 */
 static s32 _CheckSkipPbpHeader(SceModuleMgrParam *pModParams, SceUID fd, void *pBlock, u32 *pOffset, s32 apiType)
 {
     PBPHeader *pPbpHdr;
@@ -1687,12 +1687,12 @@ static s32 _CheckSkipPbpHeader(SceModuleMgrParam *pModParams, SceUID fd, void *p
     }
 }
 
-// sub_00007FD0
 /* 
  * Check if the target memory partitions for the module to be loaded into, 
  * specified by the user via SceKernelLMOption, match the priviledge level 
  * of the module.
  */
+/* Subroutine _PartitionCheck - Address 0x00007FD0 */
 INSTALLER_NO_STATIC s32 _PartitionCheck(SceModuleMgrParam *pModParams, SceLoadCoreExecFileInfo *pExecInfo)
 {
     s32 status;
@@ -1875,7 +1875,7 @@ INSTALLER_NO_STATIC s32 _PrologueModule(SceModuleMgrParam *pModParams, SceModule
     return SCE_ERROR_OK;
 }
 
-// sub_0000844C
+/* Subroutine ModuleRegisterLibraries - Address 0x0000844C */
 static s32 ModuleRegisterLibraries(SceModule *pMod)
 {
     void *pCurEntry;
