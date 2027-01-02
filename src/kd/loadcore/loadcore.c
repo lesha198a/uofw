@@ -918,9 +918,9 @@ static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadCon
     SceResidentLibraryEntryTable *exportsEnd = NULL;
     u32 intrState;
     s32 status;
-    u32 loadedMods;
+    s32 loadedMods;
     s32 i, j;
-    u32 size;
+    s32 size;
     
     /* 
      * Disallow interrupts, set processor mode to kernel mode, set
@@ -942,7 +942,7 @@ static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadCon
     loadCoreBootInfo = (SceLoadCoreBootInfo *)sceKernelGetBlockHeadAddr(memBlockId); //0x0000170C
    
     //0x0000171C - 0x00001734
-    for (i = 0; i < 32; i++)
+    for (i = 31; i >= 0; i--)
          ((u32 *)loadCoreBootInfo)[i] = ((u32 *)bootInfo)[i];
    
     /*
@@ -960,8 +960,8 @@ static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadCon
         loadCoreBootModuleInfo = (SceLoadCoreBootModuleInfo *)sceKernelGetBlockHeadAddr(memBlockId); //0x00001768
        
         //0x00001790 - 0x000017A8
-        for (i = loadCoreBootInfo->numModules - 1; i >= 0; i--)
-             loadCoreBootModuleInfo[i] = loadCoreBootInfo->modules[i];
+        for (i = size / (s32)sizeof(u32) - 1; i >= 0; i--)
+             ((u32 *)loadCoreBootModuleInfo)[i] = ((u32 *)loadCoreBootInfo->modules)[i];
        
         loadCoreBootInfo->modules = loadCoreBootModuleInfo; //0x000017AC
     } 
@@ -981,8 +981,8 @@ static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadCon
             StopLoadCore();
       
         protectInfo = (SceLoadCoreProtectInfo *)sceKernelGetBlockHeadAddr(memBlockId);
-        for (i = loadCoreBootInfo->numProtects - 1; i >= 0; i--)
-             protectInfo[i] = loadCoreBootInfo->protects[i];
+        for (i = size / (s32)sizeof(u32) - 1; i >= 0; i--)
+             ((u32 *)protectInfo)[i] = ((u32 *)loadCoreBootInfo->protects)[i];
       
         loadCoreBootInfo->protects = protectInfo;       
     }

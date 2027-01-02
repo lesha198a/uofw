@@ -501,9 +501,9 @@ typedef struct {
     /** The size of the memory block to clear. */
     u32 memSize; // 4
     /** Number of modules already loaded during boot process. */
-    u32 loadedModules; // 8
+    s32 loadedModules; // 8
     /** Number of modules to boot. */
-    u32 numModules; // 12
+    s32 numModules; // 12
     /** The modules to boot. */
     SceLoadCoreBootModuleInfo *modules; // 16
      /** Unknown. */
