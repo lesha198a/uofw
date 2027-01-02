@@ -8,5 +8,5 @@
  */
 #include "common_imp.h"
 
-#define pspCop0StateGet(reg)      ({ int _r; asm("mfc0 %0, $%1" : "=r" (_r) : "i" (reg)); _r; })
-#define pspCop0StateSet(reg, val) asm("mtc0 %0, $%1" : : "r" (val), "i" (reg))
+#define pspCop0StateGet(reg)      ({ int _r; asm volatile("mfc0 %0, $%1" : "=r" (_r) : "i" (reg)); _r; })
+#define pspCop0StateSet(reg, val) asm volatile("mtc0 %0, $%1" : : "r" (val), "i" (reg))
