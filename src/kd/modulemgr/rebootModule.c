@@ -12,11 +12,41 @@
 #include "loadModuleChecks_inline.h"
 #include "modulemgr_int.h"
 
+static inline s32 _getBlockRange(SceUID blockId, void **pAddr, SceSize *pSize)
+{
+    s32 status;
+    SceSysmemMemoryBlockInfo blkInfo;
+
+    blkInfo.size = sizeof blkInfo;
+    status = sceKernelQueryMemoryBlockInfo(blockId, &blkInfo);
+    if (status < SCE_ERROR_OK)
+        return status;
+
+    *pAddr = (void *)blkInfo.addr;
+    *pSize = blkInfo.memSize;
+    return SCE_ERROR_OK;
+}
+
+/* Like ClearFreePartitionMemory(), but the ID is not checked. */
+static inline s32 _clearFreeModuleList(SceUID blockId)
+{
+    s32 status;
+    void *addr;
+    SceSize size;
+
+    status = _getBlockRange(blockId, &addr, &size);
+    if (status < SCE_ERROR_OK)
+        return status;
+
+    sceKernelMemset(addr, 0, size);
+    return sceKernelFreePartitionMemory(blockId);
+}
+
 // Subroutine ModuleMgrForKernel_CC873DFA - Address 0x000046E4
 s32 sceKernelRebootBeforeForUser(void *arg)
 {
     s32 oldGp;
-    u32 modCount;
+    s32 modCount;
     s32 status;
     SceUID uidBlkId;
     SceUID *pUidList;
@@ -28,7 +58,7 @@ s32 sceKernelRebootBeforeForUser(void *arg)
     memcpy(threadArgs, arg, sizeof threadArgs); //0x00004734
     ((u32 *)threadArgs)[0] = sizeof threadArgs;
 
-    uidBlkId = sceKernelGetModuleListWithAlloc(&modCount); //0x00004744
+    uidBlkId = sceKernelGetModuleListWithAlloc((u32 *)&modCount); //0x00004744
     if (uidBlkId < SCE_ERROR_OK)
         return uidBlkId;
 
@@ -37,8 +67,8 @@ s32 sceKernelRebootBeforeForUser(void *arg)
     s32 i;
     SceModule *pMod;
     s32 threadMode;
-    for (i = modCount - 1; i >= 0; i--) { //0x00004760
-        pMod = sceKernelFindModuleByUID(pUidList[i]); //0x00004774
+    for (i = modCount; i > 0; i--) { //0x00004760
+        pMod = sceKernelFindModuleByUID(pUidList[i - 1]); //0x00004774
         if (pMod == NULL || pMod->moduleRebootBefore == SCE_KERNEL_PTR_UNITIALIZED) //0x0000477C
             continue;
 
@@ -120,7 +150,7 @@ s32 sceKernelRebootBeforeForUser(void *arg)
         continue;
     }
 
-    status = ClearFreePartitionMemory(uidBlkId); // 0x000047BC - 0x000047F0
+    status = _clearFreeModuleList(uidBlkId); // 0x000047BC - 0x000047F0
     // TODO: UOFW: Missing sceKernelUnlockMutex()?
     return status;
 }
@@ -131,18 +161,18 @@ s32 sceKernelRebootPhaseForKernel(s32 arg1, void *argp, s32 arg3, s32 arg4)
     SceUID uidBlkId;
     SceUID *pUidList;
     SceModule *pMod;
-    u32 modCount;
+    s32 modCount;
     s32 status;
 
-    uidBlkId = sceKernelGetModuleListWithAlloc(&modCount); //0x000049F8
+    uidBlkId = sceKernelGetModuleListWithAlloc((u32 *)&modCount); //0x000049F8
     if (uidBlkId < SCE_ERROR_OK)
         return uidBlkId;
 
     pUidList = sceKernelGetBlockHeadAddr(uidBlkId); //0x00004A08
 
     s32 i;
-    for (i = modCount - 1; i >= 0; i--) { //0x00004A14 - 0x00004A64
-        pMod = sceKernelFindModuleByUID(pUidList[i]); //0x00004A34
+    for (i = modCount; i > 0; i--) { //0x00004A14 - 0x00004A64
+        pMod = sceKernelFindModuleByUID(pUidList[i - 1]); //0x00004A34
         if (pMod == NULL || pMod->moduleRebootPhase == SCE_KERNEL_PTR_UNITIALIZED) //0x00004A3C, 0x00004A48
             continue;
 
@@ -170,7 +200,7 @@ s32 sceKernelRebootPhaseForKernel(s32 arg1, void *argp, s32 arg3, s32 arg4)
         continue;
     }
 
-    status = ClearFreePartitionMemory(uidBlkId); // 0x00004A74 - 0x00004AB4
+    status = _clearFreeModuleList(uidBlkId); // 0x00004A74 - 0x00004AB4
     return pspMin(status, SCE_ERROR_OK);
 }
 
@@ -180,18 +210,18 @@ s32 sceKernelRebootBeforeForKernel(void *argp, s32 arg2, s32 arg3, s32 arg4)
     SceUID uidBlkId;
     SceUID *pUidList;
     SceModule *pMod;
-    u32 modCount;
+    s32 modCount;
     s32 status;
 
-    uidBlkId = sceKernelGetModuleListWithAlloc(&modCount); //0x00004BA8
+    uidBlkId = sceKernelGetModuleListWithAlloc((u32 *)&modCount); //0x00004BA8
     if (uidBlkId < SCE_ERROR_OK)
         return uidBlkId;
 
     pUidList = sceKernelGetBlockHeadAddr(uidBlkId); //0x00004BB8
 
     s32 i;
-    for (i = modCount - 1; i >= 0; i--) { //0x00004BC4 - 0x00004C10
-        pMod = sceKernelFindModuleByUID(pUidList[i]); //0x00004BE4
+    for (i = modCount; i > 0; i--) { //0x00004BC4 - 0x00004C10
+        pMod = sceKernelFindModuleByUID(pUidList[i - 1]); //0x00004BE4
         if (pMod == NULL || pMod->moduleRebootBefore == SCE_KERNEL_PTR_UNITIALIZED) //0x00004BEC, 0x00004BF8
             continue;
 
@@ -201,6 +231,6 @@ s32 sceKernelRebootBeforeForKernel(void *argp, s32 arg2, s32 arg3, s32 arg4)
         pMod->moduleRebootBefore(argp, arg2, arg3, arg4); //0x00004CB8
     }
 
-    status = ClearFreePartitionMemory(uidBlkId); // 0x00004C24 - 0x00004C60
+    status = _clearFreeModuleList(uidBlkId); // 0x00004C24 - 0x00004C60
     return pspMin(status, SCE_ERROR_OK);
 }

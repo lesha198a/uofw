@@ -1661,6 +1661,7 @@ SceUID sceKernelLoadModuleToBlock(const char *path, SceUID blockId, SceUID *pNew
     (void)flag;
 
     oldK1 = pspShiftK1(); //0x0000375C
+    __builtin_memset(&modParams, 0, sizeof modParams); // 0x00003768, cleared again in _initLoadModuleParams()
 
     if (sceKernelIsIntrContext()) {
         status = SCE_ERROR_KERNEL_CANNOT_BE_CALLED_FROM_INTERRUPT;
