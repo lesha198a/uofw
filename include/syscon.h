@@ -184,6 +184,8 @@
 #define PSP_SYSCON_BARYON_GET_UNIT_TYPE(v)        ((v) & 0xFF) /* 0 = Dev version, 1 = Retail */
 #define PSP_SYSCON_BARYON_GET_VERSION_MAJOR(v)    (((v) >> 20) & 0xF)
 #define PSP_SYSCON_BARYON_GET_VERSION_MINOR(v)    (((v) >> 16) & 0xF)
+/* Major and minor version together, for example 0x22 */
+#define PSP_SYSCON_BARYON_GET_VERSION_FULL(v)     (((v) >> 16) & 0xFF)
 
 /** 
  * PSP Hardware LEDs which can be turned ON/OFF 

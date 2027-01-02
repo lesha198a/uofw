@@ -480,9 +480,10 @@ static s32 _scePowerBatteryThread(SceSize args, void* argp)
     isUsbChargingEnabled = scePowerGetUsbChargingCapability(); // 0x00004738
     if (isUsbChargingEnabled) // 0x00004740
     {
-        s32 version = _sceSysconGetBaryonVersion(); // 0x000050CC
-        if (PSP_SYSCON_BARYON_GET_VERSION_MAJOR(version) == 0x2 &&
-            PSP_SYSCON_BARYON_GET_VERSION_MINOR(version) >= 0x2 && PSP_SYSCON_BARYON_GET_VERSION_MINOR(version) < 0x6) // 0x000050D0 - 0x00005118
+        /* Each test asks for the version again. */
+        if (PSP_SYSCON_BARYON_GET_VERSION_MAJOR(_sceSysconGetBaryonVersion()) == 0x2
+            && PSP_SYSCON_BARYON_GET_VERSION_FULL(_sceSysconGetBaryonVersion()) >= 0x22
+            && PSP_SYSCON_BARYON_GET_VERSION_FULL(_sceSysconGetBaryonVersion()) < 0x26) // 0x000050D0 - 0x00005118
         {
             /* We are running on a PSP-2000 series model. */
             sceSysconReceiveSetParam(SCE_SYSCON_SET_PARAM_POWER_BATTERY_TTC, &g_Battery.ttcConfig); // 0x00005120
@@ -2233,10 +2234,9 @@ static s32 _scePowerBatterySetTTC(s32 arg0)
     }
 
     /* Only proceed if we are running on a PSP with a supported Baryon version (PSP-2000 series). */
-    s32 version = _sceSysconGetBaryonVersion();
-    s32 baryonMinVersion = PSP_SYSCON_BARYON_GET_VERSION_MINOR(version);
-    if (PSP_SYSCON_BARYON_GET_VERSION_MAJOR(version) != 0x2 ||
-        baryonMinVersion < 0x2 || baryonMinVersion >= 0x6) // 0x000056D4 - 0x0000571C
+    if (PSP_SYSCON_BARYON_GET_VERSION_MAJOR(_sceSysconGetBaryonVersion()) != 0x2
+        || PSP_SYSCON_BARYON_GET_VERSION_FULL(_sceSysconGetBaryonVersion()) < 0x22
+        || PSP_SYSCON_BARYON_GET_VERSION_FULL(_sceSysconGetBaryonVersion()) >= 0x26) // 0x000056D4 - 0x0000571C
     {
         return SCE_ERROR_OK;
     }
