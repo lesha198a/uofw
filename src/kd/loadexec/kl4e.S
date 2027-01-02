@@ -739,3 +739,6 @@ loc_000008F4:
     lw         $s0, 2656($sp)
     jr         $ra
     addiu      $sp, $sp, 2680
+
+    .type decodeKL4E, @function
+    .size decodeKL4E, . - decodeKL4E
