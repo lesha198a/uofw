@@ -855,13 +855,11 @@ int sceIoAssign(const char *dev, const char *blockDev, const char *fs, int mode,
         goto err_invalid_device;
 
     // 1CEC
-    for (;;)
+    while (colon != blockDev)
     {
-        if (colon == blockDev)
-            break;
-        if ((look_ctype_table(*colon) & 4) != 0)
-        	break;
         colon--;
+        if ((look_ctype_table(*colon) & 4) != 0)
+            break;
     }
     // 1D0C
     strncpy(newAlias->fs, blockDev, colon - blockDev);

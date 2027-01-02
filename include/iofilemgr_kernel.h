@@ -193,7 +193,7 @@ struct SceIoHookType
 
 typedef struct
 {
-    int size; // 0
+    SceSize size; // 0
     char name[32]; // 4
     int attribute; // 36
     int flags; // 40
