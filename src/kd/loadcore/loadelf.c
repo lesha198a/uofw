@@ -1421,6 +1421,7 @@ static s32 CheckElfSectionPRX(Elf32_Ehdr *elfHeader, SceLoadCoreExecFileInfo *ex
  * The object file cannot have more than SCE_KERNEL_MAX_MODULE_SEGMENT 
  * loadable segments.
  */
+/* Subroutine CheckElfImage - Address 0x000066E4 */
 static s32 CheckElfImage(Elf32_Ehdr *elfHeader1 __attribute((unused)), Elf32_Ehdr *elfHeader2, Elf32_Phdr *progHeader) 
 { 
     u32 i;

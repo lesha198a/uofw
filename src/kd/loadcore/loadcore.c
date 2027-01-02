@@ -324,6 +324,7 @@ extern const u32 __library_exports[];
 
 //sub_000000A0
 /* Initialize Loadcore's resident library control block linked list. */
+/* Subroutine LibEntTableInit - Address 0x000000A0 */
 static u32 LibEntTableInit(void)
 {
     u32 i;
@@ -344,6 +345,7 @@ static u32 LibEntTableInit(void)
  * unlink a free block from the list.  Otherwise, allocate a control 
  * block from the heap.
  */
+/* Subroutine NewLibEntCB - Address 0x000000E8 */
 static SceResidentLibrary *NewLibEntCB(void)
 {
     SceResidentLibrary *curFreeLibEntry;
@@ -388,6 +390,7 @@ static SceResidentLibrary *FreeLibEntCB(SceResidentLibrary *libEntry)
 
 //sub_000001F4
 /* Initialize Loadcore's stub library control block linked list. */
+/* Subroutine LibStubTableInit - Address 0x000001F4 */
 static u32 LibStubTableInit(void) 
 {
     u32 i;   
@@ -408,6 +411,7 @@ static u32 LibStubTableInit(void)
  * free block from the list.  Otherwise, allocate a control block from 
  * the heap.
  */
+/* Subroutine NewLibStubCB - Address 0x0000023C */
 static SceStubLibrary *NewLibStubCB(void)
 {
     SceStubLibrary *ret;
@@ -453,7 +457,7 @@ static SceStubLibrary *FreeLibStubCB(SceStubLibrary *stubLib)
     return g_FreeLibStub;
 }
 
-//sub_0000074C
+/* Subroutine aLinkVariableStub - Address 0x0000074C */
 static s32 aLinkVariableStub(SceResidentLibrary *libEntry, SceStubLibraryEntryTable *stubLibEntryTable, u32 isUserLib)
 {   
     return aLinkVariableStub_sub(libEntry, stubLibEntryTable, VARIABLE_STUB_LINK, isUserLib);
@@ -471,6 +475,7 @@ static s32 aUnLinkVariableStub(SceResidentLibrary *libEntry, SceStubLibraryEntry
  * Link variable stub entries. Linking itself is performed in
  * aVariableLinkApply(). 
  */
+/* Subroutine aLinkVariableStub_sub - Address 0x0000078C */
 static s32 aLinkVariableStub_sub(SceResidentLibrary *lib, SceStubLibraryEntryTable *stubLibEntryTable, u32 linkOption, 
                                  u32 isUserLib)
 {
@@ -518,6 +523,7 @@ static s32 aLinkVariableStub_sub(SceResidentLibrary *lib, SceStubLibraryEntryTab
 
 //sub_0000091C
 /* Link a variable stub. */
+/* Subroutine aVariableLinkApply - Address 0x0000091C */
 static s32 aVariableLinkApply(u32 *arg1, u32 exportedVar, u32 linkOption, u32 isUserLib) 
 {
     u32 i, j, k;
@@ -682,6 +688,7 @@ s32 loadCoreInit(SceSize argSize __attribute__((unused)), const void *argBlock)
  * 
  * Returns the NID position (greater than 0) on success.
  */
+/* Subroutine search_nid_in_entrytable - Address 0x00000EA8 */
 static s32 search_nid_in_entrytable(SceResidentLibrary *lib, u32 nid, u32 arg2, u32 nidSearchOption) 
 {
     s32 startIndex; 
@@ -893,6 +900,7 @@ s32 sceKernelLoadModuleBootLoadCore(SceLoadCoreBootModuleInfo *bootModInfo, SceL
  * libraries as well as linking their stub libraries with registered 
  * resident libraries.  For each module, its start entry function is called.
  */
+/* Subroutine SysBoot - Address 0x00001694 */
 static void SysBoot(SceLoadCoreBootInfo *bootInfo, SysMemThreadConfig *threadConfig)
 {
     SceModule *mod = NULL;
@@ -1282,13 +1290,13 @@ u32 sceKernelLoadCoreMode(void)
     return SCE_ERROR_OK;
 }
 
-//sub_00002678
+/* Subroutine LoadCoreHeapStatic - Address 0x00002678 */
 static void LoadCoreHeapStatic(void)
 {
     StopLoadCore();
 }
 
-//sub_00002718
+/* Subroutine LoadCoreHeapDynamic - Address 0x00002718 */
 static s32 LoadCoreHeapDynamic(void)
 {
     if (g_loadCore.loadCoreHeapId <= 0)
@@ -1297,7 +1305,7 @@ static s32 LoadCoreHeapDynamic(void)
     return g_loadCore.loadCoreHeapId;
 }
 
-//sub_00002768 
+/* Subroutine UpdateCacheAllStatic - Address 0x00002768 */
 static void UpdateCacheAllStatic(void)
 {
     sceKernelIcacheClearAll(); //0x00002770 - sub_0000748C
@@ -1305,46 +1313,46 @@ static void UpdateCacheAllStatic(void)
     
 }
 
-//sub_0000278C
+/* Subroutine UpdateCacheAllDynamic - Address 0x0000278C */
 static void UpdateCacheAllDynamic(void)
 {
     sceKernelIcacheInvalidateAll(); //0x00002794
     sceKernelDcacheWritebackInvalidateAll(); //0x0000279C
 }
 
-//sub_000027B0
+/* Subroutine UpdateCacheDataAllStatic - Address 0x000027B0 */
 static void UpdateCacheDataAllStatic(void)
 {
     sceKernelDcacheWBinvAll(); //0x000027B8 - sub_0000744C
 }
 
-//sub_000027CC
+/* Subroutine UpdateCacheDataAllDynamic - Address 0x000027CC */
 static void UpdateCacheDataAllDynamic(void)
 {
     sceKernelDcacheWritebackInvalidateAll(); //0x000027D4
 }
 
-//sub_000027E8
+/* Subroutine UpdateCacheRangeStatic - Address 0x000027E8 */
 static void UpdateCacheRangeStatic(const void *addr __attribute__((unused)), u32 size __attribute__((unused)))
 {
     sceKernelIcacheClearAll(); //0x000027F0 - sub_0000748C
     sceKernelDcacheWBinvAll(); //0x000027F8 - sub_0000744C
 }
 
-//sub_0000280C
+/* Subroutine UpdateCacheRangeDynamic - Address 0x0000280C */
 static void UpdateCacheRangeDynamic(const void *addr, u32 size)
 {
     sceKernelIcacheInvalidateRange(addr, size); //0x00002820
     sceKernelDcacheWritebackInvalidateRange(addr, size); //0x0000282C
 }
 
-//sub_00002848
+/* Subroutine UpdateCacheRangeDataStatic - Address 0x00002848 */
 static void UpdateCacheRangeDataStatic(const void *addr __attribute__((unused)), u32 size __attribute__((unused)))
 {
     sceKernelDcacheWBinvAll(); //0x00002850 - sub_0000744C
 }
 
-//sub_00002864
+/* Subroutine UpdateCacheRangeDataDynamic - Address 0x00002864 */
 static void UpdateCacheRangeDataDynamic(const void *addr, u32 size) 
 {
     sceKernelDcacheWritebackInvalidateRange(addr, size);
@@ -1901,6 +1909,7 @@ static s32 UnLinkLibraryEntry(SceStubLibraryEntryTable *stubLibEntryTable)
  * 
  * Returns 0.
  */
+/* Subroutine ProcessModuleExportEnt - Address 0x00003410 */
 static s32 ProcessModuleExportEnt(SceModule *mod, SceResidentLibraryEntryTable *lib)
 {
     u32 i;
@@ -1972,6 +1981,7 @@ static s32 ProcessModuleExportEnt(SceModule *mod, SceResidentLibraryEntryTable *
  *    stubAddr_0: SYSCALL_NOT_LINKED # 0x0000054C
  *    stubAddr_4: NOP # 0x00000000
  */
+/* Subroutine aLinkClient - Address 0x000039B4 */
 static s32 aLinkClient(SceStubLibrary *stubLib, SceResidentLibrary *lib)
 {   
     u32 i;
@@ -2199,6 +2209,7 @@ s32 sceKernelLoadRebootBin(u8 *file, u32 size)
  * 
  * Returns 0 on success.
  */
+/* Subroutine CopyLibEnt - Address 0x0000367C */
 static s32 CopyLibEnt(SceResidentLibrary *lib, SceResidentLibraryEntryTable *libEntryTable, u32 isUserLib) 
 {
     /* The hash table size (lower 16 bits) and the shift of the NIDs (upper 16 bits) for functions and variables. */
@@ -2288,6 +2299,7 @@ static s32 CopyLibEnt(SceResidentLibrary *lib, SceResidentLibraryEntryTable *lib
  * 
  * Returns 0 on success. 
  */
+/* Subroutine CopyLibStub - Address 0x00003850 */
 static s32 CopyLibStub(SceStubLibrary *stubLib, SceStubLibraryEntryTable *stubLibEntryTable, u32 isUserLib)
 {       
     u32 len; 
@@ -2349,33 +2361,34 @@ static s32 CopyLibStub(SceStubLibrary *stubLib, SceStubLibraryEntryTable *stubLi
     return SCE_ERROR_OK;                        
 }
 
-//sub_0000562C
+/* Subroutine sceKernelSetGetLengthFunction - Address 0x0000562C */
 static u32 sceKernelSetGetLengthFunction(s32 (*funcPtr)(u8 *file, u32 size, u32 *newSize))
 {
     g_getLengthFunc = funcPtr;
     return SCE_ERROR_OK;
 }
-//sub_0000563C
+/* Subroutine sceKernelSetPrepareGetLengthFunction - Address 0x0000563C */
 static u32 sceKernelSetPrepareGetLengthFunction(s32 (*funcPtr)(u8 *buf, u32 size))
 {
     g_prepareGetLengthFunc = funcPtr;
     return SCE_ERROR_OK;
 }
 
-//sub_0000564C
+/* Subroutine sceKernelSetSetMaskFunction - Address 0x0000564C */
 static u32 sceKernelSetSetMaskFunction(s32 (*funcPtr)(u32 unk1, vs32 *addr))
 {
     g_setMaskFunc = funcPtr;
     return SCE_ERROR_OK;
 }
 
-//sub_0000565C
+/* Subroutine sceKernelSetCompareSubType - Address 0x0000565C */
 static u32 sceKernelSetCompareSubType(s32 (*funcPtr)(u32 tag))
 {
    g_compareSubType = funcPtr;
    return SCE_ERROR_OK;
 }
 
+/* Subroutine sceKernelSetCompareLatestSubType - Address 0x0000566C */
 static u32 sceKernelSetCompareLatestSubType(u32 (*funcPtr)(u32 tag))
 {
     g_compareLatestSubType = funcPtr;

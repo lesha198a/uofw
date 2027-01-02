@@ -91,6 +91,7 @@ void *memcpy(void *dest, const void *src, u32 n)
  * 
  * Returns the value of dest.
  */
+/* Subroutine wmemcpy - Address 0x000076C0 */
 static void *wmemcpy(u32 *dest, const u32 *src, u32 n)
 {
     u32 *tmpDest;

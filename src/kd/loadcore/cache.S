@@ -13,6 +13,7 @@
 ##
 
     .ent sceKernelDcacheWBinvAll
+/* Subroutine sceKernelDcacheWBinvAll - Address 0x0000744C */
 sceKernelDcacheWBinvAll:
     mfc0    $a2, COP0_STATE_CONFIG
     ext     $a1, $a2, 6, 3
@@ -41,6 +42,7 @@ exit:
 # sub_0000748C
 ##
     .ent sceKernelIcacheClearAll
+/* Subroutine sceKernelIcacheClearAll - Address 0x0000748C */
 sceKernelIcacheClearAll:
     mfc0       $a2, COP0_STATE_CONFIG
     ext        $a1, $a2, 9, 3

@@ -86,6 +86,7 @@ static SceSysCallEntryTable initialSysEntTable[SYSCALL_ENTRY_TABLES]; //0x000080
  * 
  * @return 0 on success.
  */
+/* Subroutine SyscallTableInit - Address 0x00000344 */
 s32 SyscallTableInit(u32 seed, SceSyscallTable **syscallTable) 
 {
    u32 i;
@@ -155,6 +156,7 @@ s32 SyscallTableInit(u32 seed, SceSyscallTable **syscallTable)
  * Returns 0 on success.
  *   
  */
+/* Subroutine AllocSysTable - Address 0x000004B4 */
 s32 AllocSysTable(u16 numEntries)
 {
     SceSysCallEntryTable *sysTableEntry = NULL;
@@ -315,6 +317,7 @@ SceSysCallEntryTable *FreeSysTable(u32 sysTableEntryAddr)
  * which wasn't set with a pointer to an exported function of 
  * a resident library thus results in a call to this function.
  */
+/* Subroutine UndefSyscall - Address 0x00000740 */
 s32 UndefSyscall(void) 
 {
     return SCE_ERROR_KERNEL_ERROR;

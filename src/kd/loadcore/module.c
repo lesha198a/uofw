@@ -297,6 +297,7 @@ s32 sceKernelGetModuleIdListForKernel(SceUID *modIdList, u32 size, u32 *modCount
  * their unique UID list.
  * 
  */
+/* Subroutine ModuleServiceInit - Address 0x00006D30 */
 s32 ModuleServiceInit(void)
 {
     return sceKernelCreateUIDtype(MODULE_UID_TYPE_NAME, sizeof(SceModule), ModuleFuncs, 0, &g_ModuleType);
@@ -502,6 +503,7 @@ SceUID sceKernelGetModuleListWithAlloc(u32 *modCount)
  * Register the created UIDControlBlock for a new module in the
  * linked-list of the UID type of "module" objects?
  */
+/* Subroutine module_do_initialize - Address 0x00007228 */
 static SceUID module_do_initialize(SceSysmemUidCB *cb, SceSysmemUidCB *uidWithFunc, s32 funcId, 
                                    va_list ap)
 {
@@ -541,6 +543,7 @@ static SceUID module_do_initialize(SceSysmemUidCB *cb, SceSysmemUidCB *uidWithFu
  * Unlink a UIDControlBlock belonging to an unloaded module
  * from the linked-list of the UID type of "module" objects?
  */
+/* Subroutine module_do_delete - Address 0x000072C0 */
 static SceUID module_do_delete(SceSysmemUidCB *cb, SceSysmemUidCB *uidWithFunc, s32 funcId, 
                                va_list ap)
 {
