@@ -11,8 +11,8 @@ kd/chkreg                         10   11
 kd/chnnlsv                        13   18
 kd/clockgen                       15   17
 kd/codec                          14   24
-kd/codepage                       41   83
-kd/ctrl                           23   40
+kd/codepage                       42   83
+kd/ctrl                           24   46
 kd/dmacman                        11   29
 kd/exceptionman                   12   25
 kd/g729                            0   12

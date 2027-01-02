@@ -5,7 +5,7 @@ uOFW [![CI status](https://github.com/uofw/uofw/workflows/Build%20uOFW/badge.svg
 ```
 Modules  ██████████████████████████░░░░░░░░░░░░░░  65.9%  85 / 129
 Size     █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░  33.6%  1743 / 5195 KiB
-Matching █████████████████████████░░░░░░░░░░░░░░░  64.8%  3637 / 5615 functions of the measured modules
+Matching █████████████████████████░░░░░░░░░░░░░░░  64.7%  3639 / 5621 functions of the measured modules
 ```
 
 6.60 kernel modules whose source builds, by count and by size of the original PRX. 6 more are incomplete.
@@ -29,8 +29,8 @@ The sign in the table shows how close a module is to the original: 🟢 at least
 | chnnlsv | [`src/kd/chnnlsv`](src/kd/chnnlsv) | 7484 | ✅ builds | 🟡 13 / 18 |
 | clockgen | [`src/kd/clockgen`](src/kd/clockgen) | 2836 | ✅ builds | 🟢 15 / 17 |
 | codec | [`src/kd/codec`](src/kd/codec) | 4692 | ✅ builds | 🟡 14 / 24 |
-| codepage | [`src/kd/codepage`](src/kd/codepage) | 14590 | ✅ builds | 🟠 41 / 83 |
-| ctrl | [`src/kd/ctrl`](src/kd/ctrl) | 11706 | ✅ builds | 🟡 23 / 40 |
+| codepage | [`src/kd/codepage`](src/kd/codepage) | 14590 | ✅ builds | 🟡 42 / 83 |
+| ctrl | [`src/kd/ctrl`](src/kd/ctrl) | 11706 | ✅ builds | 🟡 24 / 46 |
 | display | [`src/kd/display`](src/kd/display) | 17192 | 🚧 incomplete | - |
 | dmacman | [`src/kd/dmacman`](src/kd/dmacman) | 8998 | ✅ builds | 🟠 11 / 29 |
 | exceptionman | [`src/kd/exceptionman`](src/kd/exceptionman) | 4006 | ✅ builds | 🟠 12 / 25 |
