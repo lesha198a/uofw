@@ -9,8 +9,8 @@ static s32 _sceIdStorageLockMutex(void);
 static s32 _sceIdStorageUnlockMutex(void);
 static s32 _sceIdStorageFindFreeBlock(void);
 static s32 _sceIdStorageFindKeyPos(u16 id);
-static s32 _sceIdStorageKeyStoreFind(u16 id);
-static s32 _sceIdStorageKeyStoreInsert(u16 id);
+static s32 _sceIdStorageKeyStoreFind(s32 id);
+static s32 _sceIdStorageKeyStoreInsert(s32 id);
 static s32 _sceIdStorageKeyStoreClear(void);
 static s32 _sceIdStorageFlushCB(void *arg);
 

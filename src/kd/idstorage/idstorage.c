@@ -84,6 +84,7 @@ s32 sceIdStorageInit(void)
     u32 magic[4]; //sp+32
     u8 extra[16]; //sp+48
     u64 fuse;
+    u32 scramble;
     u32 pos;
     s32 state;
     s32 res;
@@ -99,14 +100,16 @@ s32 sceIdStorageInit(void)
     magic[3] = 0xD41D8CD9;
     sceKernelUtilsSha1Digest((u8*)magic, sizeof(magic), (u8*)digest);
 
+    scramble = digest[0] ^ digest[3];
     if ((u32)sceSysregGetTachyonVersion() > 0x004FFFFF) {
         /* PSP Slim and greater */
-        g_idst.scramble = (digest[0] ^ digest[3]) + digest[2];
+        scramble += digest[2];
     }
     else {
         /* PSP Fat */
-        g_idst.scramble = 0;
+        scramble = 0;
     }
+    g_idst.scramble = scramble;
 
     /* 32 pages per block */
 
@@ -161,11 +164,10 @@ s32 sceIdStorageInit(void)
     /* Reference: http://hitmen.c02.at/files/yapspd/psp_doc/chap19.html#sec19.3 */
 
     for (pos=0; pos<512; pos+=g_idst.pagesPerBlock) {
-        res = sceNandReadExtraOnly(1536 + pos, extra, 1);
+        state = sceNandReadExtraOnly(1536 + pos, extra, 1);
 
         /* Read failed */
-        if (res != 0) {
-            state = res;
+        if (state != 0) {
             continue;
         }
         /* Block is not valid */
@@ -214,7 +216,7 @@ s32 sceIdStorageInit(void)
     sceNandSetScramble(g_idst.scramble);
 
     if (state == 0) {
-        u32 i;
+        s32 i;
 
         for (i=0; i<4; i++) {
             state = sceNandReadPages(1536 + pos, &g_idst.index, NULL, 2);
@@ -324,7 +326,7 @@ static s32 _sceIdStorageFindKeyPos(u16 id)
 }
 
 /* Subroutine _sceIdStorageKeyStoreFind - Address 0x000004C4 */
-static s32 _sceIdStorageKeyStoreFind(u16 id)
+static s32 _sceIdStorageKeyStoreFind(s32 id)
 {
     s32 i;
 
@@ -338,7 +340,7 @@ static s32 _sceIdStorageKeyStoreFind(u16 id)
 }
 
 /* Subroutine _sceIdStorageKeyStoreInsert - Address 0x00000510 */
-static s32 _sceIdStorageKeyStoreInsert(u16 id)
+static s32 _sceIdStorageKeyStoreInsert(s32 id)
 {
     s32 i;
 
@@ -1069,6 +1071,7 @@ s32 sceIdStorageDeleteLeaf(u16 id)
 {
     s32 intr;
     s32 i;
+    s32 res;
 
     if (!sceIdStorageIsFormatted()) {
         return SCE_ERROR_INVALID_FORMAT;
@@ -1084,9 +1087,11 @@ s32 sceIdStorageDeleteLeaf(u16 id)
 
     intr = sceKernelCpuSuspendIntr();
 
+    res = SCE_ERROR_NOT_FOUND;
     for (i=0; i<512; i++) {
         if (g_idst.index[i] == id) {
             g_idst.index[i] = 0xFFFF;
+            res = SCE_ERROR_OK;
             g_idst.dirty = 1;
             break;
         }
@@ -1094,11 +1099,7 @@ s32 sceIdStorageDeleteLeaf(u16 id)
 
     sceKernelCpuResumeIntr(intr);
 
-    if (i == 512) {
-        return SCE_ERROR_NOT_FOUND;
-    }
-
-    return SCE_ERROR_OK;
+    return res;
 }
 
 s32 sceIdStorageLookup(u16 id, u32 offset, void *buf, u32 len)
