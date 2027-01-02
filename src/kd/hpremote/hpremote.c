@@ -661,6 +661,7 @@ s32 sceHprmRegisterCallback(s32 slot, SceUID cbid)
     s32 intr;
     s32 ret;
     s32 i;
+    s32 perm;
 
     oldK1 = pspShiftK1();
     if ((u32)(slot + 1) >= HPRM_CALLBACK_COUNT + 1) {
@@ -679,7 +680,10 @@ s32 sceHprmRegisterCallback(s32 slot, SceUID cbid)
         pspSetK1(oldK1);
         return SCE_ERROR_PRIV_REQUIRED;
     }
-    if (pspK1IsUserMode() && !(uid->attr & 2)) {
+    /* The attributes are read for the kernel too. */
+    perm = uid->attr & 2;
+    perm = pspK1IsUserMode() ? perm : 2;
+    if (perm == 0) {
         pspSetK1(oldK1);
         return SCE_ERROR_PRIV_REQUIRED;
     }
