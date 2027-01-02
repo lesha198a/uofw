@@ -1599,6 +1599,7 @@ static s32 _sceCtrlSysconCmdIntr2(SceSysconPacket *packet, void *argp)
  * 
  * Returns 0.
  */
+/* Subroutine _sceCtrlUpdateButtons - Address 0x00000968 */
 static s32 _sceCtrlUpdateButtons(u32 rawButtons, u8 aX, u8 aY) 
 {
     SceCtrlData *ctrlUserBuf, *ctrlKernelBuf;
