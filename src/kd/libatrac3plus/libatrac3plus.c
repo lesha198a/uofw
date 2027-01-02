@@ -19,59 +19,28 @@ typedef struct
     char unk3;
 } SceAtracUnk;
 
-// 3E74
-SceAtracUnk g_3E74[] = {
-    { 0x00C0, 0x1, 0xE },
-    { 0x0098, 0x1, 0xF },
-    { 0x0180, 0x2, 0x4 },
-    { 0x0130, 0x2, 0x6 },
-    { 0x00C0, 0x2, 0xB }
-};
+typedef struct
+{
+    u16 sampleSize;
+    u8 numChan;
+    u8 unk3;
+} SceAtracAt3Opt;
 
-// 3E88
-SceAtracUnk g_3E88[] = {
-    { 0x00C0, 0x1, 0x0 },
-    { 0x1724, 0x0, 0x0 },
-    { 0x0118, 0x1, 0x0 },
-    { 0x2224, 0x0, 0x0 },
-    { 0x0178, 0x1, 0x0 },
-    { 0x2E24, 0x0, 0x0 },
-
-    { 0x0230, 0x1, 0x0 },
-    { 0x4524, 0x0, 0x0 },
-    { 0x02E8, 0x1, 0x0 },
-    { 0x5C24, 0x0, 0x0 },
-
-    { 0x0118, 0x2, 0x0 },
-    { 0x2228, 0x0, 0x0 },
-    { 0x0178, 0x2, 0x0 },
-    { 0x2E28, 0x0, 0x0 },
-
-    { 0x0230, 0x2, 0x0 },
-    { 0x4528, 0x0, 0x0 },
-    { 0x02E8, 0x2, 0x0 },
-    { 0x5C28, 0x0, 0x0 },
-
-    { 0x03A8, 0x2, 0x0 },
-    { 0x7428, 0x0, 0x0 },
-    { 0x0460, 0x2, 0x0 },
-    { 0x8B28, 0x0, 0x0 },
-    
-    { 0x05D0, 0x2, 0x0 },
-    { 0xB928, 0x0, 0x0 },
-    { 0x0748, 0x2, 0x0 },
-    { 0xE828, 0x0, 0x0 },
-
-    { 0x0800, 0x2, 0x0 },
-    { 0xFF28, 0x0, 0x0 }
-};
+typedef struct
+{
+    u16 sampleSize;
+    u16 numChan;
+    u8 unk4;
+    u8 unk5;
+    u16 unk6;
+} SceAtracAt3plusOpt;
 
 // 3EF8
-u8 g_at3PlusGUID[] = { 0xBF, 0xAA, 0x23, 0xE9, 0x58, 0xCB, 0x71, 0x44, 
+const u8 g_at3PlusGUID[] = { 0xBF, 0xAA, 0x23, 0xE9, 0x58, 0xCB, 0x71, 0x44, 
                        0xA1, 0x19, 0xFF, 0xFA, 0x01, 0xE4, 0xCE, 0x62 };
 
 // 3F08
-SceAtracUnk g_3F08[] = {
+const SceAtracUnk g_3F08[] = {
     { 0x0180, 0x4, 0 },
     { 0x0130, 0x6, 0 },
     { 0x00C0, 0xB, 1 },
@@ -128,6 +97,8 @@ int sceAtracReinit(int numAT3Id, int numAT3plusId)
         int count = g_edramAddr;
         // 0110
         curId = &g_atracIds[0];
+        int needMemAT3plus = g_needMemAT3plus;
+        int needMemAT3 = g_needMemAT3;
         int i;
         for (i = 0; i < numAT3Id + numAT3plusId; i++)
         {
@@ -137,14 +108,14 @@ int sceAtracReinit(int numAT3Id, int numAT3plusId)
             {
                 // 0164
                 curId->info.codec = 0x1001;
-                count += g_needMemAT3;
+                count += needMemAT3;
             }
             else
             {
                 curId->codec.unk40.v8.u40 = 40;
                 curId->codec.unk40.v8.u41 = 92;
                 curId->info.codec = 0x1000;
-                count += g_needMemAT3plus;
+                count += needMemAT3plus;
             }
             // 0130
             if ((u32)(g_edramAddr + 0x19000) < (u32)count)
@@ -322,8 +293,9 @@ int sceAtracDecodeData(int atracID, short *outAddr, u32 *samples, u32 *finishFla
         return 0x80630012;
     // 07A4
     // 07BC
+    /* decodeFrame() counts numFrame down, the number of calls is fixed before. */
     int i;
-    for (i = 0; i <= g_atracIds[atracID].info.numFrame; i++)
+    for (i = -g_atracIds[atracID].info.numFrame; i <= 0; i++)
     {
         ret = decodeFrame(&g_atracIds[atracID], outAddr, samples, finishFlag);
         if (ret != 0) {
@@ -359,15 +331,15 @@ int sceAtracGetStreamDataInfo(int atracID, u8 **writePtr, u32 *writableByte, u32
     {
         // 09A0
         *writableByte = 0;
-        *writePtr = info->buffer;
+        *writePtr = info->buffer[0];
         *readPosition = 0;
     }
     else if (info->state == 3)
     {
         // 0974
         u32 readPos = info->dataOff + info->streamDataByte;
-        *writableByte = info->bufferByte - readPos;
-        *writePtr = info->buffer + readPos;
+        *writableByte = info->dataEnd - readPos;
+        *writePtr = info->buffer[0] + readPos;
         *readPosition = readPos;
     }
     else
@@ -426,7 +398,7 @@ int sceAtracGetSecondBufferInfo(int atracID, u32 *position, u32 *dataByte)
     // 0B14
     u32 pos = getSecondBufPos(info, info->loopEnd) + 1;
     *position = pos;
-    *dataByte = info->bufferByte - pos;
+    *dataByte = info->dataEnd - pos;
     return 0;
 }
 
@@ -443,9 +415,9 @@ int sceAtracSetSecondBuffer(int atracID, u8 *secondBuffer, u32 secondBufferByte)
         return 0x80630011;
     if (info->state != 6)
         return 0x80630022;
-    info->secondBuffer = secondBuffer;
+    info->buffer[1] = secondBuffer;
     info->secondBufferByte = secondBufferByte;
-    info->unk52 = 0;
+    info->unk48[1] = 0;
     return 0;
 }
 
@@ -491,7 +463,7 @@ int sceAtracGetNextDecodePosition(int atracID, u32 *samplePosition)
     int ret = isValidState(info->state);
     if (ret < 0)
         return ret;
-    if (info->bufferByte - info->curOff < info->sampleSize || info->endSample < info->decodePos)
+    if (info->dataEnd - info->curOff < info->sampleSize || info->endSample < info->decodePos)
         return 0x80630024;
     *samplePosition = info->decodePos - info->samplesPerChan;
     return 0;
@@ -842,7 +814,8 @@ int getOutputChan(SceAtracIdInfo *info, SceAudiocodecCodec *codec)
 // 19A4
 int decodeFrame(SceAtracId *id, short *outAddr, u32 *samples, u32 *finishFlag)
 {
-    char buf[0x2000] __attribute__((aligned(64)));
+    char outBuf[0x2000 + 63];
+    char *buf = (char *)(((int)outBuf + 63) & ~63); /* aligned to a cache line by hand */
     int unk = 0x800 >> (id->info.codec & 1);
     int nextSample = getNextSample(&id->info);
     u32 unk2 = id->info.curOff;
@@ -860,14 +833,11 @@ int decodeFrame(SceAtracId *id, short *outAddr, u32 *samples, u32 *finishFlag)
         // 1AA4
         if ((id->info.state & 4) == 0) {
             // 1AB4
-            id->codec.inBuf = id->info.buffer + unk2;
+            id->codec.inBuf = id->info.buffer[0] + unk2;
         } else {
             // 1C1C
-            char unkFlag = id->info.unk22 & 1;
-            unk2 = (unkFlag) ? id->info.unk52 : id->info.unk48;
-            u8* infoBuf = (unkFlag) ? id->info.secondBuffer : id->info.buffer;
-            // 1AB4
-            id->codec.inBuf = infoBuf + unk2;
+            int buf2 = id->info.unk22 & 1;
+            id->codec.inBuf = id->info.buffer[buf2] + id->info.unk48[buf2];
         }
         // 1AB8
         id->codec.outBuf = outAddr;
@@ -924,25 +894,27 @@ int decodeFrame(SceAtracId *id, short *outAddr, u32 *samples, u32 *finishFlag)
 
 void sub_1C54(SceAtracIdInfo *info)
 {
-    info->streamDataByte -= info->sampleSize;
+    u32 sampleSize = info->sampleSize;
+    u32 pos;
+    u32 size;
+    info->streamDataByte -= sampleSize;
     if (info->unk22 == 1)
     {
         // 1D48
-        u32 unk1 = info->unk52 + info->sampleSize;
-        if (info->secondBufferByte >= unk1 + info->sampleSize)
-            info->unk52 = unk1;
-        else
+        pos = info->unk48[1] + sampleSize;
+        if (info->secondBufferByte < pos + sampleSize)
         {
-            info->unk48 = 0;
+            info->unk48[0] = 0;
             info->unk22 = 2;
-            info->unk52 = 0;
+            pos = 0;
         }
+        info->unk48[1] = pos;
         return;
     }
-    u32 unk2 = info->unk48 + info->sampleSize;
-    if (info->bufferByte < unk2 + info->sampleSize)
-        unk2 = 0;
-    info->unk48 = unk2;
+    pos = info->unk48[0] + sampleSize;
+    if (info->bufferByte < pos + sampleSize)
+        pos = 0;
+    info->unk48[0] = pos;
     if (info->loopEnd != 0)
     {
         if (info->loopNum != 0)
@@ -956,10 +928,11 @@ void sub_1C54(SceAtracIdInfo *info)
     // 1CFC
     if (getSecondBufPos(info, info->loopEnd) >= info->curOff)
         return;
+    size = info->secondBufferByte;
     info->unk22 = 1;
-    info->streamDataByte = info->secondBufferByte;
-    info->unk52 = 0;
-    sceKernelMemcpy(info->buffer, info->secondBuffer + info->secondBufferByte - (info->secondBufferByte % info->sampleSize), info->secondBufferByte % info->sampleSize);
+    info->streamDataByte = size;
+    info->unk48[1] = 0;
+    sceKernelMemcpy(info->buffer[0], info->buffer[1] + (size - size % sampleSize), size % sampleSize);
 }
 
 #define WAVE_CHUNK_ID_DATA 0x61746164 /* "data" */
@@ -1084,15 +1057,15 @@ int loadWaveFile(u32 size, SceAtracFile *info, u8 *in)
                     return 0x80630006;
                 if (cksize < 32)
                     return 0x80630006;
-                short fmtCode = readWaveData(in, &curOff, 2);
-                short channels = readWaveData(in, &curOff, 2);
+                int fmtCode = readWaveData(in, &curOff, 2);
+                int channels = readWaveData(in, &curOff, 2);
                 info->channels = channels;
                 if (((channels - 1) & 0xFFFF) >= 2)
                     return 0x80630006;
                 if (readWaveData(in, &curOff, 4) != 44100)
                     return 0x80630006;
                 curOff += 4; // ignore "data rate"
-                short dataBlkSize = readWaveData(in, &curOff, 2);
+                int dataBlkSize = readWaveData(in, &curOff, 2);
                 info->dataBlkSz = dataBlkSize;
                 if ((dataBlkSize & 0xFFFF) == 0)
                     return 0x80630006;
@@ -1100,11 +1073,11 @@ int loadWaveFile(u32 size, SceAtracFile *info, u8 *in)
                 {
                     // 20C4
                     curOff += 4; // skip bits per sample and cbSize
-                    short validBitsPerSample = readWaveData(in, &curOff, 2);
+                    int validBitsPerSample = readWaveData(in, &curOff, 2);
                     if (validBitsPerSample != 1)
                         return 0x80630006;
                     curOff += 4; // skip channel mask
-                    short unk = readWaveData(in, &curOff, 2); // err.. it should be GUID
+                    int unk = readWaveData(in, &curOff, 2); // err.. it should be GUID
                     info->unk4.v16 = unk;
                     if ((unk & 0xFFFF) != readWaveData(in, &curOff, 2))
                         return 0x80630006;
@@ -1115,27 +1088,25 @@ int loadWaveFile(u32 size, SceAtracFile *info, u8 *in)
                 }
                 else
                 {
-                    if (fmtCode != (s16)0xFFFE) {
+                    if (fmtCode != 0xFFFE) {
                         // 20B8
                         return 0x80630006;
                     }
                     if (cksize < 52)
                         return 0x80630006;
                     u8 *curIn = in + curOff + 10;
-                    u8 *curGUID = g_at3PlusGUID;
+                    const u8 *curGUID = g_at3PlusGUID;
                     // 2048
                     int i;
                     // check AT3+ GUID
                     for (i = 16; i != 0; i--)
                     {
                         if (*(curGUID++) != *(curIn++))
-                        {
-                            // 20A4
-                            if (i == 0)
-                                break;
-                            return 0x80630006;
-                        }
+                            break;
                     }
+                    // 20A4
+                    if (i != 0)
+                        return 0x80630006;
                     // 2064
                     info->unk4.v8[0] = in[curOff + 28];
                     info->unk4.v8[1] = in[curOff + 29];
@@ -1161,13 +1132,14 @@ int loadWaveFile(u32 size, SceAtracFile *info, u8 *in)
 // 2310
 int readWaveData(u8 *in, u32 *curOff, int size)
 {
-    u8 *curStr = in + *curOff + size;
-    *curOff = *curOff + size;
+    u32 next = *curOff + size;
+    u8 *curStr = in + next;
     int result = 0;
     // 2324
     do
         result |= *(--curStr) << ((--size) * 8);
     while (size != 0);
+    *curOff = next;
     return result;
 }
 
@@ -1223,15 +1195,18 @@ int setBuffer(SceAtracId *id, u8 *buffer, u32 readByte, u32 bufferByte, SceAtrac
     id->info.samplesPerChan = info->samplesPerChan + (id->info.codec == 0x1001 ? 69 : 368);
     id->info.sampleSize = info->dataBlkSz;
     setBufferInfo(&id->info, info->factSz, info->dataSize, info->samplesPerChan, info->loopStart, info->loopEnd);
-    id->info.streamDataByte = readByte - info->dataOff;
-    id->info.buffer = buffer;
-    id->info.curOff = info->dataOff;
-    id->info.dataOff = info->dataOff;
-    id->info.dataEnd = info->dataSize + info->dataOff; // end
+    u32 dataOff = info->dataOff;
+    u32 dataEnd = info->dataSize + dataOff;
+    id->info.streamDataByte = readByte - dataOff;
+    id->info.buffer[0] = buffer;
+    id->info.curOff = dataOff;
+    id->info.dataOff = dataOff;
+    id->info.dataEnd = dataEnd;
     id->info.unk22 = 0;
     id->info.bufferByte = bufferByte;
-    id->info.unk48 = info->dataOff;
-    if (id->info.endSample >= id->info.loopEnd && (id->info.endSample >> (0x100B - id->info.codec)) * id->info.sampleSize < info->dataSize)
+    id->info.unk48[0] = dataOff;
+    if (id->info.endSample >= id->info.loopEnd
+     && (id->info.endSample >> (0x100B - id->info.codec)) * id->info.sampleSize < dataEnd - dataOff)
     {
         // 2584
         int ret = setBufferSize(&id->info, readByte, bufferByte);
@@ -1240,21 +1215,16 @@ int setBuffer(SceAtracId *id, u8 *buffer, u32 readByte, u32 bufferByte, SceAtrac
         if (id->info.codec == 0x1001) // AT3
         {
             // 25BC
-            SceAtracUnk *cur = &g_3F08[4];
             // 25D4
             int i;
-            for (i = 0; i < 5; i++)
+            for (i = 4; i >= 0; i--)
             {
-                if (cur->unk0 == id->info.sampleSize)
-                {
-                    // 25F0
-                    if (cur->unk3 == info->unk4.v16) {
-                        id->codec.unk40.v32 = cur->unk2;
-                        return 0;
-                    }
+                // 25F0
+                if (g_3F08[i].unk0 == id->info.sampleSize && g_3F08[i].unk3 == info->unk4.v16) {
+                    id->codec.unk40.v32 = g_3F08[i].unk2;
+                    return 0;
                 }
                 // 25E0
-                cur--;
             }
             return 0x80630008;
         }
@@ -1281,11 +1251,11 @@ int initDecoder(SceAtracId *info, void *arg1)
     if (ret < 0)
         return ret;
     info->info.state = 8;
-    info->info.buffer = NULL;
     info->info.numChan = *(u8*)(arg1 + 0);
-    info->info.secondBuffer = NULL;
-    info->info.secondBufferByte = 0;
     info->info.sampleSize = *(u16*)(arg1 + 8);
+    info->info.buffer[0] = NULL;
+    info->info.buffer[1] = NULL;
+    info->info.secondBufferByte = 0;
     info->info.decodePos = 0;
     info->info.endSample = 0;
     info->info.loopStart = 0;
@@ -1298,8 +1268,8 @@ int initDecoder(SceAtracId *info, void *arg1)
     info->info.dataEnd = 0;
     info->info.loopNum = 0;
     info->info.streamDataByte = 0;
-    info->info.unk48 = 0;
-    info->info.unk52 = 0;
+    info->info.unk48[0] = 0;
+    info->info.unk48[1] = 0;
     info->info.bufferByte = 0;
     return ret;
 }
@@ -1307,76 +1277,27 @@ int initDecoder(SceAtracId *info, void *arg1)
 // 26BC
 int initAT3Decoder(SceAudiocodecCodec *codec, void *arg1)
 {
-    int sp[8];
-    int *cur = (int*)&g_3E74[0];
-    int *curEnd = (int*)&g_3E74[4];
-    int *curSp = sp;
-    int *end = curEnd;
-    if (((int)g_3E74 & 3) == 0)
-    {
-        // 27C0
-        for (;;)
-        {
-            curSp[0] = cur[0];
-            curSp[1] = cur[1];
-            curSp[2] = cur[2];
-            curSp[3] = cur[3];
-            curSp += 4;
-            cur = curEnd;
-            if (curEnd == end)
-            {
-                // 27F4
-                *curSp = *curEnd;
-                break;
-            }
-            curEnd += 4;
-        }
-    }
-    else
-    {
-        // 26F4
-        do
-        {
-            asm("lwl $a0, 3(%0)\n \
-                 lwr $a0, 0(%0)\n \
-                 lwr $a1, 7(%0)\n \
-                 lwr $a1, 4(%0)\n \
-                 lwr $a2, 11(%0)\n \
-                 lwr $a2, 8(%0)\n \
-                 lwr $a3, 15(%0)\n \
-                 lwr $a3, 12(%0)\n \
-                 swl $a0, 3(%1)\n \
-                 swr $a0, 0(%1)\n \
-                 swr $a1, 7(%1)\n \
-                 swr $a1, 4(%1)\n \
-                 swr $a2, 11(%1)\n \
-                 swr $a2, 8(%1)\n \
-                 swr $a3, 15(%1)\n \
-                 swr $a3, 12(%1)" : : "r" (cur), "r" (curSp) : "a0", "a1", "a2", "a3");
-            cur += 4;
-            curSp += 4;
-        } while (cur != end);
-        asm("lwl $v1, 3(%0)\n \
-             lwr $v1, 0(%0)\n \
-             swl $v1, 3(%1)\n \
-             swr $v1, 0(%1)" : : "r" (cur), "r" (curSp) : "v1");
-    }
+    /* The table is at 0x3E74. */
+    SceAtracAt3Opt opt[5] = {
+        { 0x00C0, 1, 0x0E },
+        { 0x0098, 1, 0x0F },
+        { 0x0180, 2, 0x04 },
+        { 0x0130, 2, 0x06 },
+        { 0x00C0, 2, 0x0B }
+    };
     // 2754
     int ret = isValidOpt(*(int*)(arg1 + 0), *(int*)(arg1 + 4));
     if (ret < 0)
         return ret;
     // 2778
     int i;
-    SceAtracUnk *unk = &g_3E74[4];
-    for (i = 0; i < 5; i++)
+    for (i = 4; i >= 0; i--)
     {
-        if (unk->unk0 == *(int*)(arg1 + 8) && unk->unk2 == *(int*)(arg1 + 0)) { // 27A0
-            codec->unk40.v32 = 0;
-            codec->unk40.v8.u40 = unk->unk3;
+        if (opt[i].sampleSize == *(int*)(arg1 + 8) && opt[i].numChan == *(int*)(arg1 + 0)) { // 27A0
+            codec->unk40.v32 = opt[i].unk3;
             return 0;
         }
         // 2784
-        unk--;
     }
     return 0x80630001;
 }
@@ -1384,76 +1305,47 @@ int initAT3Decoder(SceAudiocodecCodec *codec, void *arg1)
 // 2804
 int initAT3plusDecoder(SceAudiocodecCodec *codec, void *arg1)
 {
-    int sp[28];
-    int *cur = (int*)&g_3E88[0];
-    int *curSp = sp;
-    int *end = (int*)&g_3E88[28];
-    if (((int)g_3E88 & 3) == 0)
-    {
-        // 2918
-        do
-        {
-            curSp[0] = cur[0];
-            curSp[1] = cur[1];
-            curSp[2] = cur[2];
-            curSp[3] = cur[3];
-            cur += 4;
-            curSp += 4;
-        } while (cur != end);
-    }
-    else
-    {
-        do
-        {
-            asm("lwl $a0, 3(%0)\n \
-                 lwr $a0, 0(%0)\n \
-                 lwr $a1, 7(%0)\n \
-                 lwr $a1, 4(%0)\n \
-                 lwr $a2, 11(%0)\n \
-                 lwr $a2, 8(%0)\n \
-                 lwr $a3, 15(%0)\n \
-                 lwr $a3, 12(%0)\n \
-                 swl $a0, 3(%1)\n \
-                 swr $a0, 0(%1)\n \
-                 swr $a1, 7(%1)\n \
-                 swr $a1, 4(%1)\n \
-                 swr $a2, 11(%1)\n \
-                 swr $a2, 8(%1)\n \
-                 swr $a3, 15(%1)\n \
-                 swr $a3, 12(%1)" : : "r" (cur), "r" (curSp) : "a0", "a1", "a2", "a3");
-            cur += 4;
-            curSp += 4;
-        } while (cur != end);
-    }
+    /* The table is at 0x3E88. */
+    SceAtracAt3plusOpt opt[14] = {
+        { 0x00C0, 1, 0x24, 0x17, 0 },
+        { 0x0118, 1, 0x24, 0x22, 0 },
+        { 0x0178, 1, 0x24, 0x2E, 0 },
+        { 0x0230, 1, 0x24, 0x45, 0 },
+        { 0x02E8, 1, 0x24, 0x5C, 0 },
+        { 0x0118, 2, 0x28, 0x22, 0 },
+        { 0x0178, 2, 0x28, 0x2E, 0 },
+        { 0x0230, 2, 0x28, 0x45, 0 },
+        { 0x02E8, 2, 0x28, 0x5C, 0 },
+        { 0x03A8, 2, 0x28, 0x74, 0 },
+        { 0x0460, 2, 0x28, 0x8B, 0 },
+        { 0x05D0, 2, 0x28, 0xB9, 0 },
+        { 0x0748, 2, 0x28, 0xE8, 0 },
+        { 0x0800, 2, 0x28, 0xFF, 0 }
+    };
     // 2888
     int ret = isValidOpt(*(int*)(arg1 + 0), *(int*)(arg1 + 4));
     if (ret < 0)
         return ret;
-    curSp = &sp[26];
     // 28A8
     int i;
-    for (i = 0; i < 14; i++)
+    for (i = 13; i >= 0; i--)
     {
-        if (*(u16*)(curSp + 0) == *(int*)(arg1 + 8))
+        if (opt[i].sampleSize == *(int*)(arg1 + 8) && opt[i].numChan == *(int*)(arg1 + 0))
         {
             // 28D0
-            if (*(u16*)((int)curSp + 2) == *(int*)(arg1 + 0))
-            {
-                codec->unk40.v8.u41 = *(u8*)((int)curSp + 5);
-                codec->unk40.v8.u40 = *(u8*)((int)curSp + 4);
-                codec->unk56 = 0;
-                codec->unk40.v8.u42 = 0;
-                codec->unk40.v8.u43 = 0;
-                codec->unk44.v8.u44 = 0;
-                codec->unk44.v8.u45 = 0;
-                codec->unk44.v8.u46 = 0;
-                codec->unk44.v8.u47 = 0;
-                codec->unk48 = 0;
-                return 0;
-            }
+            codec->unk40.v8.u41 = opt[i].unk5;
+            codec->unk40.v8.u40 = opt[i].unk4;
+            codec->unk56 = 0;
+            codec->unk40.v8.u42 = 0;
+            codec->unk40.v8.u43 = 0;
+            codec->unk44.v8.u44 = 0;
+            codec->unk44.v8.u45 = 0;
+            codec->unk44.v8.u46 = 0;
+            codec->unk44.v8.u47 = 0;
+            codec->unk48 = 0;
+            return 0;
         }
         // 28B4
-        curSp -= 2;
     }
     return 0x80630001;
 }
@@ -1484,7 +1376,7 @@ void setBufferInfo(SceAtracIdInfo *info, u32 factSize, u32 dataSize, u32 samples
     info->decodePos = samples;
     info->loopNum = 0;
     info->endSample = factSize - 1;
-    info->numFrame = samples >> shift;
+    info->numFrame = (s32)samples >> shift;
     if (loopStart < 0)
     {
         // 29F0
@@ -1519,8 +1411,8 @@ int setBufferSize(SceAtracIdInfo *info, u32 readByte, u32 bufferByte)
         if (unk2 < info->streamDataByte)
             info->streamDataByte = unk2;
         // 2AAC
-        info->unk52 = 0;
-        info->secondBuffer = NULL;
+        info->unk48[1] = 0;
+        info->buffer[1] = NULL;
         info->secondBufferByte = 0;
     }
     else if (readByte < info->dataEnd)
@@ -1583,12 +1475,12 @@ u8 *getWritePtr(SceAtracIdInfo *info)
     case 4:
         // 2BD8
         if (info->curOff + info->streamDataByte < info->dataEnd)
-            count = sub_2FA8(info->unk48, info->bufferByte, info->streamDataByte, info->sampleSize);
+            count = sub_2FA8(info->unk48[0], info->bufferByte, info->streamDataByte, info->sampleSize);
         break;
 
     case 5:
         // 2C38/2C3C dup
-        count = sub_2FA8(info->unk48, info->bufferByte, info->streamDataByte, info->sampleSize);
+        count = sub_2FA8(info->unk48[0], info->bufferByte, info->streamDataByte, info->sampleSize);
         break;
 
     case 6:
@@ -1599,13 +1491,13 @@ u8 *getWritePtr(SceAtracIdInfo *info)
         }
         else {
             // 2C38/2C3C dup
-            count = sub_2FA8(info->unk48, info->bufferByte, info->streamDataByte, info->sampleSize);
+            count = sub_2FA8(info->unk48[0], info->bufferByte, info->streamDataByte, info->sampleSize);
         }
     
     default:
         break;
     }
-    return info->buffer + count;
+    return info->buffer[0] + count;
 }
 
 // 2C68
@@ -1637,7 +1529,7 @@ u32 getReadPosition(SceAtracIdInfo *info)
 u32 getWritableByte(SceAtracIdInfo *info)
 {
     // 2D84
-    u32 num1 = sub_316C(info->unk22 != 1 ? info->unk48 : 0, info->bufferByte, sub_31B4(info), info->sampleSize);
+    u32 num1 = sub_316C(info->unk22 != 1 ? info->unk48[0] : 0, info->bufferByte, sub_31B4(info), info->sampleSize);
     u32 num2 = sub_3048(info);
     if (num2 < num1)
         return num2;
@@ -1658,7 +1550,7 @@ int sub_2DF8(SceAtracIdInfo *info)
         return ret;
     u32 ret2 = getSecondBufPos(info, info->loopEnd);
     u32 sum = info->curOff + info->streamDataByte;
-    if (sum >= ret2 + 1 && (s32)(sum - (ret2 + 1)) / (s32)(ret2 - getOffFromSample(info, info->loopStart) + 1) >= info->loopNum) // 2E78
+    if (sum >= ret2 + 1 && (s32)((sum - ret2 - 1) / (ret2 - getOffFromSample(info, info->loopStart) + 1)) >= info->loopNum) // 2E78
         ret = -3;
     // 2E58
     return ret;
@@ -1774,7 +1666,7 @@ u32 sub_31B4(SceAtracIdInfo *info)
 {
     if (info->loopEnd < info->decodePos && info->unk22 == 1)
     {
-        u32 num1 = info->unk52;
+        u32 num1 = info->unk48[1];
         // 31E4
         u32 num2 = info->secondBufferByte;
         if (num1 < num2)
@@ -1808,7 +1700,7 @@ void copyBuffer(SceAtracIdInfo *info, u32 bufferByte)
     s32 count = bufferByte - num1;
     if (count <= 0)
         return;
-    sceKernelMemcpy(info->buffer, info->buffer + num1, count);
+    sceKernelMemcpy(info->buffer[0], info->buffer[0] + num1, count);
 }
 
 // 32B4
@@ -1820,7 +1712,7 @@ void getBufferInfo(SceAtracIdInfo *info, u32 sample, SceBufferInfo *bufferInfo)
         // 3308
         u32 num1 = info->dataOff + info->streamDataByte;
         u32 num2 = info->dataOff + ((sample >> (0x100B - info->codec)) + 1) * info->sampleSize;
-        bufferInfo->writePositionFirstBuf = info->buffer + num1;
+        bufferInfo->writePositionFirstBuf = info->buffer[0] + num1;
         bufferInfo->writableByteFirstBuf = info->dataEnd - num1;
         bufferInfo->readPositionFirstBuf = num1;
         if (num2 >= num1) {
@@ -1835,7 +1727,7 @@ void getBufferInfo(SceAtracIdInfo *info, u32 sample, SceBufferInfo *bufferInfo)
     case 4: case 5: {
         // 33BC
         u32 num1 = sub_3230(0, info->sampleSize, info->bufferByte);
-        bufferInfo->writePositionFirstBuf = info->buffer;
+        bufferInfo->writePositionFirstBuf = info->buffer[0];
         u32 ret = getOffFromSample(info, sample);
         bufferInfo->readPositionFirstBuf = ret;
         u32 num2 = info->dataEnd - ret;
@@ -1859,7 +1751,7 @@ void getBufferInfo(SceAtracIdInfo *info, u32 sample, SceBufferInfo *bufferInfo)
                 ret3 = diff;
             if (diff >= mult)
                 diff = mult;
-            bufferInfo->writePositionFirstBuf = info->buffer;
+            bufferInfo->writePositionFirstBuf = info->buffer[0];
             bufferInfo->writableByteFirstBuf = ret3;
             bufferInfo->minWriteByteFirstBuf = diff;
             bufferInfo->readPositionFirstBuf = ret1;
@@ -1875,7 +1767,7 @@ void getBufferInfo(SceAtracIdInfo *info, u32 sample, SceBufferInfo *bufferInfo)
             num = info->dataEnd - ret1;
             if (num >= ret3)
                 num = ret3;
-            bufferInfo->writePositionFirstBuf = info->buffer;
+            bufferInfo->writePositionFirstBuf = info->buffer[0];
             bufferInfo->writableByteFirstBuf = num;
             break;
         }
@@ -1887,7 +1779,7 @@ void getBufferInfo(SceAtracIdInfo *info, u32 sample, SceBufferInfo *bufferInfo)
             u32 num2 = info->dataEnd - num;
             if (num2 >= ret3)
                 num2 = ret3;
-            bufferInfo->writePositionFirstBuf = info->buffer;
+            bufferInfo->writePositionFirstBuf = info->buffer[0];
             bufferInfo->writableByteFirstBuf = num2;
             if (ret1 >= num) {
                 // 339C dup
@@ -1904,14 +1796,14 @@ void getBufferInfo(SceAtracIdInfo *info, u32 sample, SceBufferInfo *bufferInfo)
         // 33A4
         // 33A8
         bufferInfo->writableByteFirstBuf = 0;
-        bufferInfo->writePositionFirstBuf = info->buffer;
+        bufferInfo->writePositionFirstBuf = info->buffer[0];
         bufferInfo->minWriteByteFirstBuf = 0;
         bufferInfo->readPositionFirstBuf = 0;
         break;
     }
     // 3364
     bufferInfo->readPositionSecondBuf = 0;
-    bufferInfo->writePositionSecondBuf = info->buffer;
+    bufferInfo->writePositionSecondBuf = info->buffer[0];
     bufferInfo->writableByteSecondBuf = 0;
     bufferInfo->minWriteByteSecondBuf = 0;
 }
@@ -1948,7 +1840,7 @@ int resetPlayPos(SceAtracIdInfo *info, u32 sample, u32 writeByteFirstBuf, u32 wr
             // 3654 dup
             info->unk22 = 0;
             // 3658 dup
-            info->unk48 = 0;
+            info->unk48[0] = 0;
         }
         else
         {
@@ -1959,13 +1851,13 @@ int resetPlayPos(SceAtracIdInfo *info, u32 sample, u32 writeByteFirstBuf, u32 wr
                 info->streamDataByte = writeByteFirstBuf;
                 info->unk22 = 2;
                 // 3658 dup
-                info->unk48 = 0;
+                info->unk48[0] = 0;
             }
             else
             {
                 info->streamDataByte = num - ret1 + writeByteFirstBuf + 1;
                 info->unk22 = 1;
-                info->unk52 = ret1 - ret2 - 1;
+                info->unk48[1] = ret1 - ret2 - 1;
             }
         }
     }
@@ -1975,7 +1867,7 @@ int resetPlayPos(SceAtracIdInfo *info, u32 sample, u32 writeByteFirstBuf, u32 wr
         info->streamDataByte = writeByteFirstBuf;
         // 3654/3658 dup
         info->unk22 = 0;
-        info->unk48 = 0;
+        info->unk48[0] = 0;
         break;
 
     case 3:
@@ -2051,6 +1943,7 @@ int parseAA3(u32 readByte, SceAA3File *aa3, int arg2, u8 *buffer)
 
 int setAtracFileInfo(SceAA3File *aa3, SceAtracFile *info)
 {
+    u32 unk32;
     info->loopEnd = -1;
     info->loopStart = -1;
     info->dataSize = aa3->dataSize;
@@ -2061,24 +1954,26 @@ int setAtracFileInfo(SceAA3File *aa3, SceAtracFile *info)
         if (aa3->unk6 != 1)
             return 0;
         info->samplesPerChan = 2048;
-        if ((aa3->unk32 & 0x1C00) != 0x800)
+        unk32 = aa3->unk32;
+        if ((unk32 & 0x1C00) != 0x800)
             return 0x80631005;
         info->channels = 2;
-        if ((aa3->unk32 & 0xE000) != 0x2000)
+        if ((unk32 & 0xE000) != 0x2000)
             return 0x80631005;
         info->factSz = 0;
-        info->dataBlkSz = ((aa3->unk32 & 0x3FF) << 3) + 8;
+        info->dataBlkSz = ((unk32 & 0x3FF) << 3) + 8;
         info->unk4.v8[0] = ((aa3->unk32 >> 8) & 3) | 0x28;
         info->unk4.v8[1] = aa3->unk32 & 0xFF;
     }
     else
     {
         info->samplesPerChan = 1024;
+        unk32 = aa3->unk32;
         info->channels = 2;
-        if ((aa3->unk32 & 0xE000) != 0x2000)
+        if ((unk32 & 0xE000) != 0x2000)
             return 0x80631005;
-        info->dataBlkSz = (aa3->unk32 & 0x3FF) << 3;
-        if ((aa3->unk32 & 0x20000) == 0) {
+        info->dataBlkSz = (unk32 & 0x3FF) << 3;
+        if ((unk32 & 0x20000) == 0) {
             // 39A0
             info->unk4.v16 = 0;
         }
@@ -2121,7 +2016,7 @@ int sub_3A18(u8 *buffer, u32 *curOff, u32 arg2)
 
 u16 sub_3AA0(u8 *buffer, u32 *curOff, u32 readByte)
 {
-    u16 result = 0;
+    int result = 0;
     if (readByte < *curOff + 2)
     {
         // 3AD8

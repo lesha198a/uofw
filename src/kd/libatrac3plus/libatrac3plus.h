@@ -35,10 +35,9 @@ typedef struct
     u32 dataEnd; // 36
     int loopNum; // 40
     u32 streamDataByte; // 44
-    u32 unk48;
-    u32 unk52;
-    u8 *buffer; // 56
-    u8 *secondBuffer; // 60
+    /* [0]: first buffer, [1]: second buffer */
+    u32 unk48[2]; // 48
+    u8 *buffer[2]; // 56
     u32 bufferByte; // 64
     u32 secondBufferByte; // 68
     // ...
