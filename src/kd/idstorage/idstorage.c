@@ -276,7 +276,7 @@ static s32 _sceIdStorageUnlockMutex(void)
     return sceKernelUnlockMutex(g_idst.mutex, 1);
 }
 
-//sub_000003FC
+/* Subroutine _sceIdStorageFindFreeBlock - Address 0x000003FC */
 static s32 _sceIdStorageFindFreeBlock(void)
 {
     s32 i, j;
@@ -323,7 +323,7 @@ static s32 _sceIdStorageFindKeyPos(u16 id)
     return pos;
 }
 
-//sub_000004C4
+/* Subroutine _sceIdStorageKeyStoreFind - Address 0x000004C4 */
 static s32 _sceIdStorageKeyStoreFind(u16 id)
 {
     s32 i;
@@ -337,7 +337,7 @@ static s32 _sceIdStorageKeyStoreFind(u16 id)
     return -1;
 }
 
-//sub_00000510
+/* Subroutine _sceIdStorageKeyStoreInsert - Address 0x00000510 */
 static s32 _sceIdStorageKeyStoreInsert(u16 id)
 {
     s32 i;
@@ -592,7 +592,7 @@ s32 sceIdStorageReadLeaf(u16 id, void *buf)
     }
 
     /* NOTE: inlined memcpy */
-    memcpy(buf, g_idst.pool + 512*idx, 512);
+    __builtin_memcpy(buf, g_idst.pool + 512*idx, 512);
 
     _sceIdStorageUnlockMutex();
 
@@ -649,7 +649,7 @@ s32 sceIdStorageWriteLeaf(u16 id, void *buf)
     }
 
     /* NOTE: inlined memcpy */
-    memcpy(g_idst.pool + 512*idx, buf, 512);
+    __builtin_memcpy(g_idst.pool + 512*idx, buf, 512);
 
     g_idst.store[idx].state = 3;
     _sceIdStorageUnlockMutex();
