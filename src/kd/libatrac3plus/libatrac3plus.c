@@ -1797,7 +1797,7 @@ u32 sub_3230(u32 arg0, u32 arg1, u32 arg2)
     return ((arg2 - arg0) / arg1) * arg1 + arg0;
 }
 
-// 325C
+/* Subroutine copyBuffer - Address 0x0000325C */
 void copyBuffer(SceAtracIdInfo *info, u32 bufferByte)
 {
     u32 num1 = info->bufferByte;
@@ -1805,7 +1805,7 @@ void copyBuffer(SceAtracIdInfo *info, u32 bufferByte)
     if (num2 < num1)
         num1 = ((num1 - num2) / info->sampleSize) * info->sampleSize + num2;
     // 3290
-    u32 count = bufferByte - num1;
+    s32 count = bufferByte - num1;
     if (count <= 0)
         return;
     sceKernelMemcpy(info->buffer, info->buffer + num1, count);
