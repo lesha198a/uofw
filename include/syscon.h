@@ -724,7 +724,7 @@ s8 sceSyscon_driver_97765E27(void);
  *
  * @return 1 if the HP remote is powered, 0 otherwise.
  */
-u8 sceSysconGetHRPowerStatus(void);
+s32 sceSysconGetHRPowerStatus(void);
 
 /**
  * Get the headphone remote wakeup status.

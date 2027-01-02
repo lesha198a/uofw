@@ -1303,7 +1303,7 @@ s8 sceSyscon_driver_97765E27(void)
 }
 
 /* Subroutine sceSysconGetHRPowerStatus - Address 0x00002190 */
-u8 sceSysconGetHRPowerStatus(void)
+s32 sceSysconGetHRPowerStatus(void)
 {
     return (g_Syscon.baryonStatus >> 2) & 1;
 }
