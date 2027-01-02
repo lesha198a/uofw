@@ -158,7 +158,7 @@ int sub_01FC(int arg0, int arg1, int arg2, int arg3)
     int ret = sceKernelLockMutex(g_codec.mutexId, 1, NULL);
     if (ret < 0)
         return ret;
-    char flag = g_codec.flag;
+    int flag = g_codec.flag;
     if (arg3 >= 0)
     {
         // 027C
