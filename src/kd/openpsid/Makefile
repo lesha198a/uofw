@@ -6,6 +6,6 @@ OBJS = openpsid.o ddrdb.o
 
 LIBS = -lSysMemForKernel -lThreadManForKernel -lInterruptManagerForKernel -lsceIdStorage_driver -lsceRtc_driver -lsemaphore -lgcc
 
-MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fno-rename-registers
+MATCHING_CFLAGS = $(MATCHING_BASE) -O2 -fno-rename-registers -fno-common
 
 include $(ROOT_DIR)/lib/build.mak

@@ -14,7 +14,7 @@
 #include "openpsid_int.h"
 
 /* Work area for the KIRK input/output data. 0x00003D00 */
-u8 g_workData1[SCE_DNAS_USER_DATA_MAX_LEN + 0x40] __attribute__((aligned(64)));
+u8 g_workData1[SCE_DNAS_USER_DATA_MAX_LEN + 0x40] __attribute__((aligned(64))) = { 0 };
 
 /*
  * Semaphore protecting the work areas of the whole module. It lies right behind g_workData1: the original clears it
