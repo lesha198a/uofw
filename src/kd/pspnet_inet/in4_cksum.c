@@ -105,7 +105,10 @@ s32 in4_cksum(struct mbuf *m, u8 nxt, s32 off, s32 len)
     s32 sum = 0;
     s32 mlen = 0;
     s32 byte_swapped = 0;
-    struct ipovly ipov;
+    union {
+        struct ipovly ipov;
+        u16 w[10];
+    } u;
 
     union {
         u8 c[2];
@@ -122,13 +125,13 @@ s32 in4_cksum(struct mbuf *m, u8 nxt, s32 off, s32 len)
             panic();
         if (m->m_len < (s32)sizeof(struct ip))
             panic();
-        sceNetBzero(&ipov, sizeof(ipov));
-        ipov.ih_len = htons(len);
-        ipov.ih_pr = nxt;
-        ipov.ih_src = mtod(m, struct ip *)->ip_src;
-        ipov.ih_dst = mtod(m, struct ip *)->ip_dst;
-        w = (u16 *)&ipov;
-        /* assumes sizeof(ipov) == 20 */
+        sceNetBzero(&u.ipov, sizeof(u.ipov));
+        u.ipov.ih_len = htons(len);
+        u.ipov.ih_pr = nxt;
+        u.ipov.ih_src = mtod(m, struct ip *)->ip_src;
+        u.ipov.ih_dst = mtod(m, struct ip *)->ip_dst;
+        w = u.w;
+        /* assumes sizeof(u.ipov) == 20 */
         sum += w[0];
         sum += w[1];
         sum += w[2];
