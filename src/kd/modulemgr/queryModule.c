@@ -110,12 +110,14 @@ s32 sceKernelQueryModuleInfo(SceUID modId, SceKernelModuleInfo *pModInfo)
             return SCE_ERROR_KERNEL_CANNOT_GET_MODULE_INFO;
         }
 
-        s32 userLevel = sceKernelGetUserLevel();
-        u16 modPrivilegeLvl = pMod->attribute & SCE_MODULE_PRIVILEGE_LEVELS;
-        if (!(userLevel == SCE_USER_LEVEL_USBWLAN && modPrivilegeLvl == SCE_MODULE_USB_WLAN) // 0x00004368,0x00004370,0x000044C0
-                && !(userLevel == SCE_USER_LEVEL_MS && modPrivilegeLvl == SCE_MODULE_MS) // 0x0000437C,0x00004388,0x000044A8
-                && !(userLevel == SCE_USER_LEVEL_APP && modPrivilegeLvl == SCE_MODULE_APP) // 0x00004390,0x0000439C,0x00004490
-                && (modPrivilegeLvl & SCE_MODULE_PRIVILEGE_LEVELS)) { // 0x000043A8
+        /* The user level is asked for again in every comparison. */
+        if (!(sceKernelGetUserLevel() == SCE_USER_LEVEL_USBWLAN
+                && (pMod->attribute & SCE_MODULE_PRIVILEGE_LEVELS) == SCE_MODULE_USB_WLAN) // 0x00004368,0x00004370,0x000044C0
+                && !(sceKernelGetUserLevel() == SCE_USER_LEVEL_MS
+                && (pMod->attribute & SCE_MODULE_PRIVILEGE_LEVELS) == SCE_MODULE_MS) // 0x0000437C,0x00004388,0x000044A8
+                && !(sceKernelGetUserLevel() == SCE_USER_LEVEL_APP
+                && (pMod->attribute & SCE_MODULE_PRIVILEGE_LEVELS) == SCE_MODULE_APP) // 0x00004390,0x0000439C,0x00004490
+                && (pMod->attribute & SCE_MODULE_PRIVILEGE_LEVELS)) { // 0x000043A8
             sceKernelLoadCoreUnlock(intrState);
             pspSetK1(oldK1);
             return SCE_ERROR_KERNEL_CANNOT_GET_MODULE_INFO;
