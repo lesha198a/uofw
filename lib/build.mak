@@ -53,6 +53,11 @@ ifeq ($(DEBUG),1)
 CFLAGS += -DDEBUG
 LIBS := -ldebug $(LIBS) -lSysclibForKernel -lsceDisplay -lsceGe_user -lIoFileMgrForKernel -lsceSyscon_driver
 endif
+# MATCHING=1 builds the original code: without the changes for the installer (init, loadexec and isofs set INSTALLER = 1).
+# INSTALLER=1 on the command line still wins.
+ifeq ($(MATCHING),1)
+INSTALLER := 0
+endif
 ifeq ($(INSTALLER),1)
 CFLAGS += -DINSTALLER
 OBJS := $(PATCH_OBJS) $(OBJS)
