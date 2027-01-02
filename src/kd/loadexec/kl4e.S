@@ -1,6 +1,7 @@
 #include "common_asm.h"
 
     .globl decodeKL4E
+/* Subroutine decodeKL4E - Address 0x00000000 */
 decodeKL4E:
     addiu      $sp, $sp, -2680
     sw         $s2, 2664($sp)

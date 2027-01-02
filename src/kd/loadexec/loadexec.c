@@ -88,7 +88,7 @@ s32 LoadExecForUser_362A956B()
     return 0;
 }
 
-// 0x09D8
+/* Subroutine copyArgsToRebootParam - Address 0x000009D8 */
 void copyArgsToRebootParam(SceKernelRebootParam *hwOpt, SceKernelLoadExecVSHParam *opt)
 {
     if (opt->args != 0) {
@@ -141,7 +141,7 @@ void copyArgsToRebootParam(SceKernelRebootParam *hwOpt, SceKernelLoadExecVSHPara
     }
 }
 
-// 0x0BBC
+/* Subroutine fixupArgsAddr - Address 0x00000BBC */
 void fixupArgsAddr(SceKernelRebootParam *hwOpt, SceKernelLoadExecVSHParam *opt __attribute__((unused)))
 {
     s8 fixId[32];
@@ -1347,7 +1347,7 @@ s32 rebootKernel(void *arg)
     return loadExecKernel(SCE_EXEC_FILE_APITYPE_KERNEL_REBOOT, arg);
 }
 
-// 0x2864
+/* Subroutine runExecFromThread - Address 0x00002864 */
 s32 runExecFromThread(u32 args __attribute__((unused)), RunExecParams *opt) // 2864
 {
     NpDrmArg npDrmArg;
@@ -1437,7 +1437,7 @@ void copyVSHParam(SceKernelLoadExecVSHParam *dstOpt, u32 flags, SceKernelLoadExe
     return;
 }
 
-// 0x2A64
+/* Subroutine runReboot - Address 0x00002A64 */
 s32 runReboot(RunExecParams *opt)
 {
     SceKernelRebootArgType argType = SCE_KERNEL_REBOOT_ARGTYPE_NONE;
@@ -1735,7 +1735,7 @@ s32 runReboot(RunExecParams *opt)
     return ret;
 }
 
-// 0x32FC
+/* Subroutine makeRebootParam - Address 0x000032FC */
 SceKernelRebootParam *makeRebootParam()
 {
     s32 base, startAddr, args, endAddr;
