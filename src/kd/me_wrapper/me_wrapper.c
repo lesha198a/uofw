@@ -32,9 +32,7 @@ SCE_SDK_VERSION(SDK_VERSION);
 /* The newest version of the codec structures that is supported. */
 #define ME_CODEC_VERSION 0x05100601u
 
-int meStarted;
-
-MERpc meRpc;
+MERpc meRpc; // 0x00002C44
 
 int sceMeCore_driver_FA398D71(int cmd, ...);
 int sceMeCore_driver_635397BB(int cmd, ...);
@@ -197,7 +195,7 @@ int sub_0x1000f()
 
 s32 eventHandler(s32 ev_id, char *ev_name __attribute__((unused)), void *param, s32 *result __attribute__((unused)))
 {
-	if (!meStarted)
+	if (!meRpc.started)
 		return 0;
 	switch (ev_id){
 		case 0x402://phase1 going into standby
@@ -846,6 +844,7 @@ int sceMeAudio_driver_6AD33F60(u32 codec, SceAudiocodecCodec *info)
 		case 0x1000://at3+
 			ret = sceMeCore_driver_635397BB(99, &info->unk52, &info->unk60, &info->unk64, &info->unk40); // set options (sets unk52, unk60, unk64 with the help of unk40)
 			if (ret >= 0){
+				info->err = 0;
 				int val = info->unk60; // check http://wiki.multimedia.cx/index.php?title=ATRAC3plus#Multichannel_ATRAC3plus_.28ATRAC-X.29 : it's probably this!
 				switch (val){
 					case 0:
@@ -1108,6 +1107,7 @@ u32 decrypt(void *data, s32 size)
 	return newSize;
 }
 
+/* Subroutine sub_00001C30 - Address 0x00001C30 */
 int sub_00001C30(void* data, int wait)
 {
 	sceSysregMeResetEnable();
@@ -1145,13 +1145,13 @@ int sceMeBootStart(u32 arg)
 	int genArg = arg;
 	if (sceSysregGetTachyonVersion() > 0x4fffff && genArg != 2) // > 01g
 		genArg = 3;
-	if (genArg == meStarted)
+	if (genArg == meRpc.started)
 		return 0;
 	int ret = sceMeRpcLock();
 	if (ret < 0)
 		return ret;
-	if (((genArg == 3) && (meStarted == 2)) || ((genArg == 2) && (meStarted == 3))){ // 2 and 3 are both meimg.img so don't "reboot" when switching between them
-			meStarted = genArg;
+	if (((genArg == 3) && (meRpc.started == 2)) || ((genArg == 2) && (meRpc.started == 3))){ // 2 and 3 are both meimg.img so don't "reboot" when switching between them
+			meRpc.started = genArg;
 			sceMeRpcUnlock();
 			sceMeCore_driver_FA398D71(389, genArg != 2);
 			return 0;
@@ -1187,7 +1187,7 @@ int sceMeBootStart(u32 arg)
 	}
 	decrypt(address, read);
 	sub_00001C30(address, 1);
-	meStarted = genArg;
+	meRpc.started = genArg;
 	sceMeRpcUnlock();
 	sceMeCore_driver_FA398D71(389, genArg != 2);
 	return 0;

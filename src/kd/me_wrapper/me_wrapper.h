@@ -5,9 +5,10 @@
  *  See the file COPYING for copying permission.
 */
 typedef struct{
-	int mutex;
-	int event;
-	int sema;
+	int mutex; // 0
+	int event; // 4
+	int started; // 8: the image that runs on the ME (1 - 4), 0 = none
+	int sema; // 12
 }MERpc;
 
 int sceMeRpcLock();
