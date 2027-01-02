@@ -52,14 +52,18 @@ int sub_00000318(ModuleInfo *moduleInfo) {
 
 // Subroutine sub_000003E0 - Address 0x000003E0
 u32 sub_000003E0(const char *dirName, const char *keyName, void *data, SceSize len) {
-    s32 res = 0;
-    struct RegParam regParam = { 0 };
-    u32 regHandle = 0, catHandle = 0, keyHandle = 0, type = 0;
-    SceSize size = 0;
-    
+    s32 res;
+    struct RegParam regParam;
+    u32 regHandle, catHandle, keyHandle, type;
+    SceSize size;
+
     memset(&regParam, 0, sizeof(regParam));
+    regParam.regtype = 1;
     strncpy(regParam.name, "/system", 255);
-    
+    regParam.namelen = 7;
+    regParam.unk2 = 1;
+    regParam.unk3 = 1;
+
     res = sceRegOpenRegistry(&regParam, 2, &regHandle);
     
     if (res == 0) {    
@@ -68,7 +72,7 @@ u32 sub_000003E0(const char *dirName, const char *keyName, void *data, SceSize l
         if (res == 0) {
             res = sceRegGetKeyInfo(catHandle, keyName, &keyHandle, &type, &size);
             
-            if (((res == 0) && (type == REG_TYPE_BIN)) && (size <= len)) {
+            if (((res == 0) && (type == REG_TYPE_BIN)) && ((s32)size <= (s32)len)) {
                 res = sceRegGetKeyValue(catHandle, keyHandle, data, len);
                 
                 if (res == 0) {
