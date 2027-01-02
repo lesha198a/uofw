@@ -395,7 +395,7 @@ SceGameInfo *sceKernelGetGameInfo(void)
 }
 
 /* Subroutine sceKernelGetCompiledSdkVersion - Address 0x000098B0 */
-u32 sceKernelGetCompiledSdkVersion(void)
+s32 sceKernelGetCompiledSdkVersion(void)
 {
     if ((SystemGameInfo.flags & 0x1000) == 0)
         return 0;

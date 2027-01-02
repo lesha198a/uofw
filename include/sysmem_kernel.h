@@ -100,7 +100,7 @@ s32 SysMemForKernel_40B744A4(u32 unk112);
 s32 SysMemForKernel_BFE08689(char *str116);
 s32 SysMemForKernel_2A8B8B2D(char *unk204);
 SceGameInfo *sceKernelGetGameInfo(void);
-u32 sceKernelGetCompiledSdkVersion(void);
+s32 sceKernelGetCompiledSdkVersion(void);
 s32 sceKernelSetCompiledSdkVersion100(u32 ver);
 s32 sceKernelSetCompiledSdkVersion370(u32 ver);
 s32 sceKernelSetCompiledSdkVersion380_390(u32 ver);
